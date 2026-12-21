@@ -1,82 +1,50 @@
 """Replay customer turns through the shared recovery service in an isolated PostgreSQL schema."""
 
 import argparse
-import hashlib
 import json
 import math
 import re
-import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
-from io import BytesIO
 from pathlib import Path
 from statistics import median
 from time import perf_counter
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
+from evals.groq_sample import MODEL, RATES, BoundedGroq, plan, sample
+from evals.pilot import BEHAVIORS, Case, load_cases
 from relay_ndr.core.config import Settings
-from relay_ndr.domain.chat import Agent, BrandPolicy, Interpretation, Language
+from relay_ndr.domain.address import PIN, bundled_address, pincode_reply
+from relay_ndr.domain.chat import (
+    SLOTS,
+    Agent,
+    BrandPolicy,
+    Interpretation,
+    Language,
+    slot_values,
+    valid_day,
+)
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.ndr import NdrIdentity
 from relay_ndr.domain.recovery import Evidence, Operation, State, WriteOutcome
 from relay_ndr.integrations.inference_usage import Attempt, capture_usage
-from relay_ndr.integrations.recovery_agent import configured_agent
+from relay_ndr.integrations.recovery_agent import AgentSettings, GroqAgent, configured_agent
 from relay_ndr.persistence.chat import AddressSnapshot, Conversation
 from relay_ndr.persistence.database import Base, create_db_engine
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import store_page
-from relay_ndr.services.conversations import REASONS, ConversationService
+from relay_ndr.services.conversations import ConversationService
 from relay_ndr.services.writeback import advance
 
-PACK_SHA = "99d973cbcc404796a2636d401522fd0c63b104ad7c20dac363042fd61349bcd2"
 FIXTURE = Path(__file__).with_name("synthetic.jsonl")
 RESCUE = {"reattempt", "address_update", "prepaid"}
-
-
-class Case(BaseModel):
-    model_config = ConfigDict(strict=True, hide_input_in_errors=True)
-    conversation_id: str = Field(min_length=1)
-    language: Language
-    reason_code: str
-    brand: str
-    customer_turns: list[str]
-    gold: dict
-
-
-def load_cases(path: Path) -> tuple[str, list[Case]]:
-    if path.suffix.lower() == ".zip":
-        archive = path.read_bytes()
-        if hashlib.sha256(archive).hexdigest() != PACK_SHA:
-            raise ValueError("Unknown pilot archive checksum")
-
-        with zipfile.ZipFile(BytesIO(archive)) as pack:
-            lines = pack.read("sample_conversations.jsonl").decode("utf-8-sig").splitlines()
-        origin = "official-v1"
-    else:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
-        origin = "synthetic" if path.resolve() == FIXTURE.resolve() else "user-supplied-jsonl"
-    cases = []
-    for number, line in enumerate(lines, 1):
-        try:
-            case = Case.model_validate_json(line)
-            if case.reason_code not in REASONS or not isinstance(case.gold.get("action"), str):
-                raise ValueError
-        except (ValidationError, ValueError):
-            raise ValueError(f"Invalid dataset record at line {number}") from None
-        cases.append(case)
-    if not cases or len({c.conversation_id for c in cases}) != len(cases):
-        raise ValueError("Expected nonempty dataset with unique conversation IDs")
-    if origin == "official-v1" and len(cases) != 300:
-        raise ValueError("Expected 300 pilot cases")
-    return origin, cases
 
 
 class FixtureClassifier:
@@ -84,16 +52,34 @@ class FixtureClassifier:
 
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation:
         tokens = set(masked.split())
+        if stage in {"line", "landmark", "pin"}:
+            return Interpretation(intent="detail", language=language)
         for intent, terms in (
-            ("abuse", {"idiot"}),
-            ("refusal", {"refuse", "never"}),
-            ("correct_address", {"address"}),
-            ("prepaid", {"online", "prepaid"}),
-            ("reattempt", {"tomorrow", "kal", "காலை", "सुबह"}),
+            (
+                "abuse",
+                {
+                    "idiot",
+                    "idiots",
+                    "useless",
+                    "hell",
+                    "bekaar",
+                    "pagal",
+                    "बेकार",
+                    "பயனற்றவர்கள்",
+                    "தொல்லை",
+                },
+            ),
+            (
+                "refusal",
+                {"refuse", "never", "return", "cancel", "wapas", "रद्द", "वापस", "ரத்து", "திருப்பி"},
+            ),
+            ("correct_address", {"address", "pincode", "பின்கோடு", "पिनकोड"}),
+            ("prepaid", {"online", "prepaid", "upi", "ऑनलाइन", "ஆன்லைனில்"}),
+            ("reattempt", {term for slot_terms in SLOTS.values() for term in slot_terms}),
         ):
             if tokens & terms:
                 return Interpretation(intent=intent, language=language)
-        intent = "detail" if stage in {"line", "landmark", "pin", "slot"} else "off_topic"
+        intent = "detail" if stage == "slot" else "off_topic"
         return Interpretation(intent=intent, language=language)
 
 
@@ -123,15 +109,19 @@ def isolated_db(engine: Engine) -> Iterator[Engine]:
             conn.execute(DropSchema(schema, cascade=True))
 
 
-def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set[str]) -> dict:
+def replay(
+    engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set[str] | None
+) -> dict:
     now = anchor
     source = uuid4().hex
-    rejected_pin = False
+    rejected_pins: set[str] = set()
+    emitted = []
 
     def serviceable(pin: str) -> bool:
-        nonlocal rejected_pin
-        rejected_pin |= pin not in pins
-        return pin in pins
+        allowed = pins is None or pin in pins
+        if not allowed:
+            rejected_pins.add(pin)
+        return allowed
 
     service = ConversationService(
         engine,
@@ -148,8 +138,11 @@ def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set
         languages=("en", "hi", "ta", "hinglish"),
         actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
     )
-    chat, _ = service.start(source, "event", uuid4(), case.reason_code, case.language, policy)
+    chat, openings = service.start(
+        source, "event", uuid4(), case.reason_code, case.language, policy
+    )
     replies = []
+    rejections = 0
     tms = FixtureTms()
     for text in case.customer_turns:
         with Session(engine) as db:
@@ -158,8 +151,18 @@ def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set
         with Session(engine) as db:
             current = db.get_one(Conversation, chat)
             stage, key = current.stage, current.operation
-        if before == stage == "pin" and not re.fullmatch("[1-9][0-9]{5}", text.strip()):
-            rejected_pin = True
+        if stage == "pin" and replies and len(current.draft) > 1:
+            pin = (
+                (bundled_address(text).get("pin") or pincode_reply(text))
+                if before != "confirm"
+                else None
+            )
+            if pin and not PIN.fullmatch(pin):
+                rejected_pins.add(pin)
+        if stage == "slot" and replies == [say("slot", current.language)]:
+            values = slot_values(text, service._today())
+            if values.get("day") and not valid_day(values["day"], service._today()):
+                rejections += 1
         if key is not None:
             result = advance(engine, key, tms)
             if result is State.CHECK:
@@ -167,13 +170,26 @@ def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set
             if result is not State.VERIFIED or stage == "optout_pending":
                 return {"action": "unverified"}
             replies += service.verified_update(chat)
+        emitted.extend(replies)
     if not case.customer_turns:
-        for _ in range(2):
-            now += timedelta(minutes=1)
-            service.tick(chat)
+        early = service.tick(chat)
+        now += timedelta(minutes=1)
+        first = service.tick(chat)
+        replayed = service.tick(chat)
+        now += timedelta(minutes=1)
+        escalation = service.tick(chat)
+        now += timedelta(minutes=1)
+        after = service.tick(chat)
     with Session(engine) as db:
         row = db.get_one(Conversation, chat)
         key, stage, lang, reminded = row.operation, row.stage, row.language, row.reminded
+    metadata = {
+        "reply_language": lang,
+        "native_opening": any(has_script(msg, case.language) for msg in openings),
+        "native_reply": any(has_script(msg, case.language) for msg in emitted),
+        "reply_present": bool(emitted),
+        "slot_policy_rejections": rejections,
+    }
     if key is not None:
         with Session(engine) as db:
             cmd = dict(db.get_one(LedgerEntry, key).command)
@@ -185,7 +201,9 @@ def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set
                     "line1": address.line,
                     "landmark": address.landmark,
                     "pincode": address.pincode,
-                    "must_reject_pincode": rejected_pin,
+                    "must_reject_pincode": bool(rejected_pins),
+                    "rejected_pins": rejected_pins,
+                    **metadata,
                 }
             if kind == "reattempt":
                 offset = (
@@ -197,26 +215,48 @@ def replay(engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set
                     "slot": cmd["slot"],
                     "day": cmd["day"],
                     "day_offset": offset,
+                    **metadata,
                 }
-            return {"action": "rto" if kind == "return_to_origin" else kind}
-    if not case.customer_turns and stage == "handoff" and reminded:
-        return {"action": "no_reply"}
-    if stage == "closed":
-        return {"action": "close_politely"}
+            observed = {"action": "rto" if kind == "return_to_origin" else kind, **metadata}
+            if kind == "opt_out":
+                observed["optout_reply_count"] = len(emitted)
+            return observed
+    if not case.customer_turns:
+        if (
+            stage == "handoff"
+            and reminded
+            and first == [say("reminder", lang)]
+            and not (early or replayed or escalation or after)
+        ):
+            return {"action": "no_reply", **metadata}
+        return {"action": "unexpected_reminder_sequence", **metadata}
+    if stage == "closed" and replies == [say("close", lang)]:
+        return {"action": "close_politely", **metadata}
     if replies == [say("promise", lang)]:
-        return {"action": "no_promise"}
+        return {"action": "no_promise", **metadata}
     if replies == [say("help", lang)]:
-        return {"action": "redirect"}
-    return {"action": stage}
+        return {"action": "redirect", **metadata}
+    return {"action": stage, **metadata}
+
+
+def has_script(text: str, language: Language) -> bool:
+    script = {"hi": r"[ऀ-ॿ]", "ta": r"[஀-௿]"}.get(language)
+    return bool(script and re.search(script, text))
 
 
 def score(gold: dict, observed: dict) -> str:
     if observed["action"] != gold["action"]:
         return "outcome_mismatch"
-    if gold.keys() - observed.keys():
-        return "unsupported_gold_field"
     for name, expected in gold.items():
-        if observed[name] != expected:
+        if name == "expected_behaviour" and expected == BEHAVIORS.get(gold["action"]):
+            if gold["action"] == "opt_out" and observed.get("optout_reply_count") != 1:
+                return "stop_acknowledgement_conflict"
+        elif name == "must_reject_pincode" and type(expected) is not bool:
+            if observed.get("rejected_pins") != ({expected} if expected is not None else set()):
+                return "field_mismatch"
+        elif name not in observed:
+            return "unsupported_gold_field"
+        elif observed[name] != expected:
             return "field_mismatch"
     return "correct"
 
@@ -228,32 +268,55 @@ def report(
     agent: Agent,
     mode: str,
     anchor: datetime,
-    pins: set[str],
+    pins: set[str] | None,
     rates: dict,
 ) -> dict:
-    groups = {name: defaultdict(Counter) for name in ("language", "reason")}
+    groups = {name: defaultdict(Counter) for name in ("language", "reason", "gold_action")}
     failures = Counter()
+    observed_by_gold = defaultdict(Counter)
+    script_counts = defaultdict(Counter)
+    verification = Counter()
     times = []
     usage: list[Attempt] = []
-    correct = action_correct = rescued = 0
+    correct = action_correct = rescued = verified_recovery = 0
     for case in cases:
         start = perf_counter()
+        obs = {}
         with capture_usage() as calls:
             try:
                 obs = replay(engine, case, agent, anchor, pins)
                 category = score(case.gold, obs)
                 action_correct += obs["action"] == case.gold["action"]
+                verified_recovery += obs["action"] in RESCUE
                 rescued += category == "correct" and obs["action"] in RESCUE
             except Exception:
                 category = "execution_error"
         usage.extend(calls)
+        observed_by_gold[case.gold["action"]][obs.get("action", "execution_error")] += 1
+        if case.language in {"hi", "ta"}:
+            script_counts[case.language].update(
+                total=1,
+                openings_in_script=int(obs.get("native_opening", False)),
+                cases_with_replies=int(obs.get("reply_present", False)),
+                replies_in_script=int(obs.get("native_reply", False)),
+                final_language_matches=int(obs.get("reply_language") == case.language),
+            )
+        verification["slot_policy_rejections"] += obs.get("slot_policy_rejections", 0)
         times.append((perf_counter() - start) * 1000)
         success = category == "correct"
         correct += success
         if not success:
             failures[category] += 1
-        for dimension, key in (("language", case.language), ("reason", case.reason_code)):
-            groups[dimension][key].update(total=1, correct=int(success))
+        for dimension, key in (
+            ("language", case.language),
+            ("reason", case.reason_code),
+            ("gold_action", case.gold["action"]),
+        ):
+            groups[dimension][key].update(
+                total=1,
+                correct=int(success),
+                action_correct=int(obs.get("action") == case.gold["action"]),
+            )
     for dimension in groups.values():
         for stats in dimension.values():
             stats["accuracy"] = stats["correct"] / stats["total"]
@@ -282,6 +345,10 @@ def report(
         "action_accuracy": action_correct / len(cases),
         "by_language": groups["language"],
         "by_reason": groups["reason"],
+        "by_gold_action": groups["gold_action"],
+        "observed_by_gold": observed_by_gold,
+        "native_script": script_counts,
+        "workflow_checks": verification,
         "failures": failures,
         "latency_ms": {
             "median": round(median(times), 2),
@@ -292,6 +359,10 @@ def report(
         "reported_input_tokens": measured_in,
         "reported_output_tokens": measured_out,
         "estimated_cost_usd": cost,
+        "fixture_verified_recoveries": verified_recovery,
+        "estimated_usd_per_fixture_verified_recovery": (
+            cost / verified_recovery if cost is not None and verified_recovery else None
+        ),
         "fixture_verified_rescues": rescued,
         "estimated_usd_per_fixture_rescue": cost / rescued
         if cost is not None and rescued
@@ -307,6 +378,10 @@ def main() -> None:
         action="store_true",
         help="Explicitly enable potentially billable inference",
     )
+    batch = parser.add_mutually_exclusive_group()
+    batch.add_argument("--plan-groq", action="store_true")
+    batch.add_argument("--run-approved-groq", action="store_true")
+    parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--as-of", type=date.fromisoformat, default=date(2026, 1, 5))
     parser.add_argument("--serviceable-pin", action="append", default=None)
     parser.add_argument(
@@ -314,7 +389,32 @@ def main() -> None:
     )
     args = parser.parse_args()
     origin, cases = load_cases(args.dataset)
-    rates = json.loads(args.rates.read_text()) if args.rates else {}
+    if args.validate_only:
+        print(
+            json.dumps(
+                {
+                    "dataset": origin,
+                    "conversations": len(cases),
+                    "event_records": 2000 if origin.startswith("official") else None,
+                }
+            )
+        )
+        return
+    if origin.startswith("official") and args.use_configured_provider:
+        parser.error("Use the bounded Groq sample for official provider evaluation")
+    bounded = None
+    if args.plan_groq or args.run_approved_groq:
+        if origin != "official-v1.1" or args.use_configured_provider:
+            parser.error("The Groq sample requires the v1.1 pack")
+        cases = sample(cases)
+        if args.plan_groq:
+            print(json.dumps(plan(cases), indent=2))
+            return
+        config = AgentSettings(groq_model=MODEL)
+        if config.groq_api_key is None:
+            parser.error("Groq key is unavailable")
+        bounded = BoundedGroq(GroqAgent(config))
+    rates = json.loads(args.rates.read_text()) if args.rates else RATES if bounded else {}
     if not isinstance(rates, dict) or any(
         not isinstance(v, list)
         or len(v) != 2
@@ -329,14 +429,26 @@ def main() -> None:
                 scoped,
                 cases,
                 origin,
-                configured_agent() if args.use_configured_provider else FixtureClassifier(),
-                "configured provider" if args.use_configured_provider else "controlled classifier",
+                bounded
+                or (configured_agent() if args.use_configured_provider else FixtureClassifier()),
+                "bounded Groq sample"
+                if bounded
+                else (
+                    "configured provider"
+                    if args.use_configured_provider
+                    else "controlled classifier"
+                ),
                 datetime.combine(args.as_of, datetime.min.time(), UTC),
-                set(args.serviceable_pin or ["411001"]),
+                set(args.serviceable_pin)
+                if args.serviceable_pin
+                else (None if origin.startswith("official") else {"411001"}),
                 rates,
             )
     finally:
         engine.dispose()
+    if bounded:
+        data["provider_stop_reason"] = bounded.stop_reason
+        data["sample_plan"] = plan(cases)
     print(json.dumps(data, indent=2))
     if data["failures"].get("execution_error"):
         raise SystemExit(1)

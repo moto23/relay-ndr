@@ -152,8 +152,64 @@ def test_decline_unsafe_pin_and_ambiguous_confirmation(scenario):
     s.send("12 Fixture Street")
     s.send("Mock station")
     s.send("111111")
-    assert s.send("yes") == [say("handoff", "en")]
+    assert s.send("yes") == [say("pin_unserviceable", "en")]
     assert s.ops() == []
+    s.send("Sorry, it is 411001.")
+    assert s.ops() == []
+    s.send("Yes, correct")
+    assert s.ops()[0]["kind"] == "correct_address"
+
+
+@pytest.mark.parametrize(
+    "language,text,correction,confirmation,script",
+    [
+        (
+            "hi",
+            "पता बदलें। 42 Example Road, Test Park के पास, पिनकोड 41101",
+            "माफ़ कीजिए, 411001 है",
+            "हाँ, सही है",
+            "पिनकोड",
+        ),
+        (
+            "ta",
+            "முகவரி மாற்ற. 42 Example Road, Test Park அருகில், பின்கோடு 41101",
+            "மன்னிக்கவும், 411001",
+            "ஆம், சரி",
+            "அஞ்சல்",
+        ),
+    ],
+)
+def test_bundled_address_localized_and_confirmed(
+    scenario, language, text, correction, confirmation, script
+):
+    s = scenario
+    s.start("ADDRESS_ISSUE", language)
+    assert script in s.send(text)[0]
+    assert s.agent.inputs == []
+    assert s.ops() == []
+    s.send(correction)
+    assert s.ops() == []
+    s.send(confirmation)
+    (command,) = s.ops()
+    with Session(s.engine) as db:
+        address = db.get_one(AddressSnapshot, UUID(command["address_ref"]))
+        assert (address.line, address.landmark, address.pincode) == (
+            "42 Example Road",
+            "Test Park",
+            "411001",
+        )
+
+
+def test_ist_day_boundary_and_sunday(scenario):
+    s = scenario
+    s.now = datetime(2026, 1, 10, 19, tzinfo=UTC)
+    s.start("FUTURE_DELIVERY_REQUESTED")
+    s.send("today morning", "reattempt")
+    s.send("yes")
+    assert s.ops() == []
+    s.send("tomorrow afternoon", "reattempt")
+    s.send("Yes, correct")
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-12", "slot": "afternoon"}]
 
 
 def test_brand_promises_and_refusal(scenario):

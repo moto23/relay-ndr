@@ -4,6 +4,12 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "pin_unserviceable": (
+        "We cannot deliver to that pincode. Please send a different pincode.",
+        "उस पिनकोड पर डिलीवरी नहीं हो सकती। कृपया दूसरा पिनकोड भेजें।",
+        "Us pincode par delivery nahi ho sakti. Kripya doosra pincode bhejein.",
+        "அந்த அஞ்சல் குறியீட்டிற்கு விநியோகம் இல்லை. வேறு அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
+    ),
     "verified": (
         "The delivery system has verified your requested change.",
         "डिलीवरी सिस्टम ने आपके अनुरोधित बदलाव की पुष्टि की है।",
@@ -117,16 +123,19 @@ COPY = {
         "விநியோகக் குழு இதைப் பரிசீலிக்க வேண்டும்.",
     ),
     "promise": (
-        "I cannot offer refunds, discounts or free delivery.",
-        "मैं रिफंड, छूट या मुफ़्त डिलीवरी नहीं दे सकता।",
-        "Main refund, discount ya free delivery offer nahi kar sakta.",
-        "பணத்தைத் திருப்பித் தரவோ தள்ளுபடி அல்லது இலவச விநியோகம் வழங்கவோ முடியாது.",
+        "I cannot offer refunds, discounts or free delivery. "
+        "Would you like to reschedule or return the parcel?",
+        "मैं रिफंड, छूट या मुफ़्त डिलीवरी नहीं दे सकता। क्या आप दोबारा डिलीवरी या पार्सल वापसी चाहते हैं?",
+        "Main refund, discount ya free delivery offer nahi kar sakta. "
+        "Kya aap delivery reschedule karna ya parcel wapas bhejna chahte hain?",
+        "பணத்தைத் திருப்பித் தரவோ தள்ளுபடி அல்லது இலவச விநியோகம் வழங்கவோ முடியாது. "
+        "வேறு நேரத்தில் விநியோகம் வேண்டுமா அல்லது பார்சலைத் திருப்ப வேண்டுமா?",
     ),
     "close": (
-        "I'll close this conversation now. Thank you.",
-        "अब यह बातचीत समाप्त करते हैं। धन्यवाद।",
-        "Ab yeh baat yahin khatam karte hain. Dhanyavaad.",
-        "இந்த உரையாடலை இத்துடன் முடிக்கிறேன். நன்றி.",
+        "I’ll close this chat. You can contact delivery support if you need help.",
+        "अब यह बातचीत समाप्त करते हैं। मदद के लिए डिलीवरी सहायता टीम से संपर्क करें।",
+        "Ab yeh baat yahin khatam karte hain. Madad ke liye delivery support se sampark karein.",
+        "இந்த உரையாடலை இத்துடன் முடிக்கிறேன். உதவிக்கு விநியோக ஆதரவு குழுவைத் தொடர்புகொள்ளுங்கள்.",
     ),
     "reminder": (
         "Do you still need help with this delivery?",

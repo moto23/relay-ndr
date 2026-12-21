@@ -1,5 +1,18 @@
 # Implementation progress
 
+## TMS-2 · 2026-12-21 workspace date
+
+Validated all 2,000 event and 300 conversation records in the pinned v1.1 archive. The shared service now recognizes common confirmations in all four languages, extracts explicitly structured address fields, accepts short pincode corrections and reprompts for known unserviceable pincodes. An unavailable serviceability check still routes to the desk. Updated close and prohibited-promise messages with safe options. The evaluator API shape, tenant scope and demo design remain unchanged.
+
+| Check | Result |
+| --- | --- |
+| Official offline | Monday anchor gave 300/300 action and 285/300 exact matches. The 15 exact misses were STOP acknowledgement conflicts. All 21 silent cases followed the reminder and escalation sequence. Of 69 Hindi and 49 Tamil openings, all used native script. Of 57 Hindi and 44 Tamil cases with replies, all had native script. Fixture recovery count 183. The Saturday replay produced 253 action and 238 exact matches. It correctly declined all 47 Sunday targets. |
+| Live sandbox | Ran `python -m relay_ndr.services.poll_tms` and `--status closed` using the same existing tenant. Imported 1,996 open and four closed identities. One source and 2,000 distinct NDR IDs and AWBs confirmed by SQL. No writes. |
+| Groq | Stratified 16-case sample and quota/cost plan prepared. No provider batch dispatched. The offline report recorded zero attempts and tokens. |
+| Regression | Fresh PostgreSQL suite passed 85 tests after removing an unnecessary word from the masking allowlist. Pytest issued a Windows cache-write warning after the tests passed. Alembic upgrade and drift check passed at 0005_frontend_access. Ruff lint and format, frontend lint/typecheck/build, Compose demo and evaluator config validation and read-only review-demo smoke passed. |
+
+See [evaluation results and limitations](EVALUATION.md). The demo on loopback remained in service.
+
 ## TMS-1 · 2026-12-21 workspace date
 
 Bound the [official v1 contract](API_CONTRACT.md) to the existing transport, ingestion, conversation and ledger services. The supplied v1.1 ZIP contained the brief, kickoff, 2,000 events and 300 evaluation records. Inspected schemas only for the evaluation data. Created one authorized isolated tenant and stored its key in ignored local configuration. The evaluator container had inference disabled and no global TMS key.

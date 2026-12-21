@@ -10,6 +10,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from relay_ndr.domain.address import PIN, bundled_address, pincode_reply, valid_address_text
 from relay_ndr.domain.chat import (
     DAYS,
     NO,
@@ -274,17 +275,21 @@ class ConversationService:
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
         lookup = serviceable_lookup or self.serviceable
-        serviceable = False
+        serviceable = None
         if pin and stage == "confirm" and clean in YES and not (already or stopped) and lookup:
             try:
-                serviceable = lookup(pin) is True
+                serviceable = lookup(pin)
             except Exception:
-                serviceable = False
+                serviceable = None
         result = None
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
             try:
-                if self.explicit_turns:
+                if bundled_address(text):
+                    result = Interpretation(intent="correct_address", language=lang)
+                elif stage == "pin" and pincode_reply(text):
+                    result = Interpretation(intent="detail", language=lang)
+                elif self.explicit_turns:
                     result = explicit_request(clean, stage, lang)
                 if result is None:
                     result = self.agent.interpret(masked=mask(text), stage=stage, language=lang)
@@ -379,6 +384,7 @@ class ConversationService:
         intent = result.intent if result else "unclear"
         if normalize(text) in NO and row.stage == "open" and row.reason == "CUSTOMER_REFUSED":
             intent = "refusal"
+        address = bundled_address(text) if intent == "correct_address" else {}
         action = ACTION.get(intent)
         draft = dict(row.draft)
         if action:
@@ -392,6 +398,13 @@ class ConversationService:
                 return self._confirm(row)
             if action == "reattempt":
                 row.stage = "slot"
+            elif address:
+                row.draft = {**draft, "line": address["line"], "landmark": address["landmark"]}
+                if PIN.fullmatch(address["pin"]):
+                    row.draft["pin"] = address["pin"]
+                    return self._confirm(row)
+                row.stage = "pin"
+                return say("pin", lang)
             elif row.stage not in {"line", "landmark", "pin"}:
                 row.stage = "line"
                 return say("line", lang)
@@ -412,15 +425,10 @@ class ConversationService:
             if intent not in ("detail", "correct_address"):
                 return say(field, lang)
             if field == "pin":
-                if not re.fullmatch("[1-9][0-9]{5}", value):
+                value = pincode_reply(value) or ""
+                if not PIN.fullmatch(value):
                     return say("pin", lang)
-            elif (
-                not 3 <= len(value) <= 180
-                or not value.isprintable()
-                or re.search(r"@|://|[<>]|(?<!\d)\d{10,}(?!\d)", value)
-                or not any(c.isalpha() for c in value)
-                or (field == "line" and not any(c.isdigit() for c in value))
-            ):
+            elif not valid_address_text(value, house=field == "line"):
                 return say(field, lang)
             draft[field] = value
             row.draft = dict(draft)
@@ -442,7 +450,7 @@ class ConversationService:
         return summary + ". " + say("confirm", row.language)
 
     def _submit(
-        self, db: Session, row: Conversation, policy: BrandPolicy, serviceable: bool
+        self, db: Session, row: Conversation, policy: BrandPolicy, serviceable: bool | None
     ) -> str:
         draft = row.draft
         action = draft["action"]
@@ -455,7 +463,11 @@ class ConversationService:
                 return say("slot", row.language)
             cmd = Reattempt(kind=action, day=date.fromisoformat(draft["day"]), slot=draft["slot"])
         elif action == "correct_address":
-            if not serviceable:
+            if serviceable is False:
+                row.stage = "pin"
+                row.draft = {k: v for k, v in draft.items() if k != "pin"}
+                return say("pin_unserviceable", row.language)
+            if serviceable is not True:
                 row.stage = "handoff"
                 return say("handoff", row.language)
             cmd = CorrectAddress(kind=action, address_ref=uuid4())

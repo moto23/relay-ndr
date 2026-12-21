@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime
+from typing import Literal
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -14,12 +15,18 @@ from relay_ndr.persistence.chat import AddressSnapshot, Conversation
 from relay_ndr.services.ingestion import Page, ingest_feed
 
 
-async def ingest_open(engine: Engine, client: Dellivery, *, pages: int | None = None) -> int:
+async def ingest_open(
+    engine: Engine,
+    client: Dellivery,
+    *,
+    pages: int | None = None,
+    status: Literal["open", "closed"] = "open",
+) -> int:
     if pages is not None and pages < 1:
         raise ValueError("Expected a positive page count")
 
     async def fetch(token: str | None) -> Page:
-        feed = await client.page(int(token or 1))
+        feed = await client.page(int(token or 1), status=status)
         continuation = str(feed.next_page) if feed.next_page and feed.page != pages else None
         return Page(tuple(feed.data), continuation)
 

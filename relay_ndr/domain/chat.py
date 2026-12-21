@@ -45,6 +45,10 @@ YES = {
     "yes",
     "confirm",
     "yes confirm",
+    "yes, correct",
+    "haan sahi hai",
+    "हाँ, सही है",
+    "ஆம், சரி",
     "haan",
     "han",
     "ji haan",
@@ -93,7 +97,8 @@ WORDS = (
 home new time slot later schedule reschedule address house landmark pincode wrong change correct
 cash cod online pay payment prepaid link switch refuse return cancel stop unsubscribe abusive idiot
 stupid hate weather joke movie refund discount free please yes confirm no don't didn't
-tomorrow today
+tomorrow today upi idiots useless hell bekaar pagal wapas
+रद्द वापस बेकार पिनकोड பயனற்றவர்கள் தொல்லை ரத்து திருப்பி ஆன்லைனில்
 morning afternoon evening
 mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi kal subah shaam haan
 मैं मैंने नहीं किया ऑर्डर चाहिए घर पता गलत बदलें नकद ऑनलाइन भुगतान वापस बंद गाली छूट कल सुबह शाम हाँ
@@ -141,7 +146,15 @@ def wants_stop(text: str) -> bool:
     ):
         return True
     return clean == "நிறுத்து" or any(
-        part in clean for part in ("मैसेज बंद", "मैसेज मत", "संदेश बंद", "message mat", "செய்தி அனுப்பாதீர்கள்")
+        part in clean
+        for part in (
+            "मैसेज बंद",
+            "मैसेज मत",
+            "संदेश बंद",
+            "message mat",
+            "stop bhejna band karo",
+            "செய்தி அனுப்பாதீர்கள்",
+        )
     )
 
 

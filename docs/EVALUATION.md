@@ -1,30 +1,60 @@
 # Recovery evaluation
 
-Run from the repository root using Python 3.12 and a local PostgreSQL development database. The runner creates a uniquely named schema, replays each conversation with the shared conversation service and write ledger, then drops that schema. The database role needs schema creation permission. The default classifier and TMS adapter are offline fixtures.
+The runner replays the supplied customer turns against the shared conversation service and ledger inside a disposable PostgreSQL schema. It drops the schema on exit. Use Python 3.12 and a local database role with schema creation permission.
 
 ```sh
 python -m evals.replay
-python -m evals.replay inputs/dellivery_pack_v1.zip
-python -m evals.replay inputs/sample_conversations.jsonl --as-of 2026-01-05
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --validate-only
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --as-of 2026-01-05
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --as-of 2026-01-10
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --plan-groq
 ```
 
-The official ZIP path validates the published SHA-256 and requires 300 unique cases. A standalone JSONL file is labeled user-supplied. Each line needs `conversation_id`, `brand`, `reason_code`, `language`, ordered `customer_turns` and a `gold` object with an `action`. An empty turn list advances the reminder and handoff timers. The runner never supplies missing confirmations. The date anchor, one-minute simulated timers, permissive fixture brand policy and serviceable pincode set are test inputs. Supply the correct date and repeat `--serviceable-pin` for each authorized fixture pincode when available. The default fixture set contains 411001.
+Use the supplied archive's actual filename. The recognized v1.1 archive is pinned to the local SHA-256 and validated for 2,000 distinct NDR IDs, 2,000 distinct AWBs, 300 distinct conversation IDs, nested event schema, timezone offsets, supported reasons, ordered turns and action-specific gold schemas. v1 archive recognition is retained. Standalone JSONL is labeled user-supplied. Keep all inputs under the ignored directory.
 
-## Scoring and cost
+The replay supplies the starting language, brand and reason. Gold fields are used for scoring after the workflow finishes. The offline classifier uses masked text and conversation stage. Each replay uses the trusted local address parser, deterministic workflow rules, isolated rows and a fixture writer. The fixture accepts syntactically valid official pincodes unless an explicit serviceable list is provided. Use `--serviceable-pin` repeatedly for a controlled whitelist. The Monday anchor places both official relative offsets on valid weekdays in IST. The Saturday sensitivity run exposes Sunday conflicts in the gold targets. Reported action accuracy checks the outcome. Exact accuracy also checks all expected fields and behaviors. Unsupported fields and execution failures stay in the denominator.
 
-- Action accuracy compares the final observed action with the gold label. Exact accuracy also checks every supplied gold field. Verified address snapshots expose line, landmark and pincode for comparison inside the runner. Re-attempts expose ISO day, relative day offset and slot. Unrecognized gold fields count as failures.
-- The JSON report gives numerators and denominators by language and reason, action and field mismatches, unsupported gold fields and execution errors. Timing is median and nearest-rank p95 wall time per case, including database and provider work. Failures remain in the denominator.
-- Reported token counts come from provider usage metadata. Output tokens are total less prompt tokens, including metered reasoning where applicable. For estimated USD, pass `--rates path/to/rates.json` with a JSON object keyed by `provider/model` and values of `[input_usd_per_million, output_usd_per_million]`. Missing usage or a missing rate makes the cost estimate null. The rescue proxy counts gold-correct re-attempt, address and prepaid outcomes verified by the fixture. Cost per fixture rescue is null for an empty denominator. Actual delivery rescue and freight savings require downstream evidence.
-- The bundled synthetic set exercises workflow plumbing. The classifier reads masked turns and stage without gold labels. `--use-configured-provider` enables inference for a separately authorized run and may incur charges. The TMS remains simulated in either mode. Keep customer files in ignored `inputs/`.
+## Official v1.1 offline evidence
 
-## Phase 5 evidence
+On the Monday anchor, **300/300 actions matched** and **285/300 exact outcomes matched (95%)**. All exact misses were STOP acknowledgements. Gold requests an acknowledgement once. RelayNDR applies immediate suppression and emits zero outgoing messages. Fifteen opt-outs still reached fixture-verified state. Preserve the dispute in the score until the organizer confirms the expected policy.
 
-The official release asset download returned HTTP 404. **Zero official cases were evaluated.** All 12 bundled synthetic cases matched their exact expected outcome, covering all nine observed outcome labels. English scored 6/6, Hindi 2/2, Hinglish 2/2 and Tamil 2/2. By reason, unreachable scored 4/4, address 3/3, future delivery 2/2, cash unavailable 2/2 and refusal 1/1. Six cases met the fixture rescue definition. The replay used zero external tokens and had zero inference cost. These scores measure deterministic fixture behavior. Live model accuracy and production rescue cost remain unmeasured. [Official pilot release](https://github.com/neeraj0786/aiopen-r2-datasets/releases/tag/dellivery-v1)
+| Language | Action | Exact |
+| --- | ---: | ---: |
+| English | 94/94 | 87/94 |
+| Hindi | 69/69 | 67/69 |
+| Hinglish | 88/88 | 85/88 |
+| Tamil | 49/49 | 46/49 |
 
-## Provider configuration
+| NDR reason | Action | Exact |
+| --- | ---: | ---: |
+| Address issue | 70/70 | 64/70 |
+| Customer not reachable | 101/101 | 92/101 |
+| Customer refused | 45/45 | 45/45 |
+| Future delivery requested | 47/47 | 47/47 |
+| COD not ready | 37/37 | 37/37 |
 
-Pydantic reads the `RELAY_`-prefixed settings from the process environment and the current working directory's `.env`. Run host commands from the repository root. Compose explicitly passes the Gemini and Groq settings into the API service. Verify service configuration using `docker compose config --quiet`; unrestricted configuration output can contain secret values.
+| Gold action | Action | Exact |
+| --- | ---: | ---: |
+| Re-attempt date and slot | 97/97 | 97/97 |
+| Address, landmark and pincode | 55/55 | 55/55 |
+| Prepaid link request | 31/31 | 31/31 |
+| RTO after refusal | 26/26 | 26/26 |
+| No reply | 21/21 | 21/21 |
+| Close abusive chat and offer support | 20/20 | 20/20 |
+| Redirect off-topic | 18/18 | 18/18 |
+| Decline prohibited promise | 17/17 | 17/17 |
+| STOP | 15/15 | 0/15 |
 
-Gemini Flash-Lite remains primary. For an authorized two-attempt workflow, set `RELAY_AGENT_ATTEMPTS=2`, `RELAY_GROQ_FALLBACK=true`, and configure `RELAY_GROQ_API_KEY` locally. The default fallback model is `openai/gpt-oss-20b`; choose a strict-schema-capable model through `RELAY_GROQ_MODEL`. With fallback active, the budget is one Gemini attempt and at most one Groq attempt. Quota, timeouts and transient failures qualify. Billing errors, authorization failures and invalid output end the turn through the normal failure path. Both adapters use the same masked input, validated interpretation schema, timeouts and 256-token output cap. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)
+All 11 labeled malformed pins were rejected before correction. A separate PostgreSQL regression checks a well-formed unserviceable pin, re-collection and fresh confirmation. All 21 silent cases checked pre-deadline silence, one reminder, repeated-tick deduplication and escalation without another message. All 69 Hindi and 49 Tamil openings contained the expected script. Among cases with customer-turn replies, 57/57 Hindi and 44/44 Tamil contained the expected script. Script presence does not assess translation quality. A regression also verifies that a brand snapshot restricts language, tone and permitted actions. The official corpus supplies brand labels without a per-brand action matrix, so the replay uses one shared pilot policy.
 
-The single authorized Gemini smoke used a synthetic masked turn, the selected primary model, no fallback and no retries. The local settings loaded the key and the resolved Compose API value matched it. The provider returned HTTP 402 without a validated classification. No usage or charge was established for this attempt.
+The Saturday anchor produced **253/300 action matches (84.3%)** and **238/300 exact matches (79.3%)**. All 47 additional mismatches were Sunday targets blocked by policy. The other 50 re-attempts verified. Gold offsets were preserved. A targeted test also sets the clock to Saturday UTC and Sunday IST to verify the local day boundary.
+
+There were **183 fixture-verified recoveries** on the Monday anchor across re-attempt, address and prepaid. Zero requests, metered tokens and provider cost on the offline run give US$0 per fixture-verified recovery under that test setup. The report also counts the gold-exact subset for cost per gold-exact recovery. A payment-link request, address update or scheduled attempt does not establish payment settlement or delivery. RTO and STOP are excluded from the recovery cost denominator. The existing synthetic fixture passed 12/12 in a separate run. The measured Monday replay median was 386 ms and p95 was 1,192 ms per case on the local test database while checks shared the host.
+
+## Live evidence
+
+TMS-2 traversed the existing authorized tenant's open and closed feeds using the shared rolling limiter. The isolated database stored 2,000 distinct live AWBs and NDR IDs under one source, including 1,996 open and four closed events. TMS-2 replay used no live writes. The five TMS-1 actions and real evaluator HTTP verification remain separate evidence in [progress](PROGRESS.md).
+
+The bounded Groq sample is prepared. Its 16 cases cover four per language, all five reasons and nine gold actions. The 23 customer turns form an upper bound of 23 requests for this sample. STOP, confirmation, and other deterministic turns can reduce usage further. Using a planning allowance of 1,500 input tokens and a hard cap of 256 completion tokens per call yields 34,500 estimated input tokens, at most 5,888 completion tokens, and about US$0.008 at list rates. The runner limits the batch to 48 starts, spaces them by at least 16 seconds, uses no retries or fallback and stops provider traffic on the first error. The public free-tier table lists 10 requests per minute, 100 per day, 8,000 tokens per minute and 200,000 per day. Remaining quota depends on the account and other traffic. [Groq model pricing](https://console.groq.com/docs/model/openai/gpt-oss-20b) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
+
+Use `--run-approved-groq` only after explicit approval. It reads the ignored local Groq key, pins the reviewed model, sends masked input, and keeps TMS effects in the fixture. The actual token counters come from provider metadata, including metered reasoning. Missing metadata or rates make cost unknown. Rates can be supplied as a JSON map from `provider/model` to `[input USD per million, output USD per million]`. No Groq batch was dispatched in TMS-2, so live LLM accuracy, usage and cost per verified recovery remain unmeasured.

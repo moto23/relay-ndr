@@ -20,12 +20,13 @@ class PollSettings(Settings):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pages", type=int, help="Stop after this many pages (default: all)")
+    parser.add_argument("--status", choices=("open", "closed"), default="open")
     args = parser.parse_args()
     settings = PollSettings()
     engine = create_db_engine(settings)
     try:
         client = Dellivery(settings.tms_api_key)
-        count = asyncio.run(ingest_open(engine, client, pages=args.pages))
+        count = asyncio.run(ingest_open(engine, client, pages=args.pages, status=args.status))
         print(f"Inserted {count} event identities")
     except (TmsReadError, SQLAlchemyError, ValueError):
         parser.exit(1, "Polling failed. Check tenant, rate budget and database readiness.\n")

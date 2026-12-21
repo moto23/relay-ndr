@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## TMS-2 · 2026-12-21 workspace date
+
+Codex validated the supplied v1.1 archive, adapted the replay and scoring, fixed reproducible workflow defects, and tested the resulting code with PostgreSQL and local frontend checks. The offline classifier used masked turns and stage. Gold outcomes were used in validation, sample selection and scoring, with no gold fed to the conversation engine. The TMS poll used the existing tenant credential. No new tenant, live TMS write, billable model call or cloud deployment occurred. Groq sampling and the cost estimate were prepared from published rates. Independent human and live-language quality review remain pending. See [evaluation](EVALUATION.md).
+
 ## TMS-1 · 2026-12-21 workspace date
 
 Codex inspected the organizer's new documentation and the supplied v1.1 archive, created one authorized tenant, implemented and tested the adapters, and verified local HTTP and browser behavior. The live smoke used explicit selections with inference disabled. Gold labels were excluded from agent inputs. Lost response and cross-tenant scenarios used controlled HTTP fixtures. No billable model request or 300-case replay ran. Independent human review remains pending. See [verification evidence](PROGRESS.md).
