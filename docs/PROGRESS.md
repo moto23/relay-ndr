@@ -1,5 +1,14 @@
 # Implementation progress
 
+## Groq reliability · 2026-12-21
+
+Reproduced the earlier 7/16 action and 5/16 exact scores using injected redirects and an outage. Unified explicit parsing across replay, evaluator and customer paths. Grounded model suggestions in the pending state, kept confirmation and policy checks, and added clarification during outages. Added sanitized Groq failure metadata and reduced GPT-OSS 20B reasoning effort. The original 400's specific cause remains unknown.
+
+- Isolated Compose PostgreSQL 17, `alembic upgrade head` and `alembic check` passed. No schema changes.
+- `ruff check .` and `ruff format --check .` passed. `RELAY_TEST_POSTGRES=true python -m pytest -q` passed 112 tests, including both evaluator routes, masked HTTP faults, multilingual follow-ups, opt-out, Sunday policy and ledger behavior.
+- `python -m evals.replay <ignored-v1.1-archive>` matched 300/300 actions and 285/300 exact on the Monday anchor after correcting negation handling for past absence and cash unavailability. All 15 differences were STOP acknowledgements. The earlier Saturday sensitivity result remains historical.
+- [Targeted live smoke](EVALUATION.md) returned four valid Groq classifications in four starts. One model-assisted conversation completed against fixture TMS. No new 16-case live benchmark, live TMS traffic, frontend work or deployment.
+
 ## TMS-2 · Approved Groq sample
 
 The authorized 16-case sample sent three masked requests to GPT-OSS 20B, with HTTP 200 twice and HTTP 400 once. The 400 stopped provider traffic. The shared workflow completed the sample with 7/16 action matches, 5/16 exact matches and two fixture-verified address corrections. Reported input and completion tokens were 588 and 366. Metered cost was US$0.00023172 at list rates, with missing usage for one request. Same-sample offline checks verified the STOP and Sunday scoring differences. See [language breakdown and limitations](EVALUATION.md).

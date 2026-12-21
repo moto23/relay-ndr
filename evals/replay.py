@@ -448,6 +448,7 @@ def main() -> None:
         engine.dispose()
     if bounded:
         data["provider_stop_reason"] = bounded.stop_reason
+        data["provider_failure"] = bounded.failure
         data["sample_plan"] = plan(cases)
     print(json.dumps(data, indent=2))
     if data["failures"].get("execution_error"):

@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -15,7 +16,7 @@ from relay_ndr.domain.chat import BrandPolicy, Interpretation, language_hint, ma
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.ndr import NdrIdentity
 from relay_ndr.domain.recovery import Evidence, WriteOutcome
-from relay_ndr.integrations.recovery_agent import AgentUnavailable
+from relay_ndr.integrations.recovery_agent import AgentSettings, AgentUnavailable, GroqAgent
 from relay_ndr.main import create_app
 from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
 from relay_ndr.persistence.database import create_db_engine
@@ -258,16 +259,138 @@ def test_stop_suppresses_all_conversations_and_replays(scenario):
     assert s.start(event="third") == []
     s.now += timedelta(hours=1)
     assert s.service.tick(first) == []
-    assert len(s.agent.inputs) == 1
+    assert s.agent.inputs == []
 
 
 @pytest.mark.parametrize(
-    "intent,expected", [("abuse", "close"), ("off_topic", "help"), ("unavailable", "handoff")]
+    "intent,expected", [("abuse", "close"), ("off_topic", "help"), ("unavailable", "help")]
 )
 def test_safe_responses(scenario, intent, expected):
     s = scenario
     s.start()
     assert s.send("unrelated fixture turn", intent) == [say(expected, "en")]
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "lang,text,yes,kind",
+    [
+        ("ta", "தயவுசெய்து நாளை மாலை வாருங்கள்", "ஆம்", "reattempt"),
+        ("hinglish", "cash nahi hai, online pay karna hai", "haan", "prepaid"),
+        ("hi", "मैं ऑनलाइन भुगतान करना चाहता हूँ", "हाँ", "prepaid"),
+        ("en", "I did not have cash, can I pay online?", "yes", "prepaid"),
+        ("hinglish", "ghar par nahi thi, kal shaam aana", "haan", "reattempt"),
+    ],
+)
+def test_structured_evidence_precedes_redirect(scenario, lang, text, yes, kind):
+    s = scenario
+    s.start(lang=lang)
+    assert say("confirm", lang) in s.send(text, "off_topic")[0]
+    assert not s.ops()
+    s.send(yes, "unavailable")
+    assert s.agent.inputs == []
+    assert [op["kind"] for op in s.ops()] == [kind]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "kal subah nahi",
+        "நாளை மாலை வேண்டாம்",
+        "शायद कल सुबह",
+        "do not pay online",
+        "pay online or deliver tomorrow morning",
+    ],
+)
+def test_negative_or_conflicting_requests_do_not_become_proposals(scenario, text):
+    s = scenario
+    s.start()
+    s.send(text, "prepaid")
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_outage_preserves_partial_slot_and_invalidates_uncertain_consent(scenario):
+    s = scenario
+    s.start()
+    assert s.send("tomorrow", "unavailable") == [say("slot", "en")]
+    assert s.send("later please", "unavailable") == [say("slot", "en")]
+    assert "2026-01-06" in s.send("evening", "unavailable")[0]
+    assert s.send("yes maybe", "unavailable") == [say("help", "en")]
+    s.send("yes")
+    assert not s.ops()
+    s.send("pay online", "unavailable")
+    s.send("yes")
+    assert s.ops() == [{"kind": "prepaid"}]
+
+
+def test_uncertain_outage_clarifies_then_escalates(scenario):
+    s = scenario
+    s.start()
+    assert s.send("what about this", "unavailable") == [say("help", "en")]
+    assert s.send("something else", "unavailable") == [say("handoff", "en")]
+    assert not s.ops()
+
+
+def test_model_can_interpret_but_not_change_pending_action_or_grant_consent(scenario):
+    s = scenario
+    s.start(lang="hinglish")
+    assert say("confirm", "hinglish") in s.send("upi chalega kya", "prepaid")[0]
+    assert s.agent.inputs == ["upi _ _"]
+    s.send("maybe return instead", "refusal")
+    s.send("yes")
+    assert not s.ops()
+    s.send("tomorrow")
+    assert s.send("upi chalega kya", "prepaid") == [say("slot", "en")]
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_provider_cannot_propose_unsupported_or_ungrounded_disposition(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    for text, intent in [("maybe later", "refusal"), ("upi please", "prepaid")]:
+        assert s.send(text, intent) == [say("help", "en")]
+        s.send("yes")
+    assert not s.ops()
+
+
+def test_abuse_does_not_need_provider_and_stop_still_wins(scenario):
+    s = scenario
+    s.start()
+    assert s.send("you idiots stop wasting time", "unavailable") == [say("close", "en")]
+    assert s.send("STOP messaging me", "unavailable") == []
+    assert s.ops() == [{"kind": "opt_out"}]
+    assert not s.agent.inputs
+
+
+@pytest.mark.parametrize("status", [400, 429, 503, 200])
+def test_groq_error_does_not_prevent_clear_followup(scenario, status):
+    s = scenario
+    calls = []
+
+    def fail(request):
+        calls.append(request)
+        return httpx.Response(status, content=b"malformed")
+
+    s.service.agent = GroqAgent(
+        AgentSettings(groq_api_key=SecretStr("fixture")),
+        transport=httpx.MockTransport(fail),
+    )
+    s.start(lang="ta")
+    assert s.send("மீண்டும் வருவீர்களா") == [say("help", "ta")]
+    assert say("confirm", "ta") in s.send("நாளை காலை")[0]
+    assert s.send("ஆம்") == [say("queued", "ta")]
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-06", "slot": "morning"}]
+    assert len(calls) == 1
+
+
+def test_off_topic_date_and_unfounded_refusal_cannot_create_a_draft(scenario):
+    s = scenario
+    s.start()
+    for text in ("weather tomorrow morning", "where is my order"):
+        assert s.send(text, "refusal") == [say("help", "en")]
+        s.send("yes")
     assert not s.ops()
 
 

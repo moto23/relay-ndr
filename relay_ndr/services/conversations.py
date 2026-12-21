@@ -27,6 +27,7 @@ from relay_ndr.domain.chat import (
     slot_values,
     valid_day,
     wants_stop,
+    words,
 )
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
@@ -55,13 +56,61 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def explicit_request(clean: str, stage: str, language: Language) -> Interpretation | None:
-    """Handle explicit selections locally. Leave free-form interpretation to the agent."""
+PAYMENT_CUES = {"online", "upi", "prepaid", "ऑनलाइन", "ஆன்லைன்", "ஆன்லைனில்"}
+REFUSAL_CUES = {
+    "refuse",
+    "cancel",
+    "return",
+    "wapas",
+    "रद्द",
+    "वापस",
+    "திருப்பி",
+    "ரத்து",
+}
+
+
+def grounded_prediction(
+    prediction: Interpretation, stage: str, masked: str, language: Language
+) -> Interpretation:
+    """A model may suggest a proposal, never confirm, change a draft or supply values."""
+    intent = prediction.intent
+    if intent in {"stop", "abuse", "promise"}:
+        return prediction
+    cues = set(masked.split())
+    denied_order = bool(
+        cues & {"order", "ordered", "ऑर्डर", "ஆர்டர்"}
+        and cues & {"not", "never", "didn't", "nahi", "nahin", "नहीं", "செய்யவில்லை"}
+    )
+    if (
+        stage == "confirm"
+        or (stage == "open" and intent == "detail")
+        or (
+            stage != "open" and intent in ACTION and not (stage == "slot" and intent == "reattempt")
+        )
+        or (intent == "prepaid" and not cues & PAYMENT_CUES)
+        or (intent == "refusal" and not (denied_order or cues & REFUSAL_CUES))
+    ):
+        return Interpretation(intent="unclear", language=language)
+    return prediction
+
+
+def explicit_request(
+    clean: str, stage: str, language: Language, today: date
+) -> Interpretation | None:
+    """Recognize grounded requests before consulting the masked classifier."""
+    tokens = set(words(clean))
+    if tokens & {"idiot", "idiots", "abusive", "பயனற்றவர்கள்"} or clean == "stupid":
+        return Interpretation(intent="abuse", language=language)
+    if tokens & {"weather", "joke", "movie"}:
+        return Interpretation(intent="off_topic", language=language)
+    if bundled_address(clean):
+        return Interpretation(intent="correct_address", language=language)
     if clean in {"pay online", "prepaid", "switch to prepaid", "online payment", "ऑनलाइन", "ஆன்லைன்"}:
         return Interpretation(intent="prepaid", language=language)
     if clean in {
         "i refuse delivery",
         "i never ordered this",
+        "never ordered this",
         "refuse",
         "return to sender",
         "maine order nahi kiya",
@@ -79,18 +128,65 @@ def explicit_request(clean: str, stage: str, language: Language) -> Interpretati
         "முகவரி மாற்ற",
     }:
         return Interpretation(intent="correct_address", language=language)
-    if clean in {"idiot", "stupid", "abusive"}:
-        return Interpretation(intent="abuse", language=language)
-    if stage in {"line", "landmark", "pin"}:
+    if stage == "pin" and pincode_reply(clean):
         return Interpretation(intent="detail", language=language)
+    # Past absence or lack of cash need not negate a subsequent request.
+    request = re.sub(
+        r"(?<!\w)(?:cash nahin?|नकद नहीं|பணம் இல்லை|no cash|not have (?:any )?cash|"
+        r"ghar (?:pe |par )?nahin? (?:tha|thi|the)|"
+        r"was not (?:at )?home|wasn't (?:at )?home)(?!\w)",
+        " ",
+        clean,
+    )
+    payment = re.search(
+        r"(?<!\w)(?:pay online|online pay|online payment|payment link|upi link|"
+        r"switch to prepaid|ऑनलाइन भुगतान|ஆன்லைனில் பணம்)(?!\w)",
+        request,
+    )
+    timing = slot_values(clean, today)
+    # Conditional and negative statements cannot authorize a proposal.
+    if (payment or timing or tokens & PAYMENT_CUES) and (
+        set(words(request))
+        & {
+            "maybe",
+            "unsure",
+            "if",
+            "not",
+            "no",
+            "never",
+            "don't",
+            "can't",
+            "cannot",
+            "won't",
+            "nahi",
+            "nahin",
+            "mat",
+            "नहीं",
+            "मत",
+            "शायद",
+            "இல்லை",
+            "வேண்டாம்",
+            "முடியாது",
+        }
+        or (timing and tokens & PAYMENT_CUES)
+        or tokens & {"cancel", "refuse", "return", "रद्द", "ரத்து"}
+    ):
+        return Interpretation(intent="unclear", language=language)
+    if payment:
+        return Interpretation(intent="prepaid", language=language)
     days = {term for terms in DAYS.values() for term in terms}
     slots = {term for terms in SLOTS.values() for term in terms}
     if (
         clean in days | slots
-        or any(clean == f"{day} {slot}" for day in days for slot in slots)
+        or {"day", "slot"} <= timing.keys()
+        or (timing and (stage == "slot" or tokens & {"deliver", "reschedule", "schedule"}))
         or (re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?: (?:morning|afternoon|evening))?", clean))
     ):
         return Interpretation(intent="reattempt", language=language)
+    if stage in {"line", "landmark", "pin"} and not tokens & (
+        REFUSAL_CUES | PAYMENT_CUES | {"order", "ordered", "ऑर्डर", "ஆர்டர்"}
+    ):
+        return Interpretation(intent="detail", language=language)
     return None
 
 
@@ -107,13 +203,11 @@ class ConversationService:
         reminder_delay: timedelta,
         handoff_delay: timedelta,
         serviceable: Callable[[str], bool | None] | None = None,
-        explicit_turns: bool = False,
         clock: Callable[[], datetime] = _utcnow,
     ) -> None:
         if min(reminder_delay, handoff_delay) <= timedelta(0):
             raise ValueError("Expected positive delays")
         self.engine = engine
-        self.explicit_turns = explicit_turns
         self.agent = configured_agent() if agent is None else agent
         self.clock = clock
         self.reminder_delay = reminder_delay
@@ -284,17 +378,14 @@ class ConversationService:
         result = None
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
-            try:
-                if bundled_address(text):
-                    result = Interpretation(intent="correct_address", language=lang)
-                elif stage == "pin" and pincode_reply(text):
-                    result = Interpretation(intent="detail", language=lang)
-                elif self.explicit_turns:
-                    result = explicit_request(clean, stage, lang)
-                if result is None:
-                    result = self.agent.interpret(masked=mask(text), stage=stage, language=lang)
-            except AgentUnavailable:
-                result = None
+            result = explicit_request(clean, stage, lang, self._today())
+            if result is None:
+                masked = mask(text)
+                try:
+                    prediction = self.agent.interpret(masked=masked, stage=stage, language=lang)
+                    result = grounded_prediction(prediction, stage, masked, lang)
+                except AgentUnavailable:
+                    result = None
         with Session(self.engine) as db, db.begin():
             row, contact = self._locked(db, chat_id)
             if access_digest is not None and row.customer_digest != access_digest:
@@ -320,7 +411,9 @@ class ConversationService:
             if version != row.version and not stop:
                 raise RetryTurn("Replay this delivery")
             policy = BrandPolicy.model_validate(row.policy)
-            detected = result.language if result and lang == row.language else lang
+            detected = lang
+            if result and lang == row.language and lang not in {"hi", "ta", "hinglish"}:
+                detected = result.language
             row.language = detected if detected in policy.languages else policy.languages[0]
             row.version += 1
             row.answered = True
@@ -347,8 +440,15 @@ class ConversationService:
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
             elif result is None and clean not in YES | NO:
-                row.stage = "provider_unavailable"
-                msg = say("handoff", row.language)
+                if stage in {"slot", "line", "landmark", "pin"}:
+                    msg = say(stage, row.language)
+                elif row.draft.get("clarified"):
+                    row.stage = "provider_unavailable"
+                    msg = say("handoff", row.language)
+                else:
+                    # Invalidate stale confirmation, but allow a clear follow-up during outages.
+                    row.stage, row.draft = "open", {"clarified": True}
+                    msg = say("help", row.language)
             else:
                 msg = self._collect(row, policy, result, text)
             db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg))
@@ -408,9 +508,11 @@ class ConversationService:
             elif row.stage not in {"line", "landmark", "pin"}:
                 row.stage = "line"
                 return say("line", lang)
-        elif intent == "off_topic" or row.stage in ("open", "confirm"):
+        elif row.stage in ("open", "confirm"):
             row.stage, row.draft = "open", {}
             return say("help", lang)
+        elif intent in {"unclear", "off_topic"}:
+            return say(row.stage, lang)
         if row.stage == "slot":
             draft.update(slot_values(text, self._today()))
             if draft.get("slot") == "invalid":

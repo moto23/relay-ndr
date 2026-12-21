@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Groq reliability · 2026-12-21
+
+Codex reviewed the sanitized transport summary, masked cues, strict schema and Groq documentation, reproduced the workflow failure with injected predictions, and implemented and tested the hybrid decision path. The offline replay used gold for selection and scoring only. After offline checks and explicit user authorization, a guarded local runner dispatched four masked GPT-OSS 20B requests with no retries or provider switch. Three were direct diagnostic probes, one used the shared workflow. No model output supplied operational fields or authorized a write. All TMS outcomes were simulated. See [results, usage and limitations](EVALUATION.md). Independent human language review remains pending.
+
 ## TMS-2 · Approved Groq sample
 
 After explicit approval, Codex used the existing local Groq credential for a single capped batch. The transport counted three generation starts, recorded only response classifications and stopped on the first failure. Input passed through the existing mask and schema guard. TMS verification stayed in the fixture. The same-sample weekday and weekend comparisons used no provider calls. Gold was used for selection and scoring. See [evaluation evidence](EVALUATION.md).

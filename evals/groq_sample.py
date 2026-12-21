@@ -62,6 +62,7 @@ class BoundedGroq:
         self.started = 0
         self.next_start = 0.0
         self.stop_reason: str | None = None
+        self.failure: dict | None = None
 
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation:
         if self.stop_reason or self.started >= MAX_CALLS:
@@ -74,4 +75,6 @@ class BoundedGroq:
             return self.agent.interpret(masked=masked, stage=stage, language=language)
         except (AgentUnavailable, ValueError) as exc:
             self.stop_reason = "provider_error"
+            if isinstance(exc, AgentUnavailable):
+                self.failure = {"status": exc.status, "category": exc.category, "code": exc.code}
             raise AgentUnavailable("Evaluation provider stopped after failure") from exc

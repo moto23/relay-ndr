@@ -124,7 +124,6 @@ def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
         engine,
         reminder_delay=timedelta(minutes=30),
         handoff_delay=timedelta(minutes=30),
-        explicit_turns=True,
     )
 
     def resolve(awb: str, key: SecretStr) -> EvaluationShipment:

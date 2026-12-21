@@ -98,6 +98,8 @@ home new time slot later schedule reschedule address house landmark pincode wron
 cash cod online pay payment prepaid link switch refuse return cancel stop unsubscribe abusive idiot
 stupid hate weather joke movie refund discount free please yes confirm no don't didn't
 tomorrow today upi idiots useless hell bekaar pagal wapas
+maybe unsure instead again available retry later prefer cannot can't won't don't
+mat matlb शायद मत दोबारा फिर अब बदलना दुबारा முடியாது மீண்டும் மாற்றவும்
 रद्द वापस बेकार पिनकोड பயனற்றவர்கள் தொல்லை ரத்து திருப்பி ஆன்லைனில்
 morning afternoon evening
 mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi kal subah shaam haan
