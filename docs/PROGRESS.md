@@ -1,5 +1,13 @@
 # Implementation progress
 
+## Phase 7A.5 · Glass and motion · 2026-12-21
+
+Polished baseline `d138fc4` with 320 ms navbar compression, a single five-stage illustrated re-attempt, and a scroll-linked journey with a static fallback. Reviewer shipment names now use a display-only alias. The metrics animate on value changes. The chat composer has an explicit focus ring and native dialogs enter with the same motion as operations pages.
+
+Discovery supports approximately 18% failed first COD attempts, a 31% pilot RTO rate, ₹150–200 two-way return freight and about 35% phone reach. The illustrated outcome is a verified carrier record for a scheduled re-attempt. Delivery completion requires separate evidence.
+
+Frontend lint, TypeScript and the Docker production build passed. Ruff passed and the disposable PostgreSQL run passed 115 tests. The review release smoke passed on port 8081. Chrome at 1440, 390 and 360 px verified compact navigation and restoration, keyboard and reduced-motion behavior, case access reuse, English and Hindi simulated recovery, audit and sign-out. Each browser session reported zero console or unexpected network errors. Captured 48 after screenshots and an 11.5-second Chrome recording under ignored inputs. Visual approval is pending.
+
 ## Phase 7A.4 - Product experience - 2026-12-21
 
 Checkpointed the previous frontend at `6fdc4c8`. Reviewing the working screens exposed competing palettes, a heavy parcel scene, repeated sample warnings and a manual access form in an active workspace. Replaced the scene with an original SVG delivery route, shared the palette across public and protected routes, and added a compact scrolling header. Removed the Three.js and Recharts dependencies. The API-driven overview prioritizes open work and explains metric definitions on demand. The [handoff](FRONTEND_HANDOFF.md) describes the shipment chooser and existing access boundaries.

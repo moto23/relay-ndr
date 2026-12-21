@@ -232,16 +232,19 @@ export function LandingPage() {
                 </a>
               </div>
             </div>
-            <div className="map-stage">
+            <div className="map-stage" role="img" aria-label="Illustrated recovery: delivery fails, the customer confirms a new time, the route updates and the carrier record is verified.">
               <RouteMap />
               <div className="map-event missed">
                 <PackageX />
                 <span>Delivery missed</span>
               </div>
+              <div className="map-event contact"><CheckCheck />Customer contacted</div>
+              <div className="map-event accepted"><CalendarCheck2 />New time confirmed</div>
+              <div className="map-event routing"><Route />Route updated</div>
               <div className="map-event confirmed">
                 <CalendarCheck2 />
                 <span>
-                  Re-attempt confirmed<small>Tomorrow morning</small>
+                  Carrier update verified<small>Re-attempt scheduled</small>
                 </span>
               </div>
             </div>
@@ -280,14 +283,14 @@ export function LandingPage() {
               delivery.
             </p>
           </motion.div>
-          <ol>
+          <ol className="journey">
             {steps.map(([title, copy], i) => (
               <motion.li
                 key={title}
                 {...reveal}
                 transition={{ duration: 0.45, delay: i * 0.045 }}
               >
-                <span>0{i + 1}</span>
+                <span className="journey-stop">{i + 1}</span>
                 <div>
                   <h3>{title}</h3>
                   <p>{copy}</p>

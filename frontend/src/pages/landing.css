@@ -48,14 +48,14 @@
   border: 1px solid transparent;
   background: var(--color-canvas);
   transition:
-    width 0.46s cubic-bezier(0.22, 1, 0.36, 1),
-    top 0.42s,
-    height 0.42s,
-    padding 0.42s,
-    border-radius 0.4s,
-    background 0.4s,
-    box-shadow 0.45s,
-    border-color 0.4s;
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.32s,
+    height 0.32s,
+    padding 0.32s,
+    border-radius 0.32s,
+    background 0.32s,
+    box-shadow 0.32s,
+    border-color 0.32s;
 }
 .site-nav.is-compact {
   width: min(94%, 1040px);
@@ -63,11 +63,12 @@
   padding: 0 14px 0 25px;
   top: 14px;
   border-radius: 38px;
-  background: rgb(255 255 252/0.93);
+  background: rgb(255 255 252/0.84);
   border-color: #d8e0d9;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px) saturate(125%);
   box-shadow: 0 10px 35px #153d3217;
 }
+.site-nav a:hover { color: var(--color-accent-bright); }
 .site-nav nav {
   gap: 36px;
 }
@@ -198,7 +199,7 @@
   height: auto;
 }
 .route-flow {
-  animation: flow 4.6s linear 1;
+  animation: flow 1.2s ease-out 3.3s both;
 }
 @keyframes flow {
   from {
@@ -239,7 +240,7 @@
   right: 8%;
   bottom: 69%;
   padding: 15px 18px;
-  animation-delay: 0.62s;
+  animation-delay: 4.45s;
 }
 .confirmed svg {
   color: #267364;
@@ -673,4 +674,43 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.map-event:is(.contact,.accepted,.routing) {
+  right: 8%;
+  bottom: 69%;
+  opacity: 0;
+  animation: story-beat 1.22s ease both;
+}
+.map-event.contact { animation-delay: .9s; }
+.map-event.accepted { animation-delay: 2.08s; }
+.map-event.routing { animation-delay: 3.26s; }
+.map-event:is(.contact,.accepted,.routing) svg { color: var(--green); }
+@keyframes story-beat {
+  0%, 100% { opacity: 0; transform: translateY(3px); }
+  15%, 86% { opacity: 1; transform: translateY(0); }
+}
+.journey { position: relative; isolation: isolate; }
+.journey::before, .journey::after {
+  content: ""; position: absolute; left: 13px; top: 32px; bottom: 44px;
+  width: 2px; background: var(--color-border-default); z-index: -1;
+}
+.journey::after { background: var(--green); transform-origin: top; }
+.story .journey li { border: 0; padding-block: 17px; gap: 20px; }
+.story .journey-stop {
+  display: grid; place-items: center; padding: 0; flex: 0 0 28px; height: 28px;
+  border: 1px solid #9eb8ad; background: var(--color-canvas); border-radius: 50%;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .journey { view-timeline-name: --journey; }
+    .journey::after {
+      animation: journey-progress linear both;
+      animation-timeline: --journey; animation-range: entry 20% exit 60%;
+    }
+    @keyframes journey-progress { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-event:is(.contact,.accepted,.routing) { display: none; }
 }

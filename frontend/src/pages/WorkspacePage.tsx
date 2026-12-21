@@ -1,3 +1,4 @@
+import { shipmentName } from "../lib/status";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -325,7 +326,7 @@ export function WorkspacePage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-mono text-xs font-semibold text-ink-primary">
-                            {item.awb}
+                            {shipmentName(item.awb, reviewer)}
                           </span>
                           <span className="shrink-0 text-[0.6875rem] font-medium text-ink-muted">
                             {formatLanguageShort(item.language)}
@@ -420,7 +421,7 @@ export function WorkspacePage() {
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-mono text-sm font-semibold text-ink-primary">
-                        {detail.awb}
+                        {shipmentName(detail.awb, reviewer)}
                       </h2>
                       <StatusBadge status={detail.status} />
 

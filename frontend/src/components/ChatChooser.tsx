@@ -1,3 +1,4 @@
+import { shipmentName } from "../lib/status";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, MessageCircle } from "lucide-react";
@@ -109,7 +110,7 @@ export function ChatChooser() {
             >
               <MessageCircle size={18} className="shrink-0 text-accent" />
               <span className="min-w-0 flex-1 break-words font-medium">
-                {item.awb}
+                {shipmentName(item.awb, reviewer)}
                 <span className="block text-sm font-normal text-ink-secondary">
                   {formatReason(item.reason)}
                 </span>

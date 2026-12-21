@@ -1,3 +1,4 @@
+import { shipmentName } from "../lib/status";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -329,7 +330,7 @@ export function CasesPage() {
                     >
                       <td className="px-5 py-3">
                         <div className="font-mono text-xs font-medium text-ink-primary">
-                          {item.awb}
+                          {shipmentName(item.awb, reviewer)}
                         </div>
                         {!reviewer && <div className="font-mono text-[0.6875rem] text-ink-muted">
                           {item.ndr_id}
@@ -371,7 +372,7 @@ export function CasesPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-mono text-xs font-semibold text-ink-primary">
-                        {item.awb}
+                        {shipmentName(item.awb, reviewer)}
                       </div>
                       {!reviewer && <div className="font-mono text-[0.6875rem] text-ink-muted">
                         {item.ndr_id}

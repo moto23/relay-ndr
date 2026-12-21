@@ -1,3 +1,4 @@
+import { shipmentName } from "../lib/status";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -86,7 +87,7 @@ function Indicators({ data }: { data: Metrics }) {
               </span>
             </button>
           </dt>
-          <dd className={value === "Unavailable" ? "missing" : ""}>
+          <dd key={value} className={value === "Unavailable" ? "missing" : ""}>
             {value === "Unavailable" ? (
               <span title="Unavailable" aria-label="Unavailable">
                 —
@@ -108,7 +109,7 @@ function priority(item: CaseSummary) {
 }
 
 export function CommandCenterPage() {
-  const { token, identity, signOut } = useAuth();
+  const { token, identity, reviewer, signOut } = useAuth();
   const [auto, setAuto] = useState(true);
   const metrics = useQuery({
     queryKey: ["metrics"],
@@ -178,7 +179,7 @@ export function CommandCenterPage() {
             </p>
           </div>
           <Link to={`/workspace/${first.id}`}>
-            Open {first.awb} <ArrowRight size={16} />
+            Open {shipmentName(first.awb, reviewer)} <ArrowRight size={16} />
           </Link>
         </div>
       )}
@@ -213,7 +214,7 @@ export function CommandCenterPage() {
                   <Icon size={19} />
                 </span>
                 <div>
-                  <strong>{item.awb}</strong>
+                  <strong>{shipmentName(item.awb, reviewer)}</strong>
                   <p>{formatReason(item.reason)}</p>
                 </div>
                 <span className="shipment-language">
