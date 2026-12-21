@@ -1,0 +1,98 @@
+# Always select one mode overlay. No API or database ports are published.
+x-runtime: &runtime
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options:
+      max-size: 5m
+      max-file: "3"
+
+x-app: &app
+  <<: *runtime
+  build: .
+  read_only: true
+  cap_drop: [ALL]
+  tmpfs: ["/tmp:size=16m,mode=1777"]
+  environment:
+    RELAY_DB_HOST: db
+    RELAY_DB_NAME: relay_ndr
+    RELAY_DB_USER: relay_app
+    RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?Set a unique database password}
+    RELAY_AGENT_PROVIDER: disabled
+    RELAY_AGENT_ATTEMPTS: "1"
+    RELAY_GROQ_FALLBACK: "false"
+
+services:
+  db:
+    <<: *runtime
+    image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
+    environment:
+      POSTGRES_DB: relay_ndr
+      POSTGRES_PASSWORD: ${RELAY_POSTGRES_ADMIN_PASSWORD:?Set a separate admin password}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?Set a unique database password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/10-relay.sql:ro
+    networks: [data]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d relay_ndr"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+
+  migrate:
+    <<: *app
+    restart: "no"
+    networks: [data]
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    networks: [data, proxy]
+    stop_grace_period: 65s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=5).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+
+  web:
+    <<: *runtime
+    build: ./frontend
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    networks: [proxy, edge]
+    ports:
+      - "127.0.0.1:${RELAY_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "6", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 7s
+      retries: 6
+
+networks:
+  data:
+    internal: true
+  proxy:
+    internal: true
+  edge: {}
+
+volumes:
+  postgres_data: {}

@@ -1,5 +1,5 @@
 **
-!pyproject.toml
+!requirements.lock
 !relay_ndr/
 !relay_ndr/**
 !alembic.ini
@@ -12,3 +12,6 @@
 **/*.log
 **/logs/
 **/private-logs/
+**/*.key
+**/*.pem
+**/*.dump

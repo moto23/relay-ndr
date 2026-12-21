@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7A · 2026-12-21 workspace date
+
+Codex reviewed deployment inputs and removed a credential from the pending example without printing it or changing the ignored local configuration. It prepared the release images, proxy, Compose modes, role validation, smoke checks and [runbook](DEPLOYMENT.md). It exercised Docker Desktop, local Chrome, PostgreSQL, a disposable TLS certificate, injected migration failure, backup recovery and synthetic read traffic. [Progress](PROGRESS.md) records test results and measurement limits. No live inference, TMS requests or hosting changes occurred. Independent human review and hosted validation remain pending.
+
 ## Phase 6C · 2026-12-21 workspace date
 
 Codex reviewed the Phase 6B source, checkpointed it, implemented integration and accessibility fixes, and verified real local Compose, browser and evaluator behavior. Playwright used the installed Chromium browser and synthetic case data. Evaluator and verified write-back behavior used controlled adapters. No live inference, tenant creation or hosted deployment occurred. Human and screen-reader review remain pending. See [progress](PROGRESS.md).

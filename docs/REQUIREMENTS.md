@@ -3,6 +3,7 @@
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
+| Single-host deployment | Verified locally for synthetic review | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separate unbound evaluator | [Phase 7A checks](PROGRESS.md) cover cold start, same-origin browser flows, outage, restore and measured resource samples. Hosting and live upstreams pending. |
 | M1 discovery | Delivered with evidence gaps | [Discovery](discovery.md) covers users, process, metrics, scope and risks | Brief, kickoff and representative fixture records reviewed. TMS docs unavailable. |
 | M2 TMS integration | Partial, read and write foundations | Phase 2 read transport and ingestion. Phase 3 durable idempotency keys, bounded retries for proven non-application, and read-back after ambiguous writes. Live adapters pending. | HTTP and write-adapter fixtures plus PostgreSQL tests in [progress](PROGRESS.md). |
 | M3 controlled chat | Implemented and fixture-tested | Durable multilingual turns, five seed reason openings, validated slot/address/prepaid proposals, explicit confirmation, one unanswered reminder, refusal, abuse and handoff | Synthetic multilingual service and PostgreSQL tests. Live model quality and pilot replay pending. |

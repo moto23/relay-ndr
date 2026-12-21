@@ -1,8 +1,12 @@
 # RelayNDR
 
-RelayNDR is a backend foundation for the India AI Open Round 2 Dellivery NDR Rescue pilot. Phase 1 ships a FastAPI service, PostgreSQL and Alembic setup, health checks, and a lint/test workflow. See [requirements](docs/REQUIREMENTS.md) for milestone status and [progress](docs/PROGRESS.md) for executed checks.
+RelayNDR is a multilingual delivery recovery application for India AI Open Round 2. The React console and customer chat use FastAPI, PostgreSQL and a controlled command ledger. The **synthetic reviewer demo** has been tested on a local single-host stack. Live TMS dispatch and authorized evaluator resolution remain pending. See [requirements](docs/REQUIREMENTS.md) and [executed checks](docs/PROGRESS.md).
 
-## Run with Docker Compose
+## Single-host release
+
+Follow [the deployment runbook](docs/DEPLOYMENT.md) for isolated demo and evaluator Compose projects, private credentials, HTTPS, release checks and recovery. Use `compose.production.yaml` with exactly one mode overlay. Both configurations disable paid inference and expose only the reverse proxy. The evaluator routes respond with 503 until an authorized TMS adapter is supplied.
+
+## Develop with Docker Compose
 
 Phase 2 adds a local pilot seed importer and a fixture-tested TMS read transport. With the database migrated and the backend installed on the host, run `python -m relay_ndr.services.import_seed inputs/ndr_events.jsonl --source pilot-v1`. Reuse the same non-secret source alias on replay. Only event and shipment IDs are stored. Live polling awaits the [TMS contract](docs/API_CONTRACT.md).
 
@@ -16,6 +20,8 @@ curl -fsS http://127.0.0.1:8000/health/ready
 ```
 
 Compose binds the API and database to loopback. Set `RELAY_API_PORT` or `RELAY_DB_PORT` in `.env` if a local port is occupied. `docker compose down` stops the stack and retains local PostgreSQL data.
+
+For the local React application use the [demo login instructions](docs/FRONTEND_HANDOFF.md#local-synthetic-test-login) and recreate the API after setting tokens. In `frontend/` run `npm ci`, then `npm run dev`. Verify with `npm run lint`, `npm run typecheck` and `npm run build`. Never include private credentials in frontend env files.
 
 ## Develop and test on the host
 
@@ -36,6 +42,6 @@ See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), and the [AP
 
 After `alembic upgrade head`, import `ConversationService` from `relay_ndr.services.conversations`. Supply the engine, pilot-approved reminder and handoff delays, and an optional trusted pincode serviceability lookup. Unknown serviceability routes a confirmed address correction to the desk. Opening requires a `BrandPolicy` with a brand identifier, warm or formal tone, an ordered language list and an action allowlist. The service snapshots that policy per conversation. The [API contract](docs/API_CONTRACT.md) describes the service and gated evaluator routes.
 
-The primary provider is Gemini Flash-Lite. Configure `RELAY_AGENT_PROVIDER=gemini`, `RELAY_GEMINI_MODEL=gemini-3.1-flash-lite`, and `RELAY_GEMINI_API_KEY` in the ignored local `.env` or a deployment secret manager. Use an unbilled project for free-tier-only operation. The adapter defaults to one attempt and 256 output tokens. `RELAY_AGENT_PROVIDER=disabled` or an absent key routes model-dependent turns to the desk. Provider and TMS fixtures are confined to tests.
+The optional primary provider is Gemini Flash-Lite. The example disables inference. Obtain approval before any billable call. Configure `RELAY_AGENT_PROVIDER=gemini`, `RELAY_GEMINI_MODEL=gemini-3.1-flash-lite`, and `RELAY_GEMINI_API_KEY` in the ignored local `.env` or a deployment secret manager. Use an unbilled project for free-tier-only operation. The adapter defaults to one attempt and 256 output tokens. `RELAY_AGENT_PROVIDER=disabled` or an absent key routes model-dependent turns to the desk. Synthetic demo turns use a deterministic classifier. The demo has no remote dispatcher.
 
 Run the offline evaluation with `python -m evals.replay` from the repository root. See [evaluation](docs/EVALUATION.md) for pilot input support, metrics, Groq fallback configuration and the live Gemini smoke result.

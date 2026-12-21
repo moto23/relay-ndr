@@ -10,7 +10,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import Engine, and_, case, func, select
 from sqlalchemy.orm import Session
@@ -54,6 +54,23 @@ class FrontendSettings(BaseSettings):
     source: str | None = None
     operator_token: SecretStr | None = None
     viewer_token: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def check_role_separation(self):
+        if self.mode != "disabled":
+            tokens = [
+                token.get_secret_value()
+                for token in (self.viewer_token, self.operator_token)
+                if token is not None
+            ]
+            if any(
+                len(token) < 32 or not token.isascii() or not token.isprintable() or " " in token
+                for token in tokens
+            ):
+                raise ValueError("Use at least 32 printable ASCII characters without spaces")
+            if len(tokens) != len(set(tokens)):
+                raise ValueError("Viewer and operator tokens must differ")
+        return self
 
 
 class DemoClassifier:

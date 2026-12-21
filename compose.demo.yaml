@@ -1,0 +1,11 @@
+name: relay-demo
+services:
+  api:
+    environment:
+      RELAY_FRONTEND_MODE: demo
+      RELAY_EVAL_ENABLED: "false"
+      RELAY_FRONTEND_VIEWER_TOKEN: ${RELAY_FRONTEND_VIEWER_TOKEN:?Generate a demo viewer token}
+      RELAY_FRONTEND_OPERATOR_TOKEN: ${RELAY_FRONTEND_OPERATOR_TOKEN:-}
+  web:
+    volumes:
+      - ./deploy/demo.conf:/etc/nginx/routes.conf:ro

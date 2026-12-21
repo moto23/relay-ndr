@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from relay_ndr.api.frontend import DemoClassifier
+from relay_ndr.api.frontend import DemoClassifier, FrontendSettings
 from relay_ndr.core.config import Settings
 from relay_ndr.domain.chat import language_hint, mask
 from relay_ndr.domain.recovery import Evidence, WriteOutcome
@@ -23,6 +23,13 @@ class VerifiedFixture:
 
     def verify(self, op):
         return Evidence.VERIFIED
+
+
+@pytest.mark.parametrize("viewer", ["short", "same" * 10, "has spaces" * 5])
+def test_reject_unsafe_role_configuration(viewer):
+    with pytest.raises(ValueError) as error:
+        FrontendSettings(mode="demo", viewer_token=viewer, operator_token="same" * 10)
+    assert viewer not in str(error.value)
 
 
 def test_frontend_openapi(monkeypatch):

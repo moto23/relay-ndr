@@ -1,0 +1,12 @@
+services:
+  web:
+    ports: !override
+      - "${RELAY_TLS_BIND:-127.0.0.1}:${RELAY_TLS_PORT:-8443}:8443"
+    volumes:
+      - ./deploy/tls.conf:/etc/nginx/tls/https.conf:ro
+      - type: bind
+        source: ${RELAY_TLS_DIR:?Set an absolute path to the protected certificate directory}
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false

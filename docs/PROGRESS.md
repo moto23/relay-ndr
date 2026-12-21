@@ -1,5 +1,19 @@
 # Implementation progress
 
+## Phase 7A · 2026-12-21 workspace date
+
+Prepared [single-host Compose deployment](DEPLOYMENT.md) with pinned builds, same-origin Nginx, TLS overlay, persistent PostgreSQL, migration gating, separate demo and evaluator projects and a loopback smoke script. Removed a local credential from the uncommitted example before staging. The private development env was unchanged.
+
+| Executed locally | Evidence |
+| --- | --- |
+| Clean builds and starts | Docker Desktop 29.10.2, Compose 5.8.1, Linux containers, 8 virtual CPUs and 3.724 GiB available. Docker builds installed the locked dependencies. After moving Nginx temporary directories onto tmpfs, two empty-volume `up -d --no-build --wait` runs reached healthy in 23.4 s and 21.3 s excluding builds. PostgreSQL 17.12, migration exit 0, Alembic head `0005_frontend_access`, no schema drift. |
+| Failure and recovery | A forced migration exit 1 prevented API and web startup. Stopping PostgreSQL produced live 200 and ready 503. Recovery and TLS smoke passed with a local IP-SAN certificate. `pg_dump -Fc` and `pg_restore` into a fresh project preserved nine synthetic turns, one stopped and two submitted cases. The restored volume survived container recreation. |
+| Routing and access | `python deploy/smoke.py` passed on HTTP demo, HTTPS demo, HTTP evaluator and restored viewer-only demo. Both evaluator POST paths gave 404 in demo and 503 without an adapter in evaluator. Retired operator and viewer tokens gave 401. Only the proxy published a host port. Verified API UID 10001, Nginx UID 101 and non-superuser database owner. Checked container logs, image metadata, deployed application and bundle against configured secret values. |
+| Browser and regression | Corrected a stale port in the temporary browser script and reran on fresh data. Desktop and mobile Chrome exercised reviewer access, cases, takeover, manual queueing, token rotation, multilingual chat, STOP and refusal with zero console or network errors. PostgreSQL-enabled `pytest -q` passed 71 tests. `ruff check .`, `ruff format --check .`, `npm run lint`, `npm run typecheck`, `npm run build`, `alembic check` and `nginx -t` passed. |
+| Resource samples | Four local HTTP clients alternated authenticated case and metrics reads on three synthetic cases, pausing 200 ms between requests. All 320 returned 200, median 16.0 ms and p95 93.2 ms. Across four `docker stats --no-stream` samples, the highest same-sample total was 132 MiB RAM and CPU reached about 104% of one core. Individual maxima were 4.7 MiB web, 78.0 MiB API and 50.1 MiB DB. The data directory measured 48 MiB. Docker reported image sizes of 102 MB web, 263 MB API and 666 MB PostgreSQL. |
+
+Samples exclude host overhead and build peaks. They are a smoke workload, not a capacity guarantee. Real DNS, public TLS renewal, host reboot, rollback to a previous release, off-host backups, live TMS and the official 300-case replay remain unverified. No paid generation, cloud resource, push or deployment.
+
 ## Phase 6C · 2026-12-21 workspace date
 
 Phase 6B was reviewed and checkpointed at `d1fe2e3`. The review excluded build output, dependencies, local credentials and installed agent skills. Phase 6C verified the production frontend bundle against local FastAPI and PostgreSQL 17 in an isolated Compose project. The default demo identity model and fixture schema were used with temporary operator and viewer tokens.

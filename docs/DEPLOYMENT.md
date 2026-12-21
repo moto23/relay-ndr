@@ -1,0 +1,90 @@
+# Single-host release runbook
+
+**Scope** · A private synthetic reviewer demo and a separately gated evaluator transport. Neither configuration can dispatch TMS writes or run paid inference. A working live pilot requires a verified TMS resolver and writer. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
+
+## Prepare a release
+
+Use a dedicated Linux host with Docker Engine and Compose 2.24.4+ (TLS uses `!override`). For one small review instance, start with **2 vCPU, 2 GiB RAM and 20 GiB SSD** using prebuilt images. Allow **4 GiB RAM** for on-host builds, plus space for retained images, WAL, growing data and backups. These are planning estimates. Monitor free disk, memory, CPU, HTTP errors and readiness. This stack has one host and no automatic failover.
+
+Use a clean checkout of a reviewed commit. Run commands from its root in a POSIX shell with no inherited `RELAY_*` or `COMPOSE_*` overrides. Compose shell variables take precedence over the private file. Reserve a separate project name, env file, port, credentials and volume for each instance. Never combine mode overlays. Keep development `compose.yaml` separate.
+
+1. Create a private directory outside the checkout with mode 0700 and an env file with mode 0600. Use the blank fields in [the example](../.env.example) as a guide. Use a password manager to generate **independent** random values of at least 32 bytes encoded as URL-safe text. Avoid shell history, shared terminals and recorded sessions.
+2. Set `RELAY_POSTGRES_ADMIN_PASSWORD` and `RELAY_DB_PASSWORD`. The bootstrap script creates the non-superuser database owner `relay_app` once per empty volume. Only the database receives the admin password. Changing the file alone cannot rotate initialized database passwords. During maintenance use interactive `psql` as the local administrator and `\password relay_app` or `\password postgres`, update the secret store, then recreate affected containers.
+3. Demo needs `RELAY_FRONTEND_VIEWER_TOKEN`. Set a distinct `RELAY_FRONTEND_OPERATOR_TOKEN` only for write-capable synthetic review. Omit both for evaluator. Set `RELAY_HTTP_PORT` if 8080 is occupied. Never put secrets in Vite variables, build arguments or URLs. Docker administrators can inspect runtime environments. Restrict daemon access and avoid printing Compose config, inspect output or environment dumps.
+
+```sh
+envfile=/secure/relay/demo.env
+mode=demo
+project=relay-demo
+dc() {
+  docker compose --env-file "$envfile" -p "$project" \
+    -f compose.production.yaml -f "compose.$mode.yaml" "$@"
+}
+dc config --quiet
+dc build
+dc up -d --no-build --wait --wait-timeout 120
+dc ps -a
+dc exec -T api alembic current
+dc exec -T api alembic check
+python deploy/smoke.py "$mode" "$envfile"
+```
+
+Use Python 3.12 with the README host dependencies for the smoke script. It reads the given private file and calls only loopback. The demo serves the SPA at `http://127.0.0.1:8080/login`. The one-shot migration must exit 0 before API startup. Check `dc logs --tail 40 migrate` privately if it fails and keep traffic closed. FastAPI and PostgreSQL have no host ports. Only Nginx publishes a socket. The browser can fetch Google Fonts under the existing design, with local font fallbacks.
+
+Build inputs use image digests, `npm ci` and exact Linux Python versions in `requirements.lock`. Refresh pins alongside dependency changes, review Docker contexts and rerun tests and smoke checks. Record the release commit, image IDs, schema revision, config versions and backup location privately. Retain the previous images and matching proxy files for rollback.
+
+## HTTPS and reviewer access
+
+For standalone TLS, supply a protected directory containing only `fullchain.pem` and `privkey.pem` readable by container UID 101. Set `RELAY_TLS_DIR` to the absolute directory path in the private file. The TLS overlay replaces the HTTP port with loopback 8443. To serve an approved private network, set `RELAY_TLS_BIND` to its specific interface and `RELAY_TLS_PORT` to the intended port. Restrict ingress to reviewers and use a trusted certificate matching the hostname. No public HTTP listener is required.
+
+```sh
+tls() { dc -f compose.tls.yaml "$@"; }
+tls config --quiet
+tls up -d --no-build --wait --wait-timeout 120
+tls exec -T web nginx -t
+```
+
+Use `tls` in place of `dc` for subsequent operations on that instance. Check the real HTTPS hostname and certificate chain before sharing access. For a loopback test certificate with an IP SAN, use `python deploy/smoke.py "$mode" "$envfile" --ca /path/to/test-ca.pem`. After external certificate renewal validate with `nginx -t` then run `tls exec -T web nginx -s reload`. Alternatively terminate HTTPS at an existing trusted host proxy forwarding to the loopback HTTP listener. Disable request logging there and keep the same origin.
+
+Give each review group its own synthetic instance. Share the URL and least-privileged token privately following [reviewer onboarding](FRONTEND_HANDOFF.md#reviewer-onboarding). Confirm the Synthetic demo badge and three seeded cases. Tokens are shared per role and do not expire automatically. Rotate by replacing the token in the env file and running `dc up -d --wait`. Issue fresh shipment tokens separately. Retire the instance after review. Do not send database, provider or evaluator credentials to reviewers. No live customer data belongs here.
+
+## Evaluator and provider gates
+
+For a separate instance set `mode=evaluator`, `project=relay-evaluator` and `envfile=/secure/relay/evaluator.env`, then run the same release sequence. Use another port. The proxy exposes health checks and only the two existing evaluator [POST contracts](API_CONTRACT.md). Demo returns 404 for both. Evaluator enables the real routes, hides the SPA and frontend API, and returns **503** on valid requests until an authorized adapter is injected. The smoke script checks that unbound state with dummy inputs. Never route real submissions here yet. Keep one API worker because evaluator bindings expire after one hour and are lost on restart. Drain sessions before planned restarts.
+
+Both modes disable external model calls, omit provider keys and isolate API egress. The demo classifier is local. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Permanent failures and exhausted budgets hand off. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
+
+## Health, backups and recovery
+
+Probe `/health/live` for process health and `/health/ready` for database connectivity through the proxy. Check a real authenticated read after each release. Docker restarts exited long-running containers. An unhealthy status alone needs operator attention. Check database capacity and connectivity before restarting anything. Use `dc down` to stop without deleting the volume. Never use `down -v` for retained data.
+
+Take a database dump before upgrades and on a schedule appropriate to the data loss budget. Restrict and encrypt storage, keep a separate off-host copy, verify checksums and practice restoring. Dumps include transcripts and token digests. Use a new filename each time and retain matching secrets and release metadata separately.
+
+```sh
+umask 077
+backup=/secure/relay/backups/relay-$(date -u +%Y%m%dT%H%M%SZ).dump
+dc exec -T db pg_dump -Fc -U relay_app -d relay_ndr -f /tmp/release.dump &&
+dc cp db:/tmp/release.dump "$backup" &&
+dc exec -T db rm -f /tmp/release.dump &&
+sha256sum "$backup" > "$backup.sha256"
+```
+
+For restoration choose a **new, empty** project, a separate protected env file and an unused loopback port. Use the matching release and mode. Do not start migrations before restoring. Verify the backup source and checksum first. Stop on any failure.
+
+```sh
+project=relay-restore
+envfile=/secure/relay/restore.env
+sha256sum -c "$backup.sha256" &&
+dc up -d --wait db &&
+dc cp "$backup" db:/tmp/release.dump &&
+dc exec -T db pg_restore --single-transaction --no-owner --no-acl \
+  -U relay_app -d relay_ndr /tmp/release.dump &&
+dc exec -T db rm -f /tmp/release.dump &&
+dc up -d --build --wait --wait-timeout 120 &&
+dc exec -T api alembic check &&
+python deploy/smoke.py "$mode" "$envfile"
+```
+
+Compare case, conversation and ledger counts with the snapshot. Verify customer access and reconcile pending external effects before admitting traffic. A restore can revive old access tokens or suppression state. Revoke stale access and reconcile opt-outs.
+
+For an upgrade, drain traffic, stop web and API, back up the database, build the new revision and run the startup checks. If the previous revision supports the current schema, stop traffic, restore the previous image/config versions and restart with the same project and volume. For incompatible changes, restore the pre-upgrade backup into an isolated project using the previous revision. Reconcile changes since the backup before switching ingress. Preserve the failed volume for diagnosis. Avoid automatic downgrades and blind replay of queued writes.
