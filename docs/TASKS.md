@@ -9,9 +9,9 @@
 ## P1 · Recovery workflow
 
 1. Bind the existing paginated ingestion service and read transport to the verified live contract. Confirm ordering and replay semantics before adding durable checkpoints. Verify with an authorized sandbox key. Write reconciliation remains a later milestone.
-2. Implement brand policy, masked model input, deterministic confirmation and refusal, reminder and STOP handling across supported languages.
+2. Validate Phase 4 language quality against the pilot conversations and native speakers. Obtain approved brand policies, contact identity mapping, serviceability evidence, reminder timings and private-data retention requirements before connecting a messaging channel.
 3. Persist the shipment timeline and implement authenticated operations APIs, metrics and takeover. Implement the React/Vite/TypeScript console.
-4. Implement gated evaluator routes with synchronous write-back. Replay the 300 gold scenarios and measure cost per rescued shipment using agreed definitions.
+4. Bind the gated evaluator routes to authorized TMS resolution and verification. Replay the 300 gold scenarios and measure cost per rescued shipment using agreed definitions.
 
 ## P2 · Optional extensions
 

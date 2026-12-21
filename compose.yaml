@@ -19,6 +19,11 @@ services:
     build: .
     environment:
       RELAY_DB_HOST: db
+      RELAY_AGENT_PROVIDER: ${RELAY_AGENT_PROVIDER:-gemini}
+      RELAY_AGENT_ATTEMPTS: ${RELAY_AGENT_ATTEMPTS:-1}
+      RELAY_GEMINI_MODEL: ${RELAY_GEMINI_MODEL:-gemini-3.1-flash-lite}
+      RELAY_GEMINI_API_KEY: ${RELAY_GEMINI_API_KEY:-}
+      RELAY_EVAL_ENABLED: ${RELAY_EVAL_ENABLED:-false}
       RELAY_DB_PORT: 5432
       RELAY_DB_NAME: ${RELAY_DB_NAME:-relay_ndr}
       RELAY_DB_USER: ${RELAY_DB_USER:-relay_ndr}

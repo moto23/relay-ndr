@@ -1,5 +1,19 @@
 # Implementation progress
 
+## Phase 4 · 2026-12-21 workspace date
+
+Implemented persistent multilingual conversations, reason-specific openings, structured collection, brand restrictions, explicit confirmation, deduplicated reminders, local opt-out and transactional ledger submission. All five observed seed reason codes have openings in English, Hindi, Hinglish and Tamil. Future customer channels and the gated evaluator use the same service.
+
+| Executed check | Result |
+| --- | --- |
+| PostgreSQL-enabled Pytest | 53 passed, including all 27 prior tests. Remote inference and TMS behavior were controlled fixtures. |
+| Conversation checks | Four-language collection and confirmation, native scripts, invalid dates and ambiguous slots, trusted address snapshots, duplicate turns, concurrent confirmation, single reminder, STOP across shipments, brand restrictions, abuse, prohibited promises and provider-failure handoff. |
+| Evaluator HTTP | Disabled mode, exact success envelopes, synchronous verified write, and inconclusive remote evidence returning 409. |
+| Gemini transport | Mocked structured response, timeouts, retry bounds, quota handling, schema rejection, missing credentials and disabled mode. Google documents the selected model. The live smoke preflight found no readable Gemini key and sent zero generation requests. |
+| Infrastructure | Ruff lint and format passed. Compose configuration validated. Alembic upgraded, downgraded to Phase 3 and re-upgraded to `0004_chat`. Head and schema-drift checks passed on PostgreSQL 17. |
+
+The final suite used a fresh temporary directory after the Windows default Pytest temporary path denied access. The disposable PostgreSQL container was removed. The pilot release was unavailable for fresh replay. Confirm pilot scheduling and serviceability policy, account-specific Gemini access, and live TMS contracts before channel deployment.
+
 ## Phase 3 · 2026-12-21 workspace date
 
 Added the credential policy, confirmed recovery commands, PostgreSQL operation ledger, per-shipment timeline and worker recovery interface. The documented TMS URL was retried once and remained inaccessible. This milestone used a controlled adapter. No tenant, billable operation, live TMS call with credentials, or hosted CI run was required.

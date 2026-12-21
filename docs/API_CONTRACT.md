@@ -26,7 +26,7 @@ Generic retry policy allows four total attempts for network/timeouts, remote pro
 
 Health responses use `Cache-Control: no-store`. Unexpected request failures use `500 {"detail":"Internal server error"}`. Input validation errors return `422 {"detail":"Invalid request"}`. The API exposes OpenAPI at `/openapi.json` and Swagger UI at `/docs`.
 
-## Reserved evaluator endpoints
+## Evaluator endpoints
 
 `POST /api/eval/conversations`
 
@@ -56,4 +56,12 @@ Response
 {"messages":[{"text":"..."}]}
 ```
 
-Phase 1 leaves these routes unregistered. Future implementation must be disabled by default and enabled by an environment-controlled evaluation flag. Both routes must run the real shared recovery workflow and synchronously complete relevant write-backs before returning. Treat `tms_api_key` as a secret and exclude it from prompts, logs, and responses. Evaluator authorization and error mapping are pending.
+Set `RELAY_EVAL_ENABLED=true` before constructing the app to register the routes. With the flag off they return 404. Enabled routes require an injected `EvaluationRuntime` with an authorized AWB/key resolver and write adapter. The default deployment has neither and returns 503 when enabled. The resolver must bind the credential to the correct source and ingested event. Restrict evaluator access at deployment.
+
+Opening returns an opaque, process-local session capability valid for one hour. Session bindings are memory-only. A process restart requires reopening. Message POST accepts an optional UUID `Idempotency-Key` header for retries. A successful confirmed write response requires operation-specific ledger verification. Rejected or escalated writes return 409 and unverified work past the synchronous wait returns 503. The customer's local STOP suppression takes effect immediately.
+
+## Shared conversation service
+
+`ConversationService.start` consumes a stable source, existing NDR event ID, opaque customer UUID, failure reason, preferred language and validated brand policy. Reuse the source/customer mapping across shipments for opt-out enforcement. `receive` accepts a stable delivery UUID and customer text. Identical delivery retries reuse the recorded response. Conflicting reuse is rejected. Channel adapters must deduplicate delivery and check suppression before transmitting. `history` returns private chronological turns to trusted callers only.
+
+The caller sets both reminder and handoff delays. Poll `due()` and call `tick(id)` to record at most one reminder, then hand off if silence continues. Use `retry_optout(id)` for an opt-out blocked by an existing operation. `verified_update(id)` emits a success notice only after the Phase 3 ledger verifies the change. A real messaging channel and background scheduler remain pending.

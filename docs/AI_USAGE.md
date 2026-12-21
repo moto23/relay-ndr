@@ -1,5 +1,11 @@
 # AI assistance and verification
 
+## Phase 4 · 2026-12-21 workspace date
+
+Codex implemented the conversation service, localized templates, Gemini classifier adapter and gated evaluator routes. Google lists Gemini 3.1 Flash-Lite as stable with structured outputs. The synthetic tests exercised the production workflow using controlled provider and TMS responses. They establish state, privacy and integration behavior. Native-speaker quality review and the 300-case evaluation are pending. [Google model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite)
+
+The public pilot release returned 404 and the workspace had no conversation file. The user authorized using earlier pilot evidence and synthetic fixtures. The authorized live smoke test stopped at local credential loading before dispatch. No model generation, billing change or key rotation occurred.
+
 ## Phase 3 · 2026-12-21 workspace date
 
 Codex added the credential policy, implemented the internal write ledger and fixture adapter tests, and ran the PostgreSQL, migration and Ruff checks recorded in [progress](PROGRESS.md). The single documentation retry returned an access error. Adapter outcomes and lease/retry settings are local design choices. The tests establish local recovery behavior only. Sandbox verification and human review remain pending.

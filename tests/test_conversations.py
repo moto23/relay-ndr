@@ -1,0 +1,305 @@
+import os
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from relay_ndr.api.evaluation import EvaluationRuntime, EvaluationShipment
+from relay_ndr.core.config import Settings
+from relay_ndr.domain.chat import BrandPolicy, Interpretation, language_hint, mask
+from relay_ndr.domain.chat_copy import say
+from relay_ndr.domain.ndr import NdrIdentity
+from relay_ndr.domain.recovery import Evidence, WriteOutcome
+from relay_ndr.integrations.recovery_agent import AgentUnavailable
+from relay_ndr.main import create_app
+from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
+from relay_ndr.persistence.database import create_db_engine
+from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
+from relay_ndr.persistence.ndr import NdrEvent, store_page
+from relay_ndr.services.conversations import REASONS, ConversationService
+
+
+class FixtureAgent:
+    def __init__(self):
+        self.intent = "detail"
+        self.inputs = []
+
+    def interpret(self, *, masked, stage, language):
+        self.inputs.append(masked)
+        if self.intent == "unavailable":
+            raise AgentUnavailable("quota")
+        return Interpretation(intent=self.intent, language=language)
+
+
+class Scenario:
+    def __init__(self):
+        self.engine = create_db_engine(Settings())
+        self.source = "chat-test-" + uuid4().hex
+        self.contact = uuid4()
+        self.now = datetime(2026, 1, 5, 10, tzinfo=UTC)
+        self.agent = FixtureAgent()
+        self.service = ConversationService(
+            self.engine,
+            self.agent,
+            reminder_delay=timedelta(minutes=4),
+            handoff_delay=timedelta(minutes=5),
+            clock=lambda: self.now,
+            serviceable=lambda p: p == "411001",
+        )
+        self.policy = BrandPolicy(
+            brand="fixture",
+            tone="warm",
+            languages=("en", "hi", "hinglish", "ta"),
+            actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
+        )
+        self.chat = None
+
+    def start(self, reason="COD_NOT_READY", lang="en", event="event"):
+        store_page(self.engine, self.source, [NdrIdentity(ndr_id=event, awb="awb-" + event)])
+        self.chat, msg = self.service.start(
+            self.source, event, self.contact, reason, lang, self.policy
+        )
+        return msg
+
+    def send(self, text, intent="detail", key=None):
+        self.agent.intent = intent
+        return self.service.receive(self.chat, key or uuid4(), text)
+
+    def ops(self):
+        with Session(self.engine) as db:
+            return list(
+                db.scalars(select(LedgerEntry.command).where(LedgerEntry.source == self.source))
+            )
+
+
+@pytest.fixture
+def scenario() -> Iterator[Scenario]:
+    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
+        pytest.skip("requires migrated PostgreSQL")
+    s = Scenario()
+    try:
+        yield s
+    finally:
+        with s.engine.begin() as conn:
+            ids = select(Conversation.id).where(Conversation.source == s.source)
+            for table in (ChatTurn, AddressSnapshot):
+                conn.execute(delete(table).where(table.chat_id.in_(ids)))
+            conn.execute(delete(Conversation).where(Conversation.source == s.source))
+            conn.execute(delete(Contact).where(Contact.source == s.source))
+            keys = select(LedgerEntry.key).where(LedgerEntry.source == s.source)
+            conn.execute(delete(AuditEvent).where(AuditEvent.operation_key.in_(keys)))
+            conn.execute(delete(LedgerEntry).where(LedgerEntry.source == s.source))
+            conn.execute(delete(NdrEvent).where(NdrEvent.source == s.source))
+        s.engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "lang,turn,yes",
+    [
+        ("en", "tomorrow morning", "yes"),
+        ("hi", "कल सुबह", "हाँ"),
+        ("hinglish", "kal subah", "haan"),
+        ("ta", "நாளை காலை", "ஆம்"),
+    ],
+)
+def test_multilingual_confirmation(scenario, lang, turn, yes):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE", lang)
+    assert language_hint(turn, "en") == lang
+    response = s.send(turn, "reattempt")[0]
+    assert say("confirm", lang) in response and "2026-01-06" in response
+    assert s.ops() == []
+    key = uuid4()
+    assert s.send(yes, key=key) == [say("queued", lang)]
+    assert s.send(yes, key=key) == [say("queued", lang)]
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-06", "slot": "morning"}]
+    assert len(s.service.history(s.chat)) == 5
+
+
+def test_address_validation_masking_and_trusted_snapshot(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    assert s.send("wrong address", "correct_address") == [say("line", "en")]
+    s.send("12 Exampleville Lane")
+    s.send("Beside MockMuseum")
+    assert s.send("123") == [say("pin", "en")]
+    assert "MockMuseum" in s.send("411001")[0]
+    assert s.ops() == []
+    assert not any(
+        any(x in m for x in ("12", "exampleville", "mockmuseum", "411001")) for m in s.agent.inputs
+    )
+    s.send("yes")
+    [cmd] = s.ops()
+    assert set(cmd) == {"kind", "address_ref"}
+    with Session(s.engine) as db:
+        row = db.get_one(AddressSnapshot, UUID(cmd["address_ref"]))
+        assert (row.line, row.landmark, row.pincode) == (
+            "12 Exampleville Lane",
+            "Beside MockMuseum",
+            "411001",
+        )
+
+
+def test_decline_unsafe_pin_and_ambiguous_confirmation(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("change address", "correct_address")
+    s.send("12 Fixture Street")
+    s.send("Mock station")
+    s.send("111111")
+    assert s.send("yes") == [say("handoff", "en")]
+    assert s.ops() == []
+
+
+def test_brand_promises_and_refusal(scenario):
+    s = scenario
+    s.policy = s.policy.model_copy(
+        update={"languages": ("en",), "actions": frozenset({"return_to_origin"}), "tone": "formal"}
+    )
+    assert s.start("CUSTOMER_REFUSED", "ta")[0].startswith(say("formal", "en"))
+    assert s.send("pay online", "prepaid") == [say("help", "en")]
+    assert s.send("Give me a discount") == [say("promise", "en")]
+    assert say("return_to_origin", "en") in s.send("never ordered this", "refusal")[0]
+    s.send("maybe", "unclear")
+    s.send("yes")
+    assert s.ops() == []
+    s.send("never ordered this", "refusal")
+    s.send("yes")
+    assert s.ops() == [{"kind": "return_to_origin"}]
+
+
+def test_reminder_is_durable_and_unique(scenario):
+    s = scenario
+    s.start()
+    assert s.service.tick(s.chat) == []
+    s.now += timedelta(minutes=4)
+    assert s.chat in s.service.due()
+    with ThreadPoolExecutor(3) as pool:
+        results = list(pool.map(s.service.tick, [s.chat] * 3))
+    assert sum(len(x) for x in results) == 1
+    s.now += timedelta(minutes=5)
+    assert s.service.tick(s.chat) == [] and s.chat not in s.service.due()
+    assert len(s.service.history(s.chat)) == 2
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "handoff"
+
+
+def test_stop_suppresses_all_conversations_and_replays(scenario):
+    s = scenario
+    s.start()
+    first = s.chat
+    key = uuid4()
+    s.send("pay online", "prepaid", key=key)
+    s.start(event="second")
+    assert s.send("Please STOP messaging me") == []
+    assert s.ops() == [{"kind": "opt_out"}]
+    assert s.service.receive(first, key, "pay online") == []
+    assert s.start(event="third") == []
+    s.now += timedelta(hours=1)
+    assert s.service.tick(first) == []
+    assert len(s.agent.inputs) == 1
+
+
+@pytest.mark.parametrize(
+    "intent,expected", [("abuse", "close"), ("off_topic", "help"), ("unavailable", "handoff")]
+)
+def test_safe_responses(scenario, intent, expected):
+    s = scenario
+    s.start()
+    assert s.send("unrelated fixture turn", intent) == [say(expected, "en")]
+    assert not s.ops()
+
+
+def test_prepaid_concurrent_confirmation(scenario):
+    s = scenario
+    s.start()
+    s.send("switch to prepaid", "prepaid")
+    delivery = uuid4()
+    with ThreadPoolExecutor(3) as workers:
+        replies = list(workers.map(lambda _: s.service.receive(s.chat, delivery, "yes"), range(3)))
+    assert replies == [[say("queued", "en")]] * 3
+    assert s.ops() == [{"kind": "prepaid"}]
+
+
+def test_reason_openings_and_masking():
+    assert len({say(reason, "en") for reason in REASONS}) == 5
+    assert mask("Rahul 123456 phone 9999999999 ExampleLane") == "_ _ _"
+
+
+def test_ambiguous_slot_and_address_landmark(scenario):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    assert s.send("today or tomorrow morning", "reattempt") == [say("slot", "en")]
+    assert not s.ops()
+    assert say("confirm", "en") in s.send("tomorrow")[0]
+    s.send("no")
+    s.send("address correction", "correct_address")
+    s.send("23 Fictional Avenue")
+    assert s.send("Near the bus stop") == [say("pin", "en")]
+    assert not s.ops()
+
+
+def test_confirm_date_revalidated_after_restart(scenario):
+    s = scenario
+    s.start()
+    s.send("today morning", "reattempt")
+    s.now += timedelta(days=1)
+    assert s.send("yes") == [say("slot", "en")]
+    assert not s.ops()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("verified", [True, False])
+async def test_evaluator_shared_workflow(scenario, monkeypatch, verified):
+    s = scenario
+
+    class FixtureWriter:
+        calls = 0
+
+        def apply(self, op):
+            self.calls += 1
+            return WriteOutcome.UNKNOWN
+
+        def verify(self, op):
+            return Evidence.VERIFIED if verified else Evidence.INCONCLUSIVE
+
+    writer = FixtureWriter()
+
+    def resolve(awb, key):
+        assert awb == "synthetic-awb" and key.get_secret_value() == "fixture-only"
+        return EvaluationShipment(
+            s.source, "event", s.contact, "COD_NOT_READY", "en", s.policy, writer
+        )
+
+    store_page(s.engine, s.source, [NdrIdentity(ndr_id="event", awb="synthetic-awb")])
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    app = create_app(evaluation=EvaluationRuntime(s.service, resolve))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://fixture"
+    ) as client:
+        root = "/api/eval/conversations"
+        opened = await client.post(
+            root, json={"awb": "synthetic-awb", "tms_api_key": "fixture-only"}
+        )
+        assert opened.status_code == 200
+        data = opened.json()
+        assert set(data) == {"conversation_id", "messages"}
+        url = f"{root}/{data['conversation_id']}/messages"
+        s.agent.intent = "prepaid"
+        offer = await client.post(url, json={"text": "pay online"})
+        assert set(offer.json()) == {"messages"} and writer.calls == 0
+        done = await client.post(url, json={"text": "yes"})
+        assert done.status_code == (200 if verified else 409)
+        if verified:
+            assert done.json()["messages"][-1] == {"text": say("verified", "en")}
+        assert writer.calls == 1
+
+
+def test_evaluator_disabled_by_default(monkeypatch):
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "false")
+    assert "/api/eval/conversations" not in create_app().openapi()["paths"]

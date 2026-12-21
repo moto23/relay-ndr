@@ -15,6 +15,8 @@ Phase 1 runs one FastAPI application and one PostgreSQL database. The API lifesp
 
 ## Planned recovery flow
 
+Phase 4 adds a shared conversation service for channel and evaluator callers. PostgreSQL holds contact suppression, ordered private turns, the current proposal and confirmed address references. One masked-turn classifier suggests an intent and language outside the transaction. The service checks the conversation version, applies brand and confirmation rules under a contact lock, then commits the turn and Phase 3 intent together. Evaluator sessions use this same service and wait for ledger verification through a supplied TMS adapter.
+
 Phase 2 implements a transport and paginated ingestion service with one database transaction per page. The seed importer uses the same persistence operation. Revision `0002_ndr_identity` adds source-scoped event identities. The live feed adapter remains pending.
 
 1. Poll the paginated TMS feed within its per-key budget. Persist new events and a durable checkpoint. A webhook can later reduce latency while polling covers missed events.

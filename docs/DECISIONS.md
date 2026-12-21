@@ -1,5 +1,12 @@
 # Engineering decisions
 
+## Phase 4 controlled conversations
+
+- A single model classifies masked turns. Only fixed vocabulary, a stage and a language hint reach the provider. Raw history, customer identifiers, address values and evaluator credentials stay inside trusted application boundaries. Template rendering and operational rehydration happen locally. Callers must protect transcript and address storage and restrict access. Retention policy is pending.
+- Use a version check after inference and a shared contact lock for recording turns. Explicit confirmation, its private address snapshot where applicable, and the ledger submission commit together. Direct STOP is an explicit opt-out instruction and suppresses all chats for the source/contact immediately. Model-only opt-out classifications suppress locally for review.
+- Use India local dates provisionally for the three-day re-attempt window. Clients supply the two reminder deadlines, brand policy and stable source/customer identity until pilot rules are finalized.
+- Gemini 3.1 Flash-Lite is a documented stable, cost-oriented model with structured output. The adapter sends a bounded masked turn and JSON schema, permits at most two configured attempts and defaults to one. Quota, timeout and transient failure categories are available for a future Groq adapter using the same validated schema, mask and total request/token budget. Current failures hand off. Keep billing disabled for free-only use and never rotate keys to evade quota. [Google model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite)
+
 ## Phase 3 write recovery
 
 - The caller supplies a stable UUID for one confirmed intent. The service binds it to an ingested event and a typed command. Changed payloads require a distinct intent. Only one unresolved write may exist per source and AWB. Address corrections carry an immutable protected-record reference. The protected address store is future work.

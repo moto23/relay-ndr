@@ -1,0 +1,144 @@
+"""Reviewed application copy in English, Hindi, Hinglish and Tamil, respectively."""
+
+from relay_ndr.domain.chat import Language
+
+LANGS = ("en", "hi", "hinglish", "ta")
+COPY = {
+    "verified": (
+        "The delivery system has verified your requested change.",
+        "डिलीवरी सिस्टम ने आपके अनुरोधित बदलाव की पुष्टि की है।",
+        "Delivery system ne aapke requested change ko verify kiya hai.",
+        "நீங்கள் கோரிய மாற்றத்தை விநியோக அமைப்பு சரிபார்த்துள்ளது.",
+    ),
+    "CUSTOMER_NOT_REACHABLE": (
+        "We couldn't reach you for delivery. When can we try again?",
+        "डिलीवरी के समय आपसे संपर्क नहीं हुआ। दोबारा कब आएँ?",
+        "Delivery ke waqt aapse contact nahi hua. Dobara kab aayein?",
+        "விநியோகத்தின்போது உங்களைத் தொடர்புகொள்ள முடியவில்லை. மீண்டும் எப்போது வரலாம்?",
+    ),
+    "FUTURE_DELIVERY_REQUESTED": (
+        "You asked for a later delivery. Which day and slot suit you?",
+        "आपने बाद में डिलीवरी माँगी थी। कौन सा दिन और समय ठीक रहेगा?",
+        "Aapne baad mein delivery maangi thi. Kaunsa din aur slot theek hai?",
+        "பிறகு வரச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதியாக இருக்கும்?",
+    ),
+    "ADDRESS_ISSUE": (
+        "We couldn't locate the delivery address. Can you help correct it?",
+        "डिलीवरी का पता नहीं मिला। क्या आप सही पता बताएँगे?",
+        "Delivery ka pata nahi mila. Sahi address batayenge?",
+        "விநியோக முகவரியைக் கண்டுபிடிக்க முடியவில்லை. சரியான முகவரியைத் தர முடியுமா?",
+    ),
+    "COD_NOT_READY": (
+        "Cash was unavailable at delivery. How would you like to proceed?",
+        "डिलीवरी के समय नकद उपलब्ध नहीं था। अब आप क्या करना चाहेंगे?",
+        "Delivery ke waqt cash ready nahi tha. Aap kya karna chahenge?",
+        "விநியோகத்தின்போது பணம் தயாராக இல்லை. அடுத்து என்ன செய்ய விரும்புகிறீர்கள்?",
+    ),
+    "CUSTOMER_REFUSED": (
+        "The delivery was declined. Do you still want this order?",
+        "डिलीवरी लेने से मना किया गया था। क्या आपको अभी भी यह ऑर्डर चाहिए?",
+        "Delivery lene se mana hua tha. Kya aapko ab bhi order chahiye?",
+        "விநியோகம் மறுக்கப்பட்டது. இந்த ஆர்டர் இன்னும் வேண்டுமா?",
+    ),
+    "warm": ("Hello!", "नमस्ते!", "Namaste!", "வணக்கம்!"),
+    "formal": ("Delivery support.", "डिलीवरी सहायता।", "Delivery sahayata.", "விநியோக உதவி."),
+    "help": (
+        "I can help with this delivery. What would you like to change?",
+        "मैं इस डिलीवरी में मदद कर सकता हूँ। क्या बदलना है?",
+        "Main is delivery mein madad kar sakta hoon. Kya badalna hai?",
+        "இந்த விநியோகம் தொடர்பாக உதவ முடியும். என்ன மாற்ற வேண்டும்?",
+    ),
+    "slot": (
+        "Please give a day and a morning, afternoon or evening slot, "
+        "today through three days ahead, "
+        "excluding Sunday.",
+        "आज से तीन दिन आगे तक, रविवार को छोड़कर, दिन और सुबह, दोपहर या शाम बताएँ।",
+        "Aaj se teen din aage tak, Sunday chhodkar, din aur subah, dopahar ya shaam batayein.",
+        "இன்று முதல் மூன்று நாட்களுக்குள் ஞாயிறு தவிர ஒரு நாளையும் காலை, மதியம் அல்லது மாலை நேரத்தையும் சொல்லுங்கள்.",
+    ),
+    "line": (
+        "Please send your house number and street together.",
+        "मकान नंबर और सड़क का नाम साथ में भेजें।",
+        "House number aur street saath mein bhejein.",
+        "வீட்டு எண்ணையும் தெருப் பெயரையும் சேர்த்து அனுப்புங்கள்.",
+    ),
+    "landmark": (
+        "What nearby landmark will help the courier?",
+        "पास का कोई पहचान-चिह्न बताएँ।",
+        "Paas ka landmark batayein.",
+        "அருகிலுள்ள அடையாள இடத்தைச் சொல்லுங்கள்.",
+    ),
+    "pin": (
+        "Please enter the six-digit delivery pincode.",
+        "छह अंकों का डिलीवरी पिनकोड भेजें।",
+        "Chhah digit ka delivery pincode bhejein.",
+        "ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
+    ),
+    "reattempt": (
+        "Request another delivery",
+        "दोबारा डिलीवरी माँगें",
+        "Dobara delivery ki request",
+        "மீண்டும் விநியோகம் கோரவும்",
+    ),
+    "correct_address": (
+        "Use this delivery address",
+        "यह डिलीवरी पता इस्तेमाल करें",
+        "Ye delivery address use karein",
+        "இந்த விநியோக முகவரியைப் பயன்படுத்தவும்",
+    ),
+    "prepaid": (
+        "Request a switch to online payment",
+        "ऑनलाइन भुगतान का अनुरोध करें",
+        "Online payment par switch ki request",
+        "ஆன்லைன் கட்டணத்திற்கு மாற்றக் கோரவும்",
+    ),
+    "return_to_origin": (
+        "Decline this delivery and request its return",
+        "डिलीवरी अस्वीकार कर वापसी का अनुरोध करें",
+        "Delivery mana karke return ki request",
+        "விநியோகத்தை மறுத்து திருப்பி அனுப்பக் கோரவும்",
+    ),
+    "confirm": (
+        "Please reply yes to confirm or no to change.",
+        "पुष्टि के लिए हाँ या बदलाव के लिए नहीं लिखें।",
+        "Confirm karne ke liye haan, badalne ke liye nahi likhein.",
+        "உறுதிப்படுத்த ஆம் அல்லது மாற்ற இல்லை என்று பதிலளிக்கவும்.",
+    ),
+    "queued": (
+        "Your request has been recorded and is awaiting verification.",
+        "आपका अनुरोध दर्ज है। सत्यापन बाकी है।",
+        "Request darj hai. Verification abhi baaki hai.",
+        "உங்கள் கோரிக்கை பதிவாகியுள்ளது. சரிபார்ப்பு நிலுவையில் உள்ளது.",
+    ),
+    "handoff": (
+        "The delivery desk will need to review this.",
+        "इसकी समीक्षा डिलीवरी टीम करेगी।",
+        "Iski jaanch delivery team karegi.",
+        "விநியோகக் குழு இதைப் பரிசீலிக்க வேண்டும்.",
+    ),
+    "promise": (
+        "I cannot offer refunds, discounts or free delivery.",
+        "मैं रिफंड, छूट या मुफ़्त डिलीवरी नहीं दे सकता।",
+        "Main refund, discount ya free delivery offer nahi kar sakta.",
+        "பணத்தைத் திருப்பித் தரவோ தள்ளுபடி அல்லது இலவச விநியோகம் வழங்கவோ முடியாது.",
+    ),
+    "close": (
+        "I'll close this conversation now. Thank you.",
+        "अब यह बातचीत समाप्त करते हैं। धन्यवाद।",
+        "Ab yeh baat yahin khatam karte hain. Dhanyavaad.",
+        "இந்த உரையாடலை இத்துடன் முடிக்கிறேன். நன்றி.",
+    ),
+    "reminder": (
+        "Do you still need help with this delivery?",
+        "क्या आपको अभी भी इस डिलीवरी में मदद चाहिए?",
+        "Kya is delivery mein ab bhi madad chahiye?",
+        "இந்த விநியோகம் தொடர்பாக இன்னும் உதவி வேண்டுமா?",
+    ),
+    "morning": ("morning", "सुबह", "subah", "காலை"),
+    "afternoon": ("afternoon", "दोपहर", "dopahar", "மதியம்"),
+    "evening": ("evening", "शाम", "shaam", "மாலை"),
+}
+
+
+def say(key: str, language: Language) -> str:
+    return COPY[key][LANGS.index(language)]

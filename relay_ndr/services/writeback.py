@@ -36,35 +36,42 @@ def _transition(db: Session, row: LedgerEntry, state: State, reason: str) -> Non
 
 def submit(engine: Engine, key: UUID, source: str, ndr_id: str, command: RecoveryCommand) -> State:
     """Caller reuses the UUID of this confirmed intent across delivery attempts."""
-    payload = commands.dump_python(commands.validate_python(command), mode="json")
     with Session(engine) as db, db.begin():
-        event = db.get(NdrEvent, (source, ndr_id))
-        if event is None:
-            raise ValueError("Unknown source event")
-        created = db.scalar(
-            insert(LedgerEntry)
-            .values(
-                key=key,
-                source=source,
-                ndr_id=ndr_id,
-                awb=event.awb,
-                command=payload,
-                state=State.QUEUED,
-                writes=0,
-                checks=0,
-                eligible_at=_now(db),
-            )
-            .on_conflict_do_nothing()
-            .returning(LedgerEntry.key)
+        return submit_in_session(db, key, source, ndr_id, command)
+
+
+def submit_in_session(
+    db: Session, key: UUID, source: str, ndr_id: str, command: RecoveryCommand
+) -> State:
+    """Record the intent inside an existing application transaction."""
+    payload = commands.dump_python(commands.validate_python(command), mode="json")
+    event = db.get(NdrEvent, (source, ndr_id))
+    if event is None:
+        raise ValueError("Unknown source event")
+    created = db.scalar(
+        insert(LedgerEntry)
+        .values(
+            key=key,
+            source=source,
+            ndr_id=ndr_id,
+            awb=event.awb,
+            command=payload,
+            state=State.QUEUED,
+            writes=0,
+            checks=0,
+            eligible_at=_now(db),
         )
-        row = db.get(LedgerEntry, key)
-        if row is None:
-            raise ValueError("Shipment already has an unresolved operation")
-        if (row.source, row.ndr_id, row.command) != (source, ndr_id, payload):
-            raise ValueError("Operation key already belongs to another intent")
-        if created is not None:
-            _transition(db, row, State.QUEUED, "intent_recorded")
-        return State(row.state)
+        .on_conflict_do_nothing()
+        .returning(LedgerEntry.key)
+    )
+    row = db.get(LedgerEntry, key)
+    if row is None:
+        raise ValueError("Shipment already has an unresolved operation")
+    if (row.source, row.ndr_id, row.command) != (source, ndr_id, payload):
+        raise ValueError("Operation key already belongs to another intent")
+    if created is not None:
+        _transition(db, row, State.QUEUED, "intent_recorded")
+    return State(row.state)
 
 
 @dataclass(frozen=True)

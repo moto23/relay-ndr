@@ -1,0 +1,425 @@
+"""Shared customer/evaluator workflow. Transport delivery and TMS dispatch are independent."""
+
+import re
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4, uuid5
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import Engine, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from relay_ndr.domain.chat import (
+    NO,
+    PROMISE,
+    YES,
+    Agent,
+    BrandPolicy,
+    Interpretation,
+    Language,
+    language_hint,
+    mask,
+    normalize,
+    slot_values,
+    valid_day,
+    wants_stop,
+)
+from relay_ndr.domain.chat_copy import say
+from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
+from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
+from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
+from relay_ndr.persistence.ledger import LedgerEntry
+from relay_ndr.services.writeback import submit_in_session
+
+REASONS = {
+    "ADDRESS_ISSUE",
+    "FUTURE_DELIVERY_REQUESTED",
+    "CUSTOMER_NOT_REACHABLE",
+    "COD_NOT_READY",
+    "CUSTOMER_REFUSED",
+}
+ACTIVE = {"open", "slot", "line", "landmark", "pin", "confirm"}
+ACTION = {
+    "refusal": "return_to_origin",
+    "prepaid": "prepaid",
+    "correct_address": "correct_address",
+    "reattempt": "reattempt",
+}
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class RetryTurn(Exception):
+    """Another turn committed while the agent was processing. Replay this delivery ID."""
+
+
+class ConversationService:
+    def __init__(
+        self,
+        engine: Engine,
+        agent: Agent | None = None,
+        *,
+        reminder_delay: timedelta,
+        handoff_delay: timedelta,
+        serviceable: Callable[[str], bool | None] | None = None,
+        clock: Callable[[], datetime] = _utcnow,
+    ) -> None:
+        if min(reminder_delay, handoff_delay) <= timedelta(0):
+            raise ValueError("Expected positive delays")
+        self.engine = engine
+        self.agent = configured_agent() if agent is None else agent
+        self.clock = clock
+        self.reminder_delay = reminder_delay
+        self.handoff_delay = handoff_delay
+        self.serviceable = serviceable
+
+    def start(
+        self,
+        source: str,
+        ndr_id: str,
+        contact_ref: UUID,
+        reason: str,
+        preferred: Language,
+        policy: BrandPolicy,
+    ) -> tuple[UUID, list[str]]:
+        if reason not in REASONS:
+            raise ValueError("Unknown NDR reason")
+        lang = preferred if preferred in policy.languages else policy.languages[0]
+        with Session(self.engine) as db, db.begin():
+            db.execute(
+                insert(Contact)
+                .values(source=source, ref=contact_ref, stopped=False)
+                .on_conflict_do_nothing()
+            )
+            contact = db.get_one(Contact, (source, contact_ref), with_for_update=True)
+            identity = uuid4()
+            created = db.scalar(
+                insert(Conversation)
+                .values(
+                    id=identity,
+                    source=source,
+                    ndr_id=ndr_id,
+                    contact_ref=contact_ref,
+                    reason=reason,
+                    policy=policy.model_dump(mode="json"),
+                    language=lang,
+                    stage="stopped" if contact.stopped else "open",
+                    version=0,
+                    draft={},
+                    answered=False,
+                    reminded=False,
+                    deadline=None if contact.stopped else self.clock() + self.reminder_delay,
+                )
+                .on_conflict_do_nothing()
+                .returning(Conversation.id)
+            )
+            if created is None:
+                existing = db.scalars(
+                    select(Conversation).where(
+                        Conversation.source == source, Conversation.ndr_id == ndr_id
+                    )
+                ).one()
+                if existing.contact_ref != contact_ref:
+                    raise ValueError("Conversation contact mismatch")
+                return existing.id, []
+            if contact.stopped:
+                return identity, []
+            opening = say(policy.tone, lang) + " " + say(reason, lang)
+            db.add(
+                ChatTurn(chat_id=identity, delivery_id=uuid5(identity, "open"), outbound=opening)
+            )
+            return identity, [opening]
+
+    @staticmethod
+    def _locked(db: Session, chat_id: UUID) -> tuple[Conversation, Contact]:
+        ref = db.execute(
+            select(Conversation.source, Conversation.contact_ref).where(Conversation.id == chat_id)
+        ).one()
+        contact = db.get_one(Contact, tuple(ref), with_for_update=True)
+        return db.get_one(Conversation, chat_id, with_for_update=True), contact
+
+    def history(self, chat_id: UUID) -> list[tuple[str, str]]:
+        with Session(self.engine) as db:
+            turns = db.scalars(
+                select(ChatTurn).where(ChatTurn.chat_id == chat_id).order_by(ChatTurn.id)
+            )
+            return [
+                (role, text)
+                for turn in turns
+                for role, text in (("customer", turn.inbound), ("assistant", turn.outbound))
+                if text
+            ]
+
+    def due(self) -> list[UUID]:
+        with Session(self.engine) as db:
+            return list(
+                db.scalars(
+                    select(Conversation.id)
+                    .where(Conversation.deadline <= self.clock())
+                    .order_by(Conversation.deadline)
+                )
+            )
+
+    def verified_update(self, chat_id: UUID) -> list[str]:
+        with Session(self.engine) as db, db.begin():
+            row, contact = self._locked(db, chat_id)
+            if contact.stopped or row.stage != "submitted" or row.operation is None:
+                return []
+            if db.get_one(LedgerEntry, row.operation).state != State.VERIFIED:
+                return []
+            msg = say("verified", row.language)
+            row.stage = "verified"
+            row.version += 1
+            db.add(
+                ChatTurn(
+                    chat_id=chat_id, delivery_id=uuid5(row.operation, "verified"), outbound=msg
+                )
+            )
+            return [msg]
+
+    def tick(self, chat_id: UUID) -> list[str]:
+        with Session(self.engine) as db, db.begin():
+            row, contact = self._locked(db, chat_id)
+            if contact.stopped:
+                row.deadline = None
+                return []
+            if (
+                row.answered
+                or row.stage != "open"
+                or not row.deadline
+                or row.deadline > self.clock()
+            ):
+                return []
+            row.version += 1
+            if row.reminded:
+                row.stage = "handoff"
+                row.deadline = None
+                return []
+            row.reminded = True
+            row.deadline = self.clock() + self.handoff_delay
+            msg = say("reminder", row.language)
+            db.add(ChatTurn(chat_id=chat_id, delivery_id=uuid5(chat_id, "reminder"), outbound=msg))
+            return [msg]
+
+    def receive(self, chat_id: UUID, delivery_id: UUID, text: str) -> list[str]:
+        if not 0 < len(text.strip()) <= 2000:
+            raise ValueError("Expected a nonempty customer turn up to 2000 characters")
+        stop = wants_stop(text)
+        clean = normalize(text)
+        # Snapshot first. The contact lock and version check below fence slow model responses.
+        with Session(self.engine) as db:
+            row = db.get_one(Conversation, chat_id)
+            version, stage = row.version, row.stage
+            lang = language_hint(text, row.language)
+            already = db.scalar(
+                select(ChatTurn.id).where(
+                    ChatTurn.chat_id == chat_id, ChatTurn.delivery_id == delivery_id
+                )
+            )
+            stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
+            pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
+        serviceable = False
+        if (
+            pin
+            and stage == "confirm"
+            and clean in YES
+            and not (already or stopped)
+            and self.serviceable
+        ):
+            try:
+                serviceable = self.serviceable(pin) is True
+            except Exception:
+                serviceable = False
+        result = None
+        promise = any(term in clean for term in PROMISE)
+        if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
+            try:
+                result = self.agent.interpret(masked=mask(text), stage=stage, language=lang)
+            except AgentUnavailable:
+                result = None
+        with Session(self.engine) as db, db.begin():
+            row, contact = self._locked(db, chat_id)
+            prior = db.scalar(
+                select(ChatTurn).where(
+                    ChatTurn.chat_id == chat_id, ChatTurn.delivery_id == delivery_id
+                )
+            )
+            if prior:
+                if prior.inbound != text:
+                    raise ValueError("Delivery ID reused for different input")
+                return [prior.outbound] if prior.outbound and not contact.stopped else []
+            if contact.stopped:
+                return []
+            if version != row.version and not stop and clean in YES:
+                # A late "yes" cannot approve a proposal changed by a concurrent turn.
+                msg = self._confirm(row) if row.stage == "confirm" else None
+                db.add(
+                    ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg)
+                )
+                return [msg] if msg else []
+            if version != row.version and not stop:
+                raise RetryTurn("Replay this delivery")
+            policy = BrandPolicy.model_validate(row.policy)
+            detected = result.language if result and lang == row.language else lang
+            row.language = detected if detected in policy.languages else policy.languages[0]
+            row.version += 1
+            row.answered = True
+            row.deadline = None
+            if stop or (result and result.intent == "stop"):
+                contact.stopped = True
+                row.stage = "stopped"
+                if stop:
+                    self._optout(db, row)
+                else:
+                    row.stage = "optout_review"
+                msg = None
+            elif stage not in ACTIVE:
+                msg = None
+            elif promise or (result and result.intent == "promise"):
+                row.stage, row.draft = "open", {}
+                msg = say("promise", row.language)
+            elif result and result.intent == "abuse":
+                row.stage, row.draft = "closed", {}
+                msg = say("close", row.language)
+            elif stage == "confirm" and clean in YES:
+                msg = self._submit(db, row, policy, serviceable)
+            elif stage == "confirm" and clean in NO:
+                row.stage, row.draft = "open", {}
+                msg = say("help", row.language)
+            elif result is None and clean not in YES | NO:
+                row.stage = "handoff"
+                msg = say("handoff", row.language)
+            else:
+                msg = self._collect(row, policy, result, text)
+            db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg))
+            return [msg] if msg else []
+
+    def _optout(self, db: Session, row: Conversation) -> None:
+        key = uuid5(row.id, "opt_out")
+        try:
+            submit_in_session(db, key, row.source, row.ndr_id, ChangeDisposition(kind="opt_out"))
+        except ValueError:
+            row.stage = "optout_pending"
+        else:
+            row.operation = key
+            row.stage = "stopped"
+
+    def retry_optout(self, chat_id: UUID) -> None:
+        with Session(self.engine) as db, db.begin():
+            row, contact = self._locked(db, chat_id)
+            if contact.stopped and row.stage == "optout_pending":
+                self._optout(db, row)
+
+    def _today(self) -> date:
+        return self.clock().astimezone(ZoneInfo("Asia/Kolkata")).date()
+
+    def _collect(
+        self, row: Conversation, policy: BrandPolicy, result: Interpretation | None, text: str
+    ) -> str:
+        lang = row.language
+        intent = result.intent if result else "unclear"
+        if normalize(text) in NO and row.stage == "open" and row.reason == "CUSTOMER_REFUSED":
+            intent = "refusal"
+        action = ACTION.get(intent)
+        draft = dict(row.draft)
+        if action:
+            if action not in policy.actions or (
+                action == "prepaid" and row.reason != "COD_NOT_READY"
+            ):
+                row.stage, row.draft = "open", {}
+                return say("help", lang)
+            if draft.get("action") != action:
+                draft = {"action": action}
+            row.draft = draft
+            if action in ("prepaid", "return_to_origin"):
+                return self._confirm(row)
+            if action == "reattempt":
+                row.stage = "slot"
+            elif row.stage not in {"line", "landmark", "pin"}:
+                row.stage = "line"
+                return say("line", lang)
+        elif intent == "off_topic" or row.stage in ("open", "confirm"):
+            row.stage, row.draft = "open", {}
+            return say("help", lang)
+        if row.stage == "slot":
+            draft.update(slot_values(text, self._today()))
+            if draft.get("slot") == "invalid":
+                draft.pop("slot")
+            if not valid_day(draft.get("day", ""), self._today()):
+                draft.pop("day", None)
+            row.draft = dict(draft)
+            return self._confirm(row) if {"day", "slot"} <= draft.keys() else say("slot", lang)
+        if row.stage in ("line", "landmark", "pin"):
+            field = row.stage
+            value = text.strip()
+            if intent not in ("detail", "correct_address"):
+                return say(field, lang)
+            if field == "pin":
+                if not re.fullmatch("[1-9][0-9]{5}", value):
+                    return say("pin", lang)
+            elif (
+                not 3 <= len(value) <= 180
+                or not any(c.isalpha() for c in value)
+                or (field == "line" and not any(c.isdigit() for c in value))
+            ):
+                return say(field, lang)
+            draft[field] = value
+            row.draft = dict(draft)
+            if field == "pin":
+                return self._confirm(row)
+            row.stage = "landmark" if field == "line" else "pin"
+            return say(row.stage, lang)
+        return say("help", lang)
+
+    @staticmethod
+    def _confirm(row: Conversation) -> str:
+        row.stage = "confirm"
+        draft = row.draft
+        summary = say(draft["action"], row.language)
+        if draft["action"] == "reattempt":
+            summary += " — " + draft["day"] + " " + say(draft["slot"], row.language)
+        if draft["action"] == "correct_address":
+            summary += " — " + ", ".join(draft[k] for k in ("line", "landmark", "pin"))
+        return summary + ". " + say("confirm", row.language)
+
+    def _submit(
+        self, db: Session, row: Conversation, policy: BrandPolicy, serviceable: bool
+    ) -> str:
+        draft = row.draft
+        action = draft["action"]
+        if action not in policy.actions:
+            row.stage = "handoff"
+            return say("handoff", row.language)
+        if action == "reattempt":
+            if not valid_day(draft["day"], self._today()):
+                row.stage, row.draft = "slot", {"action": action}
+                return say("slot", row.language)
+            cmd = Reattempt(kind=action, day=date.fromisoformat(draft["day"]), slot=draft["slot"])
+        elif action == "correct_address":
+            if not serviceable:
+                row.stage = "handoff"
+                return say("handoff", row.language)
+            cmd = CorrectAddress(kind=action, address_ref=uuid4())
+        else:
+            cmd = ChangeDisposition(kind=action)
+        key = uuid5(row.id, "confirmed-recovery")
+        try:
+            submit_in_session(db, key, row.source, row.ndr_id, cmd)
+        except ValueError:
+            row.stage = "handoff"
+            return say("handoff", row.language)
+        if isinstance(cmd, CorrectAddress):
+            db.add(
+                AddressSnapshot(
+                    id=cmd.address_ref,
+                    chat_id=row.id,
+                    line=draft["line"],
+                    landmark=draft["landmark"],
+                    pincode=draft["pin"],
+                )
+            )
+        row.stage, row.operation, row.draft = "submitted", key, {}
+        return say("queued", row.language)

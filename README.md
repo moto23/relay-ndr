@@ -31,3 +31,9 @@ pytest -q
 The default test run skips PostgreSQL integration cases. To include them, start the development database with `docker compose up -d --wait db`, then set `RELAY_TEST_POSTGRES=true` in the shell (`$env:RELAY_TEST_POSTGRES = 'true'` in PowerShell). Run `alembic upgrade head`, `alembic check`, and `pytest -q`. To run the API on the host use `uvicorn relay_ndr.main:app --no-access-log`.
 
 See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), and the [API contract](docs/API_CONTRACT.md) for the planned recovery workflow and evaluator routes.
+
+## Controlled conversations
+
+After `alembic upgrade head`, import `ConversationService` from `relay_ndr.services.conversations`. Supply the engine, pilot-approved reminder and handoff delays, and an optional trusted pincode serviceability lookup. Unknown serviceability routes a confirmed address correction to the desk. Opening requires a `BrandPolicy` with a brand identifier, warm or formal tone, an ordered language list and an action allowlist. The service snapshots that policy per conversation. The [API contract](docs/API_CONTRACT.md) describes the service and gated evaluator routes.
+
+The primary provider is Gemini Flash-Lite. Configure `RELAY_AGENT_PROVIDER=gemini`, `RELAY_GEMINI_MODEL=gemini-3.1-flash-lite`, and `RELAY_GEMINI_API_KEY` in the ignored local `.env` or a deployment secret manager. Use an unbilled project for free-tier-only operation. The adapter defaults to one attempt and 256 output tokens. `RELAY_AGENT_PROVIDER=disabled` or an absent key routes model-dependent turns to the desk. Provider and TMS fixtures are confined to tests.
