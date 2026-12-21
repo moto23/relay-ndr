@@ -93,8 +93,7 @@ export function LoginPage() {
                 Sign in with operations token
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-                Paste your operator or viewer bearer token. RelayNDR verifies your
-                role and data mode with <code className="font-mono text-xs text-ink-primary">GET /identity</code>.
+                Enter the operator or viewer access token from your demo organizer or administrator.
               </p>
             </div>
 

@@ -564,6 +564,7 @@ export function WorkspacePage() {
             ) : detail ? (
               <>
                 <ResolutionPanel
+                  key={detail.id}
                   detail={detail}
                   onUpdated={() => refreshAll()}
                   latestWrite={activeWrite}

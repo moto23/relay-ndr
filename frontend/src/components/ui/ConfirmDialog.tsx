@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./Button";
 
@@ -25,6 +25,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -52,13 +53,13 @@ export function ConfirmDialog({
           onClose();
         }
       }}
-      aria-labelledby="confirm-dialog-title"
+      aria-labelledby={titleId}
       className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-[var(--radius-panel)] border border-border-default bg-surface p-0 text-ink-primary shadow-[var(--shadow-overlay)] overscroll-contain"
     >
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <h2
-            id="confirm-dialog-title"
+            id={titleId}
             className="text-base font-semibold leading-snug text-ink-primary"
           >
             {title}

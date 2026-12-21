@@ -347,7 +347,7 @@ export function CommandCenterPage() {
                     }}
                     labelStyle={{ color: "#A6B7CB", marginBottom: "2px" }}
                   />
-                  <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={24}>
+                  <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={24} isAnimationActive={false}>
                     {funnelData.map((entry) => (
                       <Cell key={entry.stage} fill={entry.color} />
                     ))}

@@ -41,6 +41,7 @@ def test_fallback_same_masked_schema_and_shared_attempt_budget(
     primary_status, secondary_status, expected
 ):
     cfg = AgentSettings(
+        agent_provider="gemini",
         gemini_api_key=SecretStr("fake"),
         groq_api_key=SecretStr("fake"),
         groq_fallback=True,

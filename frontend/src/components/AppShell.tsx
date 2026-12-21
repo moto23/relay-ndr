@@ -85,7 +85,7 @@ export function AppShell() {
 
             <nav
               aria-label="Primary"
-              className="hidden items-center gap-1 md:flex"
+              className="hidden items-center gap-1 lg:flex"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -133,7 +133,8 @@ export function AppShell() {
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {identity ? (
               <>
-                <ModeBadge demo={identity.demo} />
+                <span className="hidden sm:inline-flex"><ModeBadge demo={identity.demo} /></span>
+                <span className="inline-flex sm:hidden"><ModeBadge demo={identity.demo} compact /></span>
                 <span
                   className="hidden items-center gap-1.5 rounded-full border border-border-default bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary sm:inline-flex"
                   title={
@@ -159,7 +160,7 @@ export function AppShell() {
                   aria-label="Sign out"
                   className="hidden sm:inline-flex"
                 >
-                  Sign out
+                  <span className="hidden sm:inline">Sign out</span>
                 </Button>
               </>
             ) : null}
@@ -171,7 +172,7 @@ export function AppShell() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="md:hidden"
+              className="lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" strokeWidth={1.75} />
@@ -185,7 +186,7 @@ export function AppShell() {
         {mobileMenuOpen ? (
           <div
             id="mobile-nav"
-            className="border-b border-border-default bg-rail px-4 py-3 shadow-[var(--shadow-overlay)] md:hidden"
+            className="border-b border-border-default bg-rail px-4 py-3 shadow-[var(--shadow-overlay)] lg:hidden"
           >
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {

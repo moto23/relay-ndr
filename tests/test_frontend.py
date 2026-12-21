@@ -6,7 +6,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from relay_ndr.api.frontend import DemoClassifier
 from relay_ndr.core.config import Settings
+from relay_ndr.domain.chat import language_hint, mask
 from relay_ndr.domain.recovery import Evidence, WriteOutcome
 from relay_ndr.main import create_app
 from relay_ndr.persistence.ndr import NdrEvent
@@ -31,6 +33,22 @@ def test_frontend_openapi(monkeypatch):
     assert post["security"] == [{"HTTPBearer": []}]
     assert any(p["name"] == "idempotency-key" and p["required"] for p in post["parameters"])
     assert "tms_api_key" not in str(post)
+
+
+@pytest.mark.parametrize(
+    "text,language,intent",
+    [
+        ("आज सुबह", "hi", "reattempt"),
+        ("இன்று மாலை", "ta", "reattempt"),
+        ("aaj subah", "hinglish", "reattempt"),
+        ("I refuse delivery", "en", "refusal"),
+    ],
+)
+def test_demo_supports_multilingual_recovery_and_refusal(text, language, intent):
+    result = DemoClassifier().interpret(
+        masked=mask(text), stage="open", language=language_hint(text, "en")
+    )
+    assert (result.language, result.intent) == (language, intent)
 
 
 @pytest.mark.anyio

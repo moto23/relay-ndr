@@ -665,8 +665,8 @@ export function CustomerChatPage() {
                 onKeyDown={handleComposerKeyDown}
                 placeholder={
                   isStopped
-                    ? "Messaging disabled after opt-out"
-                    : "Reply in English, Hindi, Hinglish, or Tamil…"
+                    ? "Messaging disabled"
+                    : "Type a message…"
                 }
                 className="block max-h-32 min-h-[2.75rem] w-full resize-none rounded-[0.875rem] border border-border-control bg-canvas px-3.5 py-2.5 text-base leading-snug text-ink-primary placeholder:text-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
               />

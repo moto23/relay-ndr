@@ -1,5 +1,20 @@
 # Implementation progress
 
+## Phase 6C · 2026-12-21 workspace date
+
+Phase 6B was reviewed and checkpointed at `d1fe2e3`. The review excluded build output, dependencies, local credentials and installed agent skills. Phase 6C verified the production frontend bundle against local FastAPI and PostgreSQL 17 in an isolated Compose project. The default demo identity model and fixture schema were used with temporary operator and viewer tokens.
+
+| Check | Observed result |
+| --- | --- |
+| Real frontend/API | Operations bearer and viewer/operator permissions, metrics, combined filters, offset/limit, case history and audit, customer-token rotation, Hindi/Tamil/Hinglish chat, STOP, refusal and takeover passed. Confirmed manual submission returned queued and duplicate submission returned the same operation. |
+| Controlled write-back | Demo had no dispatcher. A controlled read-back in the disposable schema changed one queued operation to verified. Real HTTP detail, audit, resolved/rescued counts and sample size followed the ledger. |
+| Evaluator | Both POST paths served the exact success envelopes over local HTTP with the shared workflow and injected fixture adapter. Lost-success read-back, duplicate confirmation replay and conflicting reuse were verified. Both paths returned 404 in demo despite the enable flag. |
+| Browser | Playwright Chromium automated the authenticated production bundle at 1440×900 and 390×844, with an additional 360×800 case-list pass. Inspected dashboard, mobile case list, workspace and chat screenshots. Checked Escape focus restoration, page overflow, storage and network/console errors. Final passing runs had no page overflow, console errors or failed requests. Actual screen-reader and hosted-browser verification remain pending. |
+| Regression and artifacts | 68 backend tests passed on PostgreSQL with providers disabled. Alembic upgrade/head/schema checks, Ruff lint/format, npm lint/typecheck/build and comparison of all nine frontend OpenAPI paths passed. Staged content and production bundle were checked for configured secrets. |
+| External checks | The official TMS hostname failed DNS resolution and the pilot archive returned HTTP 404. No live TMS tenant, AI generation or deployment was used. |
+
+Fixed mobile header overlap, clipped chat prompt, dialog name collisions and case-local control state. Removed unnecessary chart motion and the favicon 404. Debugging also isolated the regression database from browser fixtures and made provider tests independent of the shell's disabled-provider setting. The deterministic demo classifier now exercises multilingual re-attempts and the confirmed refusal path. Synthetic reviewer onboarding is documented in [the frontend handoff](FRONTEND_HANDOFF.md).
+
 ## Phase 6B · 2026-12-21 workspace date
 
 Implemented the `frontend/` operations console and customer chat client strictly against [frontend-openapi.json](frontend-openapi.json) and the [frontend handoff](FRONTEND_HANDOFF.md). No backend business logic or `.env` files were modified.

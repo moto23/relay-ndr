@@ -16,7 +16,7 @@ from sqlalchemy import Engine, and_, case, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema
 
-from relay_ndr.domain.chat import BrandPolicy, Interpretation, Language
+from relay_ndr.domain.chat import DAYS, SLOTS, BrandPolicy, Interpretation, Language
 from relay_ndr.domain.ndr import NdrIdentity
 from relay_ndr.domain.recovery import ChangeDisposition, Reattempt, State
 from relay_ndr.persistence.chat import Contact, Conversation
@@ -58,10 +58,13 @@ class FrontendSettings(BaseSettings):
 
 class DemoClassifier:
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation:
+        tokens = set(masked.split())
         intent = "detail"
-        if {"prepaid", "online"} & set(masked.split()):
+        if "refuse" in tokens or {"never", "ordered"} <= tokens:
+            intent = "refusal"
+        elif {"prepaid", "online", "ऑनलाइन", "ஆன்லைன்"} & tokens:
             intent = "prepaid"
-        elif {"tomorrow", "morning"} & set(masked.split()):
+        elif any(tokens.intersection(terms) for terms in (*DAYS.values(), *SLOTS.values())):
             intent = "reattempt"
         return Interpretation(intent=intent, language=language)
 
@@ -96,7 +99,7 @@ def build_runtime(engine: Engine, settings: FrontendSettings) -> FrontendRuntime
             brand="Synthetic Demo",
             tone="warm",
             languages=("en", "hi", "hinglish", "ta"),
-            actions={"prepaid", "reattempt"},
+            actions={"prepaid", "reattempt", "return_to_origin"},
         )
         for n, reason in enumerate(
             ("COD_NOT_READY", "FUTURE_DELIVERY_REQUESTED", "ADDRESS_ISSUE"), 1

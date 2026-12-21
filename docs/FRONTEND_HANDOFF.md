@@ -6,6 +6,13 @@ Use the generated [OpenAPI contract](frontend-openapi.json). All routes are unde
 
 Set `RELAY_FRONTEND_MODE=demo` and `RELAY_FRONTEND_OPERATOR_TOKEN` in the ignored local `.env`. Generate a random 32-byte token with a password manager and paste it into the operator sign-in form at runtime. For read-only testing use a separate random `RELAY_FRONTEND_VIEWER_TOKEN`. Each configured token must have at least 32 characters. Restart the API after changing settings. There is no password exchange endpoint. The sign-in form validates the supplied bearer token with `GET /identity`. Run migrations for normal deployments. Demo creates a separate PostgreSQL schema and seeds three fake cases. It uses a deterministic local classifier, has no TMS dispatcher, and disables evaluator routes. Demo writes stay queued. Show a persistent **Synthetic demo** label anywhere `demo=true`.
 
+
+### Reviewer onboarding
+
+Provision a dedicated synthetic instance and generate separate viewer and operator tokens. Send reviewers the base URL and the least-privileged demo token through an approved private channel. A reviewer can enter the viewer token at `/login` and inspect the dashboard, queue and workspace. Provide the operator token to reviewers who need takeover, manual queueing and customer chat access. In the workspace, issue a customer token, then open the linked chat or transfer the case UUID and shipment-scoped token privately to a separate browser session. Sign-in and chat operate without any model-provider or TMS credential.
+
+For a local run, use the backend Compose commands in the README and run `npm ci` then `npm run dev` from `frontend/`. To verify a production build locally, run `npm run build` and `npm run preview`. Set `VITE_API_PROXY_TARGET` if the API uses a nondefault port. A deployment must serve the built assets with SPA fallback and proxy `/api/frontend/*` to FastAPI on the same HTTPS origin. Reviewers reload or switch devices by signing in again because browser credentials are memory-only. Rotate demo bearer tokens after the review and use a separate synthetic instance for repeatable destructive walkthroughs. Evaluator API routes are disabled in demo mode.
+
 Live mode requires `RELAY_FRONTEND_MODE=live` and a single trusted `RELAY_FRONTEND_SOURCE`. Operations tokens are scoped to that source. Deploy behind trusted network access and use a production identity gateway before public multi-user use. The backend default is `disabled`. Chat entry assumes a trusted channel or operator has delivered the customer token to the correct recipient.
 
 ## Operations
