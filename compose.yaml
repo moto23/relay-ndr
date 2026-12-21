@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${RELAY_DB_NAME:-relay_ndr}
+      POSTGRES_USER: ${RELAY_DB_USER:-relay_ndr}
+      POSTGRES_PASSWORD: ${RELAY_DB_PASSWORD:?Set RELAY_DB_PASSWORD in .env or the shell}
+    ports:
+      - "127.0.0.1:${RELAY_DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    environment:
+      RELAY_DB_HOST: db
+      RELAY_DB_PORT: 5432
+      RELAY_DB_NAME: ${RELAY_DB_NAME:-relay_ndr}
+      RELAY_DB_USER: ${RELAY_DB_USER:-relay_ndr}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?Set RELAY_DB_PASSWORD in .env or the shell}
+    ports:
+      - "127.0.0.1:${RELAY_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=5).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 6
+
+volumes:
+  postgres_data:

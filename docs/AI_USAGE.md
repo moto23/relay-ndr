@@ -1,0 +1,7 @@
+# AI assistance and verification
+
+## 2026-12-21 · workspace execution date
+
+- Codex inspected the fresh workspace and prerequisites, read the published pilot pack and sampled dataset structure, and drafted the Phase 1 backend, tests, configuration and documentation.
+- Codex verified the pilot archive against its published SHA-256, reviewed the brief and kickoff, and used only aggregate fixture counts and field structure in the documentation. Phase 1 made no application model calls. Development verification used a disposable local PostgreSQL stack.
+- Codex executed the commands in [progress](PROGRESS.md) and revised the code based on lint, HTTPX compatibility and Compose startup results. The client and evaluation features were documented from source material. TMS endpoint contracts, hosted CI and human review remain pending.

@@ -1,0 +1,42 @@
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: relay_ndr
+          POSTGRES_USER: relay_ndr
+          POSTGRES_PASSWORD: relay_ci_ephemeral
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U relay_ndr -d relay_ndr"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      RELAY_DB_PORT: ${{ job.services.postgres.ports[5432] }}
+      RELAY_DB_PASSWORD: relay_ci_ephemeral
+      RELAY_TEST_POSTGRES: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e '.[dev]'
+      - run: ruff check . && ruff format --check .
+      - run: alembic upgrade head && alembic check
+      - run: pytest -q

@@ -1,0 +1,23 @@
+# RelayNDR architecture
+
+Phase 1 runs one FastAPI application and one PostgreSQL database. The API lifespan creates and disposes the SQLAlchemy engine. Liveness is process-only. Readiness performs `SELECT 1` against the configured PostgreSQL database. Alembic runs separately from application startup and currently tracks only the baseline revision. See [decisions](docs/DECISIONS.md) for rationale and trade-offs.
+
+## Package boundaries
+
+| Package | Responsibility |
+| --- | --- |
+| `api` | HTTP validation, response mapping, health routes and error handling |
+| `core` | Environment settings and shared safety policies |
+| `domain` | Shipment, conversation and brand rules |
+| `services` | Workflow transitions, reminder scheduling and reconciliation |
+| `integrations` | TMS, messaging and configurable model provider adapters |
+| `persistence` | SQLAlchemy infrastructure and future transaction and repository boundaries |
+
+## Planned recovery flow
+
+1. Poll the paginated TMS feed within its per-key budget. Persist new events and a durable checkpoint. A webhook can later reduce latency while polling covers missed events.
+2. Resolve brand policy, obtain chat eligibility and send outreach. Pass masked context to a configurable model provider for language and outcome extraction. A deterministic workflow validates proposed actions, obtains confirmation and controls outbound messages. STOP and takeover suppress automation.
+3. Persist the confirmed intent and a stable idempotency key before attempting a TMS mutation. Reconcile ambiguous responses against verified upstream capabilities and append the result to the shipment timeline.
+4. Read the conversation, shipment timeline and metrics from application state in the operations console. Evaluation calls enter the same workflow through a gated API and complete relevant write-backs synchronously.
+
+Keep external calls outside database transactions. Define durable claims and concurrency rules before running multiple workers. Model provider, messaging channel, authentication, TMS wire details and business schemas are pending discovery.

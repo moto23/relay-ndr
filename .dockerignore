@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!relay_ndr/
+!relay_ndr/**
+!alembic.ini
+!migrations/
+!migrations/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/inputs/
+**/*.log
+**/logs/
+**/private-logs/

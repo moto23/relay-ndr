@@ -1,0 +1,20 @@
+# Phase 1 progress
+
+## 2026-12-21 · workspace execution date
+
+Implemented the FastAPI health endpoints, environment settings, safe request errors, SQLAlchemy engine and Alembic baseline. Added a PostgreSQL 17 Compose stack, a non-root API image, Git and Docker exclusions, CI, documentation and reserved frontend and evaluation directories. Deferred business schemas, workflow features and evaluator routes.
+
+| Executed check | Result |
+| --- | --- |
+| Prerequisites | Python 3.12.10, Git 2.56.1, Node.js 24.22.3, Docker 29.10.2 and Compose 5.8.1 available. Docker daemon reachable outside the restricted shell. |
+| `ruff check .`, `ruff format --check .`, `pip check` | Passed. |
+| `pytest -q` | 4 passed. The two PostgreSQL tests skipped with integration mode disabled. |
+| PostgreSQL-enabled Pytest | 6 passed, including authenticated readiness and a rejected database credential. |
+| `docker compose config --quiet` and `up -d --build --wait` | Passed for the isolated verification stack. API and PostgreSQL reported healthy. The final image ran as UID 10001. |
+| Alembic upgrade, current head, check, downgrade to base, and upgrade | Passed on real PostgreSQL. The current head was `0001_baseline`. Alembic found no pending schema changes. |
+| HTTP smoke test | Liveness stayed 200 while PostgreSQL was stopped. Readiness moved from 200 to 503 then back to 200 after restart. Both reserved evaluator POST routes returned 404 as expected. |
+| Repository checks | Confirmed Git exclusions for inputs, dotenv files, logs and caches, and visibility of `.env.example`. Checked local Markdown links. |
+
+The first Compose build needed Docker Desktop’s credential helper on the command PATH. The retry used a command-local PATH adjustment. The verification containers, database volume and temporary pilot archive were removed after checks. GitHub Actions is configured and awaits its first hosted run.
+
+The workspace had no `inputs/` directory. Discovery used the checksum-verified public pilot archive. The TMS documentation hostname failed to resolve in the execution environment. Wire contracts and live TMS behavior remain unverified. See [discovery](discovery.md) for open questions and [the backlog](TASKS.md) for Phase 2 sequencing.
