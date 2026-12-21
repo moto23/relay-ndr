@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## TMS-2 · Approved Groq sample
+
+After explicit approval, Codex used the existing local Groq credential for a single capped batch. The transport counted three generation starts, recorded only response classifications and stopped on the first failure. Input passed through the existing mask and schema guard. TMS verification stayed in the fixture. The same-sample weekday and weekend comparisons used no provider calls. Gold was used for selection and scoring. See [evaluation evidence](EVALUATION.md).
+
 ## TMS-2 · 2026-12-21 workspace date
 
 Codex validated the supplied v1.1 archive, adapted the replay and scoring, fixed reproducible workflow defects, and tested the resulting code with PostgreSQL and local frontend checks. The offline classifier used masked turns and stage. Gold outcomes were used in validation, sample selection and scoring, with no gold fed to the conversation engine. The TMS poll used the existing tenant credential. No new tenant, live TMS write, billable model call or cloud deployment occurred. Groq sampling and the cost estimate were prepared from published rates. Independent human and live-language quality review remain pending. See [evaluation](EVALUATION.md).

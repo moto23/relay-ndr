@@ -1,5 +1,9 @@
 # Implementation progress
 
+## TMS-2 · Approved Groq sample
+
+The authorized 16-case sample sent three masked requests to GPT-OSS 20B, with HTTP 200 twice and HTTP 400 once. The 400 stopped provider traffic. The shared workflow completed the sample with 7/16 action matches, 5/16 exact matches and two fixture-verified address corrections. Reported input and completion tokens were 588 and 366. Metered cost was US$0.00023172 at list rates, with missing usage for one request. Same-sample offline checks verified the STOP and Sunday scoring differences. See [language breakdown and limitations](EVALUATION.md).
+
 ## TMS-2 · 2026-12-21 workspace date
 
 Validated all 2,000 event and 300 conversation records in the pinned v1.1 archive. The shared service now recognizes common confirmations in all four languages, extracts explicitly structured address fields, accepts short pincode corrections and reprompts for known unserviceable pincodes. An unavailable serviceability check still routes to the desk. Updated close and prohibited-promise messages with safe options. The evaluator API shape, tenant scope and demo design remain unchanged.
