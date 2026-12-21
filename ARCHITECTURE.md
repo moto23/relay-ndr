@@ -15,6 +15,8 @@ Phase 1 runs one FastAPI application and one PostgreSQL database. The API lifesp
 
 ## Planned recovery flow
 
+Phase 2 implements a transport and paginated ingestion service with one database transaction per page. The seed importer uses the same persistence operation. Revision `0002_ndr_identity` adds source-scoped event identities. The live feed adapter remains pending.
+
 1. Poll the paginated TMS feed within its per-key budget. Persist new events and a durable checkpoint. A webhook can later reduce latency while polling covers missed events.
 2. Resolve brand policy, obtain chat eligibility and send outreach. Pass masked context to a configurable model provider for language and outcome extraction. A deterministic workflow validates proposed actions, obtains confirmation and controls outbound messages. STOP and takeover suppress automation.
 3. Persist the confirmed intent and a stable idempotency key before attempting a TMS mutation. Reconcile ambiguous responses against verified upstream capabilities and append the result to the shipment timeline.

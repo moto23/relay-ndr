@@ -8,7 +8,7 @@
 
 ## P1 · Recovery workflow
 
-1. Implement paginated polling, durable checkpoints, throttling, bounded retry and reconciliation. Verify against an authorized sandbox.
+1. Bind the existing paginated ingestion service and read transport to the verified live contract. Confirm ordering and replay semantics before adding durable checkpoints. Verify with an authorized sandbox key. Write reconciliation remains a later milestone.
 2. Implement brand policy, masked model input, deterministic confirmation and refusal, reminder and STOP handling across supported languages.
 3. Persist the shipment timeline and implement authenticated operations APIs, metrics and takeover. Implement the React/Vite/TypeScript console.
 4. Implement gated evaluator routes with synchronous write-back. Replay the 300 gold scenarios and measure cost per rescued shipment using agreed definitions.

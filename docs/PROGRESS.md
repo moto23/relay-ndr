@@ -1,4 +1,20 @@
-# Phase 1 progress
+# Implementation progress
+
+## Phase 2 · 2026-12-21 workspace date
+
+Added the async HTTPX read transport, shared rolling-window request budget, bounded retries, adapter-driven page ingestion and offline pilot JSONL import. Revision `0002_ndr_identity` stores source, event ID and AWB. The live adapter and incremental checkpoints await the wire contract.
+
+| Verification | Observed result |
+| --- | --- |
+| Ruff lint and format, pip check | Passed |
+| Default Pytest | 13 passed, 5 PostgreSQL cases skipped |
+| PostgreSQL-enabled Pytest | 18 passed against disposable PostgreSQL 17. HTTPX MockTransport supplied every TMS response. |
+| HTTP fixtures | Multiple pages, 401/403, redirect rejection, 429 with Retry-After, transient and exhausted 500s, timeout, malformed JSON and malformed page data |
+| Ingestion | Replay after a partially completed feed, repeated continuation detection, concurrent duplicate suppression and conflicting identity rollback |
+| Alembic | Upgrade to head, current head check, schema drift check, downgrade to baseline and re-upgrade passed |
+| CLI smoke | Importing the same synthetic JSONL twice inserted one row, then zero. The disposable container was removed. |
+
+The public archive matched the release checksum. No authorized TMS credential was found in the checked environment or project settings. The documentation hostname failed DNS resolution outside the restricted shell as well. Live authentication, pagination and error semantics remain unverified. See [API contract](API_CONTRACT.md).
 
 ## 2026-12-21 · workspace execution date
 

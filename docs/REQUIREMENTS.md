@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
 | M1 discovery | Delivered with evidence gaps | [Discovery](discovery.md) covers users, process, metrics, scope and risks | Brief, kickoff and representative fixture records reviewed. TMS docs unavailable. |
-| M2 TMS integration | Pending | Paginated polling, per-key 30/min budget, bounded retries with backoff, stable write keys and lost-success recovery | Contract tests for pagination, throttling, retries and ambiguous writes, then authorized sandbox verification |
+| M2 TMS integration | Partial, read foundation | Async GET transport, shared 30/min budget, bounded retries, generic pagination, replay-safe PostgreSQL storage and pilot JSONL import. Live feed adapter, write keys and lost-success recovery pending. | HTTP fixtures and PostgreSQL tests in [progress](PROGRESS.md). Live wire contract pending. |
 | M3 controlled chat | Pending | English, Hindi, Hinglish and Tamil. Structured slot, address, pincode, landmark and prepaid intents. Confirmation, one unanswered reminder, refusal and abuse transitions. | State transition tests and gold conversation replay |
 | M4 writes and timeline | Pending | Verified TMS outcomes and an auditable per-shipment timeline | Replay and reconciliation tests, then sandbox read-back |
 | M5 operations console | Pending | Live filters, conversation history, human takeover, contacted/resolved/rescued percentages and time to resolve | UI and takeover race checks, plus metric assertions on known fixtures |

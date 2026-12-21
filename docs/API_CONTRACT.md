@@ -1,5 +1,13 @@
 # API contract
 
+## Outbound TMS reads
+
+The pilot kickoff specifies a paginated feed with 50 records per page and 30 requests per minute per key. Seed events contain string `ndr_id` and `awb` fields. The transport accepts a caller-supplied HTTPS base URL, relative GET path, query parameters and secret header configuration. Header authentication is a transport capability. The actual sandbox credential placement and format are pending.
+
+Generic retry policy allows four total attempts for network/timeouts, remote protocol failures, and HTTP 408, 429, 500, 502, 503 or 504. Backoff uses exponential jitter. Valid Retry-After values on 429/503 defer the shared budget. A delay above 30 seconds returns a deferred error to the caller. Authentication failures, redirects and invalid JSON terminate the read.
+
+`ingest_feed` consumes an adapter that returns validated identities and an opaque continuation or end-of-feed. Only the test adapter defines a wire envelope. The official route, request parameters, response envelope, sorting, continuation/end semantics, and error payloads remain unverified. Phase 2 adds no inbound HTTP routes.
+
 ## Implemented health endpoints
 
 | Request | Response | Meaning |

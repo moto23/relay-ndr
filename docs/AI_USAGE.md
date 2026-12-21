@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 2 · 2026-12-21 workspace date
+
+Codex checked the pilot archive digest and inspected the README, kickoff, event field names and distinct event ID count. It implemented the generic GET transport, ingestion service, migration, local seed importer and synthetic tests. HTTP fixture header names, parameters and envelopes exist only to exercise adapter behavior. The official TMS docs remained unreachable. Codex ran the [recorded verification](PROGRESS.md) locally using real PostgreSQL and reviewed the milestone changes. No live tenant or customer conversation was used.
+
 ## 2026-12-21 · workspace execution date
 
 - Codex inspected the fresh workspace and prerequisites, read the published pilot pack and sampled dataset structure, and drafted the Phase 1 backend, tests, configuration and documentation.

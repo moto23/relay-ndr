@@ -1,5 +1,13 @@
 # Engineering decisions
 
+## Phase 2 read integration
+
+- A single polling process must own each credential and share one `ReadBudget` across its clients. Every GET attempt consumes the rolling 30/minute budget. Multiple independent processes would need coordination before sharing a key.
+- Ingest only the verified pilot identity projection, `ndr_id` and `awb`. A stable, non-secret local source alias scopes event IDs across datasets or tenants. The composite primary key prevents concurrent duplicates. A conflicting AWB rolls back the whole page for investigation.
+- Commit validated pages individually. Restart polling at the beginning and replay already committed pages. Durable incremental checkpoints depend on confirmed ordering, continuation lifetime and replay semantics.
+
+## Foundation
+
 | Decision | Rationale and trade-off |
 | --- | --- |
 | Start with a modular monolith | A single application and database simplify local operation. Package boundaries keep future TMS, messaging and model providers replaceable. |

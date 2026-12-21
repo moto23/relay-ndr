@@ -1,6 +1,7 @@
 from alembic import context
 
 from relay_ndr.core.config import Settings
+from relay_ndr.persistence import ndr  # noqa: F401 -- register NDR metadata
 from relay_ndr.persistence.database import Base, create_db_engine
 
 
