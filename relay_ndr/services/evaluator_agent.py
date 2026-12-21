@@ -50,6 +50,11 @@ class RouterSettings(InferenceSettings):
     model_config = SettingsConfigDict(env_prefix="RELAY_EVAL_OPENROUTER_")
 
 
+class SpendingSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="RELAY_EVAL_", env_ignore_empty=True)
+    max_total_starts: int | None = Field(default=None, ge=0, le=200)
+
+
 def evaluator_agent(
     engine: Engine, config: InferenceSettings | None = None, router: RouterSettings | None = None
 ) -> Agent:
@@ -59,29 +64,39 @@ def evaluator_agent(
     if not config.api_key or not config.max_starts:
         raise ValueError("Evaluator Groq requires a dedicated credential and positive ceiling")
     settings = AgentSettings(_env_file=None, groq_api_key=config.api_key, groq_model=MODEL)
-    primary = BudgetedAgent(engine, config, GroqAgent(settings))
     router = router or RouterSettings()
+    ceiling = SpendingSettings().max_total_starts
+    if ceiling is None:
+        ceiling = config.max_starts + (router.max_starts if router.enabled else 0)
+    primary = BudgetedAgent(engine, config, GroqAgent(settings), ceiling)
     if not router.enabled:
         return primary
     if not router.api_key or not router.max_starts or router.api_key == config.api_key:
         raise ValueError("OpenRouter requires a separate credential and positive ceiling")
-    return FallbackAgent(primary, BudgetedAgent(engine, router, OpenRouterAgent(router.api_key)))
+    return FallbackAgent(
+        primary, BudgetedAgent(engine, router, OpenRouterAgent(router.api_key), ceiling)
+    )
 
 
 class BudgetedAgent:
-    def __init__(self, engine: Engine, config: InferenceSettings, provider: StructuredAgent):
+    def __init__(
+        self, engine: Engine, config: InferenceSettings, provider: StructuredAgent, ceiling: int
+    ):
         self.engine = engine
         self.config = config
         self.provider = provider
+        self.ceiling = ceiling
 
     def reserve(self) -> UUID:
         with Session(self.engine) as db, db.begin():
             # Serialize admission only. Release the lock before any HTTP work.
             db.execute(select(func.pg_advisory_xact_lock(751130)))
             scope = InferenceAttempt.provider == self.provider.provider
-            total = db.scalar(select(func.count()).select_from(InferenceAttempt).where(scope))
-            if total >= self.config.max_starts:
-                raise AgentUnavailable("budget exhausted")
+            total, starts = db.execute(
+                select(func.count(), func.count().filter(scope)).select_from(InferenceAttempt)
+            ).one()
+            if total >= self.ceiling:
+                raise AgentUnavailable("overall budget exhausted")
             latest = db.scalar(
                 select(InferenceAttempt)
                 .where(scope)
@@ -93,10 +108,16 @@ class BudgetedAgent:
                 interval = self.config.spacing_seconds
                 if latest.outcome != "validated":
                     interval = max(interval, 60)
-                if (
+                cooling = (
                     latest.cooldown_until and now < latest.cooldown_until
-                ) or now < latest.started + timedelta(seconds=interval):
-                    raise AgentUnavailable("provider cooling down")
+                ) or now < latest.started + timedelta(seconds=interval)
+                if starts >= self.config.max_starts or cooling:
+                    # Deny failover after permanent, in-flight or unclassified outcomes.
+                    if latest.outcome not in {"validated", "quota", "transient", "timeout"}:
+                        raise AgentUnavailable("provider blocked")
+                    if starts >= self.config.max_starts:
+                        raise AgentUnavailable("provider budget exhausted", category="quota")
+                    raise AgentUnavailable("provider cooling down", category="transient")
             key = uuid4()
             db.add(
                 InferenceAttempt(

@@ -42,6 +42,7 @@ router = APIRouter(
 )
 bearer = HTTPBearer(auto_error=False)
 Token = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+DEMO_SCHEMA = "relay_frontend_demo"
 
 
 class FrontendSettings(BaseSettings):
@@ -118,10 +119,9 @@ def build_runtime(engine: Engine, settings: FrontendSettings) -> FrontendRuntime
     if not demo and not settings.source:
         raise ValueError("Frontend live mode requires a source")
     if demo:
-        schema = "relay_frontend_demo"
         with engine.begin() as db:
-            db.execute(CreateSchema(schema, if_not_exists=True))
-        engine = engine.execution_options(schema_translate_map={None: schema})
+            db.execute(CreateSchema(DEMO_SCHEMA, if_not_exists=True))
+        engine = engine.execution_options(schema_translate_map={None: DEMO_SCHEMA})
         Base.metadata.create_all(engine)
         if settings.reviewer_enabled:
             reviewer.metadata.create_all(engine)

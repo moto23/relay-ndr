@@ -1,4 +1,4 @@
-name: Backend CI
+name: RelayNDR CI
 
 on:
   push:
@@ -26,7 +26,6 @@ jobs:
           --health-timeout 3s
           --health-retries 15
     env:
-      RELAY_DB_PORT: ${{ job.services.postgres.ports[5432] }}
       RELAY_DB_PASSWORD: relay_ci_ephemeral
       RELAY_TEST_POSTGRES: "true"
     steps:
@@ -38,5 +37,25 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e '.[dev]'
       - run: ruff check . && ruff format --check .
+      - name: Export PostgreSQL service port
+        run: echo "RELAY_DB_PORT=${{ job.services.postgres.ports[5432] }}" >> "$GITHUB_ENV"
       - run: alembic upgrade head && alembic check
       - run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build

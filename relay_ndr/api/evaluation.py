@@ -24,7 +24,7 @@ from relay_ndr.persistence.chat import Contact, Conversation, EvaluationChat
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import store_page
 from relay_ndr.services.conversations import REASONS, ConversationService, RetryTurn
-from relay_ndr.services.dellivery import ShipmentWriter, pilot_policy
+from relay_ndr.services.dellivery import BrandSettings, ShipmentWriter
 from relay_ndr.services.evaluator_agent import evaluator_agent
 from relay_ndr.services.writeback import advance
 
@@ -134,6 +134,7 @@ class EvaluationRuntime:
 
 
 def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
+    brands = BrandSettings()
     service = ConversationService(
         engine,
         agent=evaluator_agent(engine),
@@ -181,7 +182,7 @@ def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
             client.contact(event),
             event.reason_code,
             event.customer.preferred_language or "en",
-            pilot_policy(event.brand),
+            brands.resolve(event.brand),
             writer,
             writer.serviceable,
         )

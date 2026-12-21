@@ -3,10 +3,22 @@
 import argparse
 import ssl
 from pathlib import Path
+from time import sleep
 from uuid import uuid4
 
 import httpx
 from dotenv import dotenv_values
+
+
+def wait_for_proxy(client: httpx.Client) -> None:
+    # A surviving Nginx can briefly cache the previous API address during recreation.
+    for attempt in range(11):
+        response = client.get("/health/ready")
+        if response.status_code == 200:
+            return
+        if response.status_code not in {502, 503, 504} or attempt == 10:
+            raise SystemExit(f"Proxy readiness failed (HTTP {response.status_code})")
+        sleep(1)
 
 
 def main() -> None:
@@ -36,6 +48,7 @@ def main() -> None:
                 raise SystemExit(f"Check failed for {path} (HTTP {response.status_code})")
             return response
 
+        wait_for_proxy(client)
         check("/health/live", 200)
         check("/health/ready", 200)
         check("/openapi.json", 404)

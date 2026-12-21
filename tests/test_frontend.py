@@ -1,4 +1,3 @@
-import os
 from uuid import UUID, uuid4
 
 import httpx
@@ -59,9 +58,7 @@ def test_demo_supports_multilingual_recovery_and_refusal(text, language, intent)
 
 
 @pytest.mark.anyio
-async def test_demo_full_frontend_flow(monkeypatch):
-    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
-        pytest.skip("requires test PostgreSQL")
+async def test_demo_full_frontend_flow(monkeypatch, isolated_demo):
     monkeypatch.setenv("RELAY_FRONTEND_MODE", "demo")
     monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
     ops, viewer = "fixture-operator-" * 3, "fixture-viewer-" * 3

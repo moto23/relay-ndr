@@ -1,5 +1,24 @@
 # Implementation progress
 
+## Phase 7B.4 · Final integration and release readiness
+
+Started at pushed `4727cf2`. Read-only `gh run view 50860090451` reported a failed push run and likely workflow-file failure. No line annotation was returned. The workflow referenced `job.services` in job-level env, where GitHub excludes that context. A local js-yaml structure check rejected the baseline and passed the new step export and frontend commands. Hosted success requires both jobs on the exact SHA after an authorized push. [Failed run](https://github.com/moto23/relay-ndr/actions/runs/50860090451) · [GitHub context availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability)
+
+| Scope | Executed checks and results |
+| --- | --- |
+| Python and database | `ruff check .`, `ruff format --check .` passed. On disposable PostgreSQL 17, `alembic upgrade head`, `downgrade -1`, `upgrade head`, `check` and `current` passed at 0007_inference_routes. An initial incorrect downgrade label was rejected. No new migration. |
+| Regression | With `RELAY_TEST_POSTGRES=true`, `python -m pytest -q --tb=short -p no:cacheprovider --basetemp <fresh-workspace-directory>` passed **164 tests**. Windows denied the default temp directory on the initial run. A repeat exposed a resolved demo case reused across runs. Per-test schemas corrected it and all 12 frontend/reviewer tests also passed on a second run against the same database. |
+| Workflow fixtures | Verified exact evaluator keys, no-store responses, scoped bearer access, reviewer isolation, takeover, STOP, competing claims and recovery. Exercised two contrasting brand snapshots via authenticated TMS fixtures, rejected invalid policies, verified fallback on primary spacing/exhaustion and blocked shared-limit overrun. |
+| Unattended rehearsal | `test_bounded_unattended_smoke` used PostgreSQL and 15 fixture HTTP requests. Three conversations, one reminder and handoff on silence, silent STOP, duplicate confirmation, one opt-out and one reattempt verified by read-back. Tests also cover failure closure, duplicate POST denial and the 24-start cap. Live mutation approval remains outstanding. |
+| Offline evaluation | `python -m evals.replay` and repeats with `evals/adversarial.jsonl` and the supplied v1.1 ZIP scored 12/12, 20/20 and 285/300 exact respectively. 300/300 pilot actions, zero unguarded writes and zero post-STOP replies. [Breakdown](EVALUATION.md) |
+| Frontend | `npm --prefix frontend run lint`, `typecheck`, `build` and `node frontend/tests/voice-chat.cjs` passed with installed dependencies and headless Edge. Desktop/mobile with simulated browser speech. No physical audio or native-language review. |
+| Release stack | All four modes passed `docker compose config --quiet`. A network-disabled API build missed the cached install layer. Standard Docker build and isolated review Compose build/start passed on loopback 18074. `python deploy/smoke.py review <private-env>` passed before and after restart. A subsequent API replacement briefly returned 502 while Nginx survived. Bounded readiness GET polling passed forced recreation and fixture tests for recovery, authorization failure and exhaustion. |
+| Recovery and isolation | `pg_dump -Fc` and `pg_restore --single-transaction --no-owner --no-acl` into separate empty databases passed for both services. Three synthetic conversations restored, both restored schemas passed `alembic check`. Verified distinct database credentials, disabled inference, zero evaluator starts, API UID 10001, web UID 101, read-only services, no-new-privileges, loopback proxy only, `nginx -t` and disabled access logs. |
+
+The staged diff and frontend bundle had zero matches for configured secrets and the checked key signatures. Staged paths, local Markdown file targets and `git diff --cached --check` passed. Removed only the new QA stack and disposable PostgreSQL instance. The two existing loopback stacks remained running.
+
+No live TMS operation, provider request, outbound call, purchase, push or deployment. Hosted CI, unattended sandbox evidence and target HTTPS remain open. The last live OpenRouter validation failure remains unresolved.
+
 ## Phase 7B.3 · Multilingual voice-assisted recovery
 
 From 7279261, customer chat can append final dictation to an editable draft. The reviewed text uses the existing authenticated, idempotent message endpoint. Microphone use requires a separate action after the processing disclosure. Reply playback requires a click and an installed local voice. Hinglish uses the Hindi locale. Language availability, script and mixed-language accuracy depend on the browser and device.

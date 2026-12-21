@@ -40,6 +40,7 @@ class Sandbox:
         self.requests = []
         self.writes = []
         self.reason = "FUTURE_DELIVERY_REQUESTED"
+        self.brand = "Test"
         self.available = True
         self.lost = False
         self.partial = False
@@ -56,7 +57,7 @@ class Sandbox:
                 awb="parcel" if page == 1 else "another",
                 ndr_id=f"event-{page}",
                 reason_code=self.reason,
-                brand="Test",
+                brand=self.brand,
                 attempted_at="2026-12-21T01:00:00Z",
                 customer=dict(phone="synthetic-phone", preferred_language=None),
             )
@@ -138,6 +139,60 @@ def test_tenant_scoped_pages(tenants):
     assert shared_budget(a.client.source) is not shared_budget(b.client.source)
 
 
+def test_deployment_brand_validation(monkeypatch):
+    from relay_ndr.services.dellivery import BrandSettings, pilot_policy
+
+    policy = pilot_policy("Sample").model_dump(mode="json")
+    monkeypatch.setenv("RELAY_BRAND_POLICIES", "[]")
+    assert BrandSettings().resolve("Other") == pilot_policy("Other")
+    for invalid in (
+        [policy, policy],
+        [dict(policy, actions=["free_text"])],
+        [dict(policy, languages=[])],
+    ):
+        monkeypatch.setenv("RELAY_BRAND_POLICIES", json.dumps(invalid))
+        with pytest.raises(ValueError):
+            BrandSettings()
+
+
+def test_brand_snapshots_across_automation_and_evaluator(tenants, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.domain.chat_copy import say
+    from relay_ndr.services.automation import Operations
+
+    engine, a, b = tenants
+    a.reason = b.reason = "COD_NOT_READY"
+    a.brand, b.brand = "North", "South"
+    policies = [
+        dict(brand="North", tone="formal", languages=["hi"], actions=["reattempt"]),
+        dict(brand="South", tone="warm", languages=["ta"], actions=["prepaid"]),
+    ]
+    monkeypatch.setenv("RELAY_BRAND_POLICIES", json.dumps(policies))
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: b.client)
+    runtime = evaluation.sandbox_runtime(engine)
+    service = runtime.service
+    ops = Operations(service, a.client, a.client.source, False)
+    asyncio.run(ops.ingest())
+    asyncio.run(ops.prepare())
+    with Session(engine) as db:
+        north = db.scalar(select(Conversation.id).where(Conversation.source == a.client.source))
+    assert service.history(north)[0][1].startswith(say("formal", "hi"))
+    session, opening = runtime.open("parcel", b.key)
+    assert opening[0].startswith(say("warm", "ta"))
+    monkeypatch.setenv("RELAY_BRAND_POLICIES", "[]")
+    restarted = evaluation.sandbox_runtime(engine)
+    assert restarted.service.receive(north, uuid4(), "pay online") == [say("help", "hi")]
+    restarted.service.receive(north, uuid4(), "yes")
+    assert not a.writes
+    with Session(engine) as db:
+        assert db.get_one(Conversation, north).operation is None
+    runtime.reply(session, uuid4(), "pay online")
+    assert not b.writes
+    runtime.reply(session, uuid4(), "yes")
+    assert len(b.writes) == 1 and b.writes[0][1].endswith("/payment-mode")
+
+
 def test_identity_serviceability_and_auth_fail_closed():
     a = Sandbox()
     assert not asyncio.run(a.client.serviceable("411002"))
@@ -153,6 +208,83 @@ def test_identity_serviceability_and_auth_fail_closed():
     with pytest.raises(TmsReadError) as caught:
         asyncio.run(client.event("parcel"))
     assert caught.value.status == 401 and "private" not in str(caught.value)
+
+
+def test_bounded_unattended_smoke(tenants):
+    from deploy.automation_smoke import BoundedTransport, check
+    from evals.replay import isolated_db
+
+    engine, a, _ = tenants
+    events = [
+        dict(
+            awb=f"parcel-{index}",
+            ndr_id=f"event-{index}",
+            reason_code=a.reason,
+            brand=a.brand,
+            attempted_at="2026-12-21T01:00:00Z",
+            customer=dict(phone=f"synthetic-{index}", preferred_language=None),
+        )
+        for index in range(3)
+    ]
+    shipments = {event["awb"]: dict(a.shipment, awb=event["awb"], timeline=[]) for event in events}
+
+    def handle(request):
+        if request.url.path == "/v1/ndr":
+            awb = request.url.params.get("awb")
+            data = [event for event in events if not awb or event["awb"] == awb]
+            return httpx.Response(
+                200, json=dict(data=data, page=1, per_page=50, total=len(data), next_page=None)
+            )
+        a.shipment = shipments[request.url.path.split("/")[3]]
+        if request.method == "GET":
+            return httpx.Response(200, json=a.shipment)
+        return a.handle(request)
+
+    with isolated_db(engine) as scoped:
+        assert check(scoped, a.key, BoundedTransport(handle)) == 15
+        with pytest.raises(RuntimeError):
+            check(scoped, a.key, BoundedTransport(handle))
+    assert len(a.writes) == len({write[0] for write in a.writes}) == 2
+
+
+@pytest.mark.anyio
+async def test_smoke_transport_latches_after_failure_and_prevents_duplicate_writes():
+    from deploy.automation_smoke import BoundedTransport
+    from relay_ndr.integrations.dellivery import SANDBOX
+
+    path = "/v1/shipments/parcel/opt-out"
+    request = httpx.Request("POST", SANDBOX + path)
+    wire = BoundedTransport(lambda _: httpx.Response(200))
+    wire.allowed.add(path)
+    await wire.handle_async_request(request)
+    with pytest.raises(RuntimeError):
+        await wire.handle_async_request(request)
+    assert wire.starts == 1
+    wire = BoundedTransport(lambda _: httpx.Response(503))
+    read = httpx.Request("GET", SANDBOX + "/v1/ndr")
+    await wire.handle_async_request(read)
+    with pytest.raises(RuntimeError):
+        await wire.handle_async_request(read)
+    assert wire.starts == 1
+    wire = BoundedTransport(lambda _: httpx.Response(200))
+    wire.starts = 24
+    with pytest.raises(RuntimeError):
+        await wire.handle_async_request(httpx.Request("GET", SANDBOX + "/v1/ndr"))
+
+
+@pytest.mark.parametrize("writes,enabled", [("false", "false"), ("true", "true")])
+def test_smoke_requires_explicit_writes_and_disabled_scheduler(monkeypatch, writes, enabled):
+    from deploy import automation_smoke
+
+    monkeypatch.setattr("sys.argv", ["automation_smoke", "--approved-sandbox-writes"])
+    monkeypatch.setenv("RELAY_DB_NAME", "relay_smoke_fixture")
+    monkeypatch.setenv("RELAY_DB_PASSWORD", "fixture")
+    monkeypatch.setenv("RELAY_AUTOMATION_TMS_KEY", "fixture")
+    monkeypatch.setenv("RELAY_AUTOMATION_WRITES", writes)
+    monkeypatch.setenv("RELAY_AUTOMATION_ENABLED", enabled)
+    monkeypatch.setattr(automation_smoke, "create_db_engine", lambda _: pytest.fail("gate bypass"))
+    with pytest.raises(RuntimeError, match="Sandbox check stopped"):
+        automation_smoke.main()
 
 
 def test_dispatch_policy_and_scope():
@@ -213,6 +345,8 @@ async def test_real_router_with_controlled_wire(tenants, monkeypatch, action, ca
                 "conversation_id",
                 "messages",
             }
+            assert opened.headers["cache-control"] == "no-store"
+            assert [set(item) for item in opened.json()["messages"]] == [{"text"}]
             return root + "/" + opened.json()["conversation_id"] + "/messages"
 
         path = await start(a)
@@ -245,6 +379,8 @@ async def test_real_router_with_controlled_wire(tenants, monkeypatch, action, ca
             return
         assert state == "verified" and result.status_code == 200
         assert set(result.json()) == {"messages"}
+        assert result.headers["cache-control"] == "no-store"
+        assert all(set(item) == {"text"} for item in result.json()["messages"])
         if action == "stop":
             assert result.json()["messages"] == [] and path.endswith("/opt-out")
         elif action == "address":

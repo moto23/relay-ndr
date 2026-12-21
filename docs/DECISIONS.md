@@ -1,5 +1,15 @@
 # Engineering decisions
 
+## Phase 7B.4
+
+- Resolve exact brand names from authenticated TMS events against validated deployment settings. Snapshot policy on creation and preserve the pilot default for unconfigured brands.
+- Serialize global and provider admission under the existing PostgreSQL advisory lock. A secondary request needs its own admission. Retain failed and unknown reservations across restarts.
+- Use single-use, path-restricted sandbox write permissions in the bounded check. Keep its ledger for inspection. Use disposable per-test schemas for synthetic frontend tests so repeated runs cannot reuse or expire a shared demo session.
+
+### Outbound telephony assessment
+
+The current speech controls require a customer in the browser. An outbound pilot would need an approved calling account and number, verified consent and suppression checks before dialing, authenticated callbacks, caller verification before discussing a shipment, stable delivery IDs, and a staffed transfer path. Reuse the conversation service for reviewed transcripts and explicit confirmation. Evaluate language accuracy, interruption handling, call latency, retention and cost per verified rescue using approved synthetic numbers first. Vendor access, policy approval and measurements are pending. No outbound bonus claimed.
+
 ## Phase 7B.3 customer speech boundary
 
 Keep dictation in browser memory until the customer edits and sends the draft. RelayNDR has no audio endpoint or recording store. Disclose that the browser can send audio to its own service before each microphone session. Use installed local synthesis voices for explicitly requested playback. Locale selection configures the browser only. The existing chat endpoint owns message authentication, language policy, classification and recovery decisions.

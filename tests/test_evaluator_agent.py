@@ -269,3 +269,65 @@ def test_opt_in_pinned_failover_and_persistent_limits(meter, primary_status, sec
         row = report["providers"]["openrouter"]
         assert row["mean_latency_ms"] >= 0
         assert row["metered_usd"] == pytest.approx(0.00000902)
+
+
+@pytest.mark.parametrize("primary_limit", [1, 3])
+def test_local_primary_exhaustion_or_spacing_respects_shared_ceiling(
+    meter, monkeypatch, primary_limit
+):
+    from relay_ndr.services.evaluator_agent import RouterSettings
+
+    config = InferenceSettings(enabled=True, api_key=SecretStr("primary"), max_starts=primary_limit)
+    router = RouterSettings(enabled=True, api_key=SecretStr("secondary"), max_starts=3)
+    calls = []
+
+    def handle(request):
+        calls.append(request.url.host)
+        return httpx.Response(
+            200,
+            json={
+                "provider": "DeepInfra",
+                "model": "openai/gpt-oss-20b",
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps({"intent": "unclear", "language": "en"})},
+                    }
+                ],
+            },
+        )
+
+    def run():
+        agent = evaluator_agent(meter, config, router)
+        agent.primary.provider.transport = agent.fallback.provider.transport = httpx.MockTransport(
+            handle
+        )
+        return agent.interpret(masked="delivery", stage="open", language="en")
+
+    monkeypatch.setenv("RELAY_EVAL_MAX_TOTAL_STARTS", "0")
+    with pytest.raises(AgentUnavailable, match="overall"):
+        run()
+    monkeypatch.setenv("RELAY_EVAL_MAX_TOTAL_STARTS", "2")
+    assert run().intent == run().intent == "unclear"
+    with meter.begin() as db:
+        db.execute(update(InferenceAttempt).values(started=func.now() - text("interval '1 day'")))
+    with pytest.raises(AgentUnavailable, match="overall"):
+        run()
+    assert calls == ["api.groq.com", "openrouter.ai"]
+    assert summary(meter)["starts"] == 2
+
+
+def test_shared_cap_blocks_secondary_after_last_permitted_request(meter, monkeypatch):
+    from relay_ndr.services.evaluator_agent import RouterSettings
+
+    monkeypatch.setenv("RELAY_EVAL_MAX_TOTAL_STARTS", "1")
+    agent = evaluator_agent(
+        meter,
+        InferenceSettings(enabled=True, api_key=SecretStr("primary"), max_starts=2),
+        RouterSettings(enabled=True, api_key=SecretStr("secondary"), max_starts=2),
+    )
+    agent.primary.provider.transport = httpx.MockTransport(lambda _: httpx.Response(503))
+    agent.fallback.provider.transport = httpx.MockTransport(lambda _: pytest.fail("budget bypass"))
+    with pytest.raises(AgentUnavailable, match="overall"):
+        agent.interpret(masked="delivery", stage="open", language="en")
+    assert summary(meter)["starts"] == 1

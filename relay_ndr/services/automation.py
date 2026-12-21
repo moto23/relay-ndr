@@ -27,7 +27,7 @@ from relay_ndr.persistence.chat import Conversation, EvaluationChat
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import REASONS, ConversationService
-from relay_ndr.services.dellivery import ShipmentWriter, ingest_open, pilot_policy
+from relay_ndr.services.dellivery import BrandSettings, ShipmentWriter, ingest_open
 from relay_ndr.services.writeback import advance
 
 logger = logging.getLogger(__name__)
@@ -173,6 +173,7 @@ class Operations:
         self.service = service
         self.client = client
         self.writes = writes
+        self.brands = BrandSettings()
         self.cursor: str | None = None
 
     def serviceable(self, pin: str) -> bool:
@@ -213,7 +214,7 @@ class Operations:
                     self.client.contact(event),
                     event.reason_code,
                     event.customer.preferred_language or "en",
-                    pilot_policy(event.brand),
+                    self.brands.resolve(event.brand),
                 )
             except (TmsReadError, ValueError):
                 logger.warning("automation_opening_deferred")

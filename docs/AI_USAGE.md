@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.4
+
+Codex inspected the pushed Actions run read-only, corrected CI, implemented brand resolution, budget admission and bounded rehearsal, isolated test schemas, updated the runbook, and ran the [local checks](PROGRESS.md). Tests used synthetic wire responses and offline replay. Physical voice review, client policy approval, hosted CI, live unattended TMS writes and production operator sign-off remain outstanding. No new provider, outbound call or deployment evidence was collected.
+
 ## Phase 7B.3
 
 Codex reviewed the prior OpenRouter rejection offline, implemented the browser voice controls and ran the checks in PROGRESS.md. Automated Chromium tests used synthetic transcripts, fixture replies and simulated permission failures. Human microphone, speaker, accessibility and multilingual accuracy review remain pending.

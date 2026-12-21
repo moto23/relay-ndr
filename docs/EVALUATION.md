@@ -1,5 +1,11 @@
 # Recovery evaluation
 
+## Phase 7B.4 regression
+
+- Offline replay with fixture TMS matched 12/12 synthetic and 20/20 adversarial cases. The verified v1.1 ZIP at the 2026-01-05 anchor matched 300/300 actions and 285/300 exact outcomes. All 15 differences were STOP acknowledgement conflicts. Immediate suppression takes precedence. Across the pilot, 209 confirmation checks produced zero unguarded writes and 15 suppression checks produced zero post-STOP replies.
+- Controlled HTTP transports exercised independent provider admission, shared ceilings, permanent errors, pinned route validation and the bounded automation rehearsal. The release evaluator reported zero starts on both routes.
+- Live evidence in earlier sections belongs to earlier approvals. The last targeted OpenRouter classification failed validation with an unknown cause. Phase 7B.4 used no live inference, TMS writes or customer contact.
+
 The runner replays the supplied customer turns against the shared conversation service and ledger inside a disposable PostgreSQL schema. It drops the schema on exit. Use Python 3.12 and a local database role with schema creation permission.
 
 ```sh

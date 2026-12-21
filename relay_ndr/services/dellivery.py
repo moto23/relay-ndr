@@ -4,6 +4,8 @@ import asyncio
 from datetime import datetime
 from typing import Literal
 
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -118,3 +120,23 @@ def pilot_policy(brand: str) -> BrandPolicy:
         languages=("en", "hi", "hinglish", "ta"),
         actions={"reattempt", "correct_address", "prepaid", "return_to_origin"},
     )
+
+
+class BrandSettings(BaseSettings):
+    """Only deployment configuration supplies overrides. Match the trusted event exactly."""
+
+    model_config = SettingsConfigDict(env_prefix="RELAY_", hide_input_in_errors=True)
+    brand_policies: tuple[BrandPolicy, ...] = ()
+
+    @field_validator("brand_policies")
+    @classmethod
+    def unique_brands(cls, policies: tuple[BrandPolicy, ...]) -> tuple[BrandPolicy, ...]:
+        if len({p.brand for p in policies}) != len(policies):
+            raise ValueError("Duplicate brand policy")
+        return policies
+
+    def resolve(self, brand: str) -> BrandPolicy:
+        for policy in self.brand_policies:
+            if policy.brand == brand:
+                return policy
+        return pilot_policy(brand)

@@ -33,9 +33,7 @@ def session_id(headers):
 
 
 @pytest.fixture
-def reviewer_app(monkeypatch):
-    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
-        pytest.skip("requires migrated PostgreSQL")
+def reviewer_app(monkeypatch, isolated_demo):
     monkeypatch.setenv("RELAY_FRONTEND_MODE", "demo")
     monkeypatch.setenv("RELAY_FRONTEND_REVIEWER_ENABLED", "true")
     monkeypatch.setenv("RELAY_FRONTEND_OPERATOR_TOKEN", "fixture-protected-operator-" * 2)

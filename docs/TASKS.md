@@ -1,5 +1,11 @@
 # Prioritized backlog
 
+## Phase 7B.4 release gates
+
+1. After an authorized push, verify the backend and frontend Actions jobs on the exact pushed SHA. Resolve any hosted differences before release.
+2. Obtain the client brand matrix and explicit approval for the [bounded sandbox rehearsal](DEPLOYMENT.md#bounded-unattended-verification). Reconcile both ledger outcomes before any further run.
+3. Require separate authorization before any provider validation. Confirm hosted TLS, ingress restrictions, recovery and reviewer access on the approved target before advertising availability.
+
 ## P0 · Discovery and contracts
 
 1. Confirm the sandbox deduplication lifetime, paging under concurrent changes and read-back consistency window. See [verified bindings](API_CONTRACT.md).

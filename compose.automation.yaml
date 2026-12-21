@@ -6,6 +6,7 @@ services:
     environment:
       RELAY_EVAL_ENABLED: "false"
       RELAY_FRONTEND_MODE: live
+      RELAY_BRAND_POLICIES: ${RELAY_BRAND_POLICIES:-[]}
       RELAY_FRONTEND_SOURCE: ${RELAY_FRONTEND_SOURCE:?Set the authorized source fingerprint}
       RELAY_FRONTEND_OPERATOR_TOKEN: ${RELAY_FRONTEND_OPERATOR_TOKEN:?Set an operator token}
       RELAY_AUTOMATION_ENABLED: "true"
