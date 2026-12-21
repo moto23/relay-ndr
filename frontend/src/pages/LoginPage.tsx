@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
@@ -11,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { ApiError } from "../lib/api";
+import { ApiError, fetchReviewerAvailability, postReviewerSession } from "../lib/api";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/Button";
 import { ErrorBanner } from "../components/ui/ErrorBanner";
@@ -25,8 +26,29 @@ export function LoginPage() {
   const [tokenInput, setTokenInput] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [openingDemo, setOpeningDemo] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<unknown>(null);
+  const availability = useQuery({
+    queryKey: ["reviewer-availability"],
+    queryFn: ({ signal }) => fetchReviewerAvailability(signal),
+    retry: false,
+  });
+
+  async function openDemo() {
+    setOpeningDemo(true);
+    setAuthError(null);
+    setFieldError(null);
+    try {
+      const session = await postReviewerSession();
+      await signIn(session.access_token, session.expires_at);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setAuthError(err);
+    } finally {
+      setOpeningDemo(false);
+    }
+  }
 
   const from =
     (location.state as { from?: string } | null)?.from &&
@@ -85,6 +107,22 @@ export function LoginPage() {
             aria-labelledby="signin-heading"
             className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-6 shadow-[var(--shadow-card)]"
           >
+            {availability.data?.enabled ? (
+              <div className="mb-5 space-y-3 border-b border-border-subtle pb-5">
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  loading={openingDemo}
+                  disabled={loading || openingDemo}
+                  onClick={() => void openDemo()}
+                >
+                  Open synthetic demo
+                </Button>
+                <p className="text-xs text-ink-secondary">
+                  Explore three private sample cases for 45 minutes. Use fictional details in chat.
+                </p>
+              </div>
+            ) : null}
             <div className="mb-5">
               <h2
                 id="signin-heading"
@@ -93,7 +131,7 @@ export function LoginPage() {
                 Sign in with operations token
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-                Enter the operator or viewer access token from your demo organizer or administrator.
+                Enter the operator or viewer access token from your administrator.
               </p>
             </div>
 
@@ -157,6 +195,7 @@ export function LoginPage() {
                 type="submit"
                 variant="primary"
                 loading={loading}
+                disabled={openingDemo}
                 className="w-full"
                 icon={<ShieldCheck className="h-4 w-4" strokeWidth={2} />}
               >
@@ -179,9 +218,6 @@ export function LoginPage() {
             </div>
           </section>
 
-          <p className="mt-4 text-center text-xs text-pretty text-ink-muted">
-            Demo mode seeds synthetic cases with no TMS dispatcher (<code className="font-mono">RELAY_FRONTEND_MODE=demo</code>).
-          </p>
         </motion.div>
       </div>
     </div>

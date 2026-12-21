@@ -35,7 +35,7 @@ def test_reject_unsafe_role_configuration(viewer):
 def test_frontend_openapi(monkeypatch):
     monkeypatch.setenv("RELAY_FRONTEND_MODE", "disabled")
     doc = create_app().openapi()
-    assert len([p for p in doc["paths"] if p.startswith(ROOT)]) == 9
+    assert len([p for p in doc["paths"] if p.startswith(ROOT)]) == 10
     post = doc["paths"][ROOT + "/chat/{case_id}/messages"]["post"]
     assert post["security"] == [{"HTTPBearer": []}]
     assert any(p["name"] == "idempotency-key" and p["required"] for p in post["parameters"])

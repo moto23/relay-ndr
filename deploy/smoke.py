@@ -1,4 +1,4 @@
-"""Read-only release checks for the loopback demo or gated evaluator."""
+"""Loopback release checks. Review mode creates one disposable synthetic session."""
 
 import argparse
 import ssl
@@ -11,7 +11,7 @@ from dotenv import dotenv_values
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["demo", "evaluator"])
+    parser.add_argument("mode", choices=["demo", "evaluator", "review"])
     parser.add_argument("env_file", type=Path)
     parser.add_argument("--tls", action="store_true")
     parser.add_argument("--ca", type=Path, help="Trust this local test certificate for TLS")
@@ -41,7 +41,8 @@ def main() -> None:
         check("/openapi.json", 404)
         check("/api/unknown", 404)
         demo = args.mode == "demo"
-        check("/api/frontend/identity", 401 if demo else 404)
+        review = args.mode == "review"
+        check("/api/frontend/identity", 401 if demo or review else 404)
         if demo:
             if 'id="root"' not in check("/chat", 200).text:
                 raise SystemExit("SPA unavailable")
@@ -54,6 +55,23 @@ def main() -> None:
                     raise SystemExit("Unexpected identity")
                 check("/api/frontend/metrics", 200, token=token)
                 check("/api/frontend/cases?limit=1", 200, token=token)
+        elif review:
+            check("/", 200)
+            if check("/api/frontend/reviewer", 200).json() != {"enabled": True}:
+                raise SystemExit("Reviewer entry is unavailable")
+            entry = client.post("/api/frontend/reviewer", headers={"X-Relay-Review": "1"})
+            if entry.status_code != 201:
+                raise SystemExit(f"Reviewer entry failed (HTTP {entry.status_code})")
+            token = entry.json()["access_token"]
+            if check("/api/frontend/metrics", 200, token=token).json()["cases"] != 3:
+                raise SystemExit("Expected three synthetic cases")
+            check("/api/eval/conversations", 403, token=token)
+            check(
+                f"/api/eval/conversations/{uuid4()}/messages",
+                404,
+                token=token,
+                body={"text": "fixture"},
+            )
         else:
             check("/", 404)
         # Malformed envelopes must be rejected locally before any external request.

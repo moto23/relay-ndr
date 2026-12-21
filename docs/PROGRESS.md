@@ -1,5 +1,20 @@
 # Implementation progress
 
+## Phase 7A.1 · Reviewer onboarding · 2026-12-21
+
+Added token-free entry into three isolated synthetic cases. Reviewer access expires in 45 minutes. PostgreSQL bounds admission and successful actions and purges expired session data. The workspace opens chat with a rotating case-scoped token kept in memory. Reviewer confirmations exercise the ledger and local verification simulator. Protected operations continue to use configured bearers. The review overlay serves the SPA and exact evaluator paths on one origin with separate APIs, PostgreSQL databases and network boundaries.
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL 17 regression | 115 passed with `RELAY_TEST_POSTGRES=true`. Covered session isolation, rotation, expiry, cleanup, concurrent admission and action caps alongside existing recovery, evaluator and operations tests. |
+| Ruff and Alembic | Lint and format checks passed. `alembic upgrade head` and `alembic check` passed on a fresh database. Both Compose API containers reported no pending migration changes. |
+| Frontend | ESLint and TypeScript passed. Production Vite build passed in the Linux container. Sandboxed Windows Vite build could not read a parent directory. |
+| Combined Compose stack | Both databases, both APIs and Nginx healthy. Both migration jobs exited 0. `nginx -t`, TLS overlay config validation and `python deploy/smoke.py review <envfile>` passed. Both evaluator POST paths reached the isolated evaluator and rejected invalid or unbound requests locally. |
+| Chromium | 1440×900 and 390×844 passed entry, workspace, automatic chat handoff, English and Hindi confirmation, and post-chat status and audit refresh. Inspected chat screenshots and checked horizontal overflow, browser errors, local network errors, credential URLs and browser storage. Browser QA caught a stale case on fast return from chat, fixed by invalidating the affected console queries after a message. Cross-session case access returned 404. |
+| Manual workflow | Local HTTP smoke confirmed takeover, policy-gated simulated resolution, repeated idempotency key, one verified audit entry, and updated dashboard metrics. |
+
+Hosted HTTPS and evaluator traffic to the live sandbox through the combined route remain untested. Phase verification used loopback and local simulation. See [frontend handoff](FRONTEND_HANDOFF.md) and [deployment](DEPLOYMENT.md).
+
 ## Groq reliability · 2026-12-21
 
 Reproduced the earlier 7/16 action and 5/16 exact scores using injected redirects and an outage. Unified explicit parsing across replay, evaluator and customer paths. Grounded model suggestions in the pending state, kept confirmation and policy checks, and added clarification during outages. Added sanitized Groq failure metadata and reduced GPT-OSS 20B reasoning effort. The original 400's specific cause remains unknown.

@@ -2,18 +2,21 @@
 
 Use the generated [OpenAPI contract](frontend-openapi.json). All routes are under `/api/frontend` and use JSON over the same origin. Proxy that prefix to FastAPI in local development. Use HTTPS outside localhost. All responses carry `Cache-Control: no-store`. Keep role and customer tokens in memory, clear them on logout, and never include them in URLs, logs, telemetry, browser bundles or persistent storage. Render conversation text as plain text.
 
-## Local synthetic test login
+## Reviewer onboarding
 
-Set `RELAY_FRONTEND_MODE=demo` and `RELAY_FRONTEND_OPERATOR_TOKEN` in the ignored local `.env`. Generate a random 32-byte token with a password manager and paste it into the operator sign-in form at runtime. For read-only testing use a separate random `RELAY_FRONTEND_VIEWER_TOKEN`. Each configured token must have at least 32 characters. Restart the API after changing settings. There is no password exchange endpoint. The sign-in form validates the supplied bearer token with `GET /identity`. Run migrations for normal deployments. Demo creates a separate PostgreSQL schema and seeds three fake cases. It uses a deterministic local classifier, has no TMS dispatcher, and disables evaluator routes. Demo writes stay queued. Show a persistent **Synthetic demo** label anywhere `demo=true`.
+Open the review URL and choose **Open synthetic demo**. The console starts with three fresh synthetic cases and supports chat, takeover, and confirmed recovery simulation. In Workspace, choose a case and select **Open customer chat** under **Resolve & Log** on mobile or in the right panel on desktop. The browser requests and rotates a case token, holds it in memory, and navigates to `/chat/:caseId`. Only the case ID appears in the URL. Use **Back to investigation workspace** to inspect the history and audit. Keep the **Synthetic demo** badge and identify verified review effects as simulated.
 
+| Reviewer entry | Contract |
+| --- | --- |
+| GET /reviewer | 200 `{"enabled":true}` on a reviewer instance. Use this to display the entry action. |
+| POST /reviewer | Send `X-Relay-Review: 1` from the same origin. No body or token required. 201 `{access_token,expires_at}`, where expiry is an absolute timestamp. 404 when disabled, 429 with `Retry-After` on capacity. |
+| Session usage | Send the temporary bearer to existing operations routes. `GET /identity` reports `role:"operator",demo:true` for the private synthetic cases. Case chat still requires its own bearer from `POST /cases/{case_id}/customer-access`. |
 
-### Reviewer onboarding
+Sessions expire after 45 minutes. On 401, return to entry. Reload, sign-out or switching devices clears browser credentials. A fresh entry creates fresh cases. An exhausted action budget returns 429 and still permits review of existing results. Concurrent writes can return 409 and should use the same idempotency key on retry. Reviewers should use fictional input only.
 
-Provision a dedicated synthetic instance and generate separate viewer and operator tokens. Send reviewers the base URL and the least-privileged demo token through an approved private channel. A reviewer can enter the viewer token at `/login` and inspect the dashboard, queue and workspace. Provide the operator token to reviewers who need takeover, manual queueing and customer chat access. In the workspace, issue a customer token, then open the linked chat or transfer the case UUID and shipment-scoped token privately to a separate browser session. Sign-in and chat operate without any model-provider or TMS credential.
+For the combined production-like local workflow see [deployment](DEPLOYMENT.md). For Vite development, set `RELAY_FRONTEND_MODE=demo` and `RELAY_FRONTEND_REVIEWER_ENABLED=true` in the ignored environment, start the backend, then run `npm ci` and `npm run dev` in `frontend/`. Set `VITE_API_PROXY_TARGET` if needed.
 
-For a local run, use the backend Compose commands in the README and run `npm ci` then `npm run dev` from `frontend/`. To verify a production build locally, run `npm run build` and `npm run preview`. Set `VITE_API_PROXY_TARGET` if the API uses a nondefault port. A deployment must serve the built assets with SPA fallback and proxy `/api/frontend/*` to FastAPI on the same HTTPS origin. Reviewers reload or switch devices by signing in again because browser credentials are memory-only. Rotate demo bearer tokens after the review and use a separate synthetic instance for repeatable destructive walkthroughs. Evaluator API routes are disabled in demo mode.
-
-Live mode requires `RELAY_FRONTEND_MODE=live` and a single trusted `RELAY_FRONTEND_SOURCE`. Operations tokens are scoped to that source. Deploy behind trusted network access and use a production identity gateway before public multi-user use. The backend default is `disabled`. Chat entry assumes a trusted channel or operator has delivered the customer token to the correct recipient.
+Actual operations still signs in with its configured bearer. Live mode requires `RELAY_FRONTEND_MODE=live` and one trusted `RELAY_FRONTEND_SOURCE`. Use trusted network access and a production identity gateway for public multi-user operations. Protected token-based synthetic review remains available through the existing private demo overlay. The backend defaults to disabled.
 
 ## Operations
 

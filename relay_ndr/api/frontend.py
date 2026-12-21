@@ -1,8 +1,8 @@
 """Private same-origin API for operator and shipment-scoped customer clients."""
 
-from dataclasses import asdict, dataclass
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
-from hashlib import sha256
 from hmac import compare_digest
 from secrets import token_urlsafe
 from typing import Annotated, Literal
@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import Engine, and_, case, func, select
+from sqlalchemy import Connection, Engine, and_, case, func, select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema
 
@@ -23,8 +24,10 @@ from relay_ndr.persistence.chat import Contact, Conversation
 from relay_ndr.persistence.database import Base
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent, store_page
+from relay_ndr.services import reviewer
 from relay_ndr.services.conversations import ConversationService, RetryTurn
 from relay_ndr.services.operator import resolve, takeover
+from relay_ndr.services.reviewer import digest
 from relay_ndr.services.writeback import timeline
 
 
@@ -35,7 +38,7 @@ class ErrorResponse(BaseModel):
 router = APIRouter(
     prefix="/api/frontend",
     tags=["frontend"],
-    responses={code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 503)},
+    responses={code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 429, 503)},
 )
 bearer = HTTPBearer(auto_error=False)
 Token = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
@@ -54,9 +57,12 @@ class FrontendSettings(BaseSettings):
     source: str | None = None
     operator_token: SecretStr | None = None
     viewer_token: SecretStr | None = None
+    reviewer_enabled: bool = False
 
     @model_validator(mode="after")
     def check_role_separation(self):
+        if self.reviewer_enabled and self.mode != "demo":
+            raise ValueError("Reviewer sessions require synthetic demo mode")
         if self.mode != "disabled":
             tokens = [
                 token.get_secret_value()
@@ -92,6 +98,19 @@ class FrontendRuntime:
     settings: FrontendSettings
     source: str
     demo: bool
+    reviewer_id: UUID | None = None
+    reviewer_operator: bool = False
+    connection: Connection | None = None
+
+
+def reviewer_service(bind: Connection) -> ConversationService:
+    return ConversationService(
+        bind,
+        DemoClassifier(),
+        reminder_delay=timedelta(minutes=30),
+        handoff_delay=timedelta(minutes=30),
+        serviceable=lambda pin: pin == "411001",
+    )
 
 
 def build_runtime(engine: Engine, settings: FrontendSettings) -> FrontendRuntime:
@@ -104,6 +123,8 @@ def build_runtime(engine: Engine, settings: FrontendSettings) -> FrontendRuntime
             db.execute(CreateSchema(schema, if_not_exists=True))
         engine = engine.execution_options(schema_translate_map={None: schema})
         Base.metadata.create_all(engine)
+        if settings.reviewer_enabled:
+            reviewer.metadata.create_all(engine)
     service = ConversationService(
         engine,
         DemoClassifier() if demo else None,
@@ -111,7 +132,7 @@ def build_runtime(engine: Engine, settings: FrontendSettings) -> FrontendRuntime
         handoff_delay=timedelta(minutes=30),
     )
     source = "synthetic" if demo else settings.source
-    if demo:
+    if demo and (not settings.reviewer_enabled or settings.operator_token or settings.viewer_token):
         policy = BrandPolicy(
             brand="Synthetic Demo",
             tone="warm",
@@ -134,14 +155,68 @@ def runtime(request: Request) -> FrontendRuntime:
     return value
 
 
-Runtime = Annotated[FrontendRuntime, Depends(runtime)]
+def scoped_runtime(request: Request, token: Token) -> Iterator[FrontendRuntime]:
+    rt = runtime(request)
+    value = token.credentials if token else ""
+    match = reviewer.TOKEN.fullmatch(value) if rt.settings.reviewer_enabled else None
+    if match is None:
+        yield rt
+        return
+    kind, raw_id = match.groups()
+    session_id = UUID(hex=raw_id)
+    operator_token = kind == "review"
+    reading = request.method == "GET"
+    with rt.service.engine.begin() as conn:
+        try:
+            row = conn.execute(
+                select(reviewer.sessions)
+                .where(
+                    reviewer.sessions.c.id == session_id,
+                    reviewer.sessions.c.expires_at > func.clock_timestamp(),
+                )
+                .with_for_update(read=reading, key_share=True, nowait=True)
+            ).one_or_none()
+        except OperationalError as exc:
+            if getattr(exc.orig, "sqlstate", "") == "55P03":
+                raise HTTPException(409, "Demo session busy. Retry this action.") from None
+            raise
+        if row is None or (operator_token and not compare_digest(row.digest, digest(value))):
+            raise HTTPException(401, "Demo session expired or unavailable. Open a new demo.")
+        scoped = replace(
+            rt,
+            source=reviewer.source_for(session_id),
+            reviewer_id=session_id,
+            reviewer_operator=operator_token,
+            connection=conn,
+            service=reviewer_service(conn),
+        )
+        if not operator_token:
+            case_id = request.path_params.get("case_id")
+            if not case_id or not request.url.path.startswith("/api/frontend/chat/"):
+                raise HTTPException(401, "Demo chat access is limited to one conversation")
+            try:
+                identity = UUID(case_id)
+            except ValueError:
+                raise HTTPException(404, "Session unavailable") from None
+            with Session(conn) as db:
+                customer(db, scoped, identity, token)
+        if not reading:
+            if row.remaining <= 0:
+                raise HTTPException(429, "Demo action limit reached")
+            conn.execute(
+                update(reviewer.sessions)
+                .where(reviewer.sessions.c.id == session_id)
+                .values(remaining=reviewer.sessions.c.remaining - 1)
+            )
+        yield scoped
 
 
-def digest(value: str) -> str:
-    return sha256(value.encode()).hexdigest()
+Runtime = Annotated[FrontendRuntime, Depends(scoped_runtime, scope="function")]
 
 
 def role(rt: Runtime, token: Token) -> Literal["operator", "viewer"]:
+    if rt.reviewer_operator:
+        return "operator"
     if token:
         for label, key in (
             ("operator", rt.settings.operator_token),
@@ -182,6 +257,7 @@ def customer(
     row = visible(db, rt, case_id)
     if (
         not token
+        or rt.reviewer_operator
         or not row.customer_digest
         or not compare_digest(row.customer_digest, digest(token.credentials))
     ):
@@ -266,6 +342,38 @@ class Metrics(BaseModel):
 
 class Access(BaseModel):
     access_token: str
+
+
+class ReviewerAvailability(BaseModel):
+    enabled: bool
+
+
+class ReviewerAccess(Access):
+    expires_at: datetime
+
+
+@router.get("/reviewer")
+def reviewer_availability(request: Request) -> ReviewerAvailability:
+    rt = getattr(request.app.state, "frontend", None)
+    return ReviewerAvailability(enabled=bool(rt and rt.settings.reviewer_enabled))
+
+
+@router.post("/reviewer", status_code=201)
+def start_reviewer(
+    request: Request, x_relay_review: Annotated[Literal["1"], Header()]
+) -> ReviewerAccess:
+    rt = getattr(request.app.state, "frontend", None)
+    if rt is None or not rt.settings.reviewer_enabled:
+        raise HTTPException(404, "Reviewer demo unavailable")
+    try:
+        with rt.service.engine.begin() as conn:
+            identity, token, expiry = reviewer.admit(conn)
+            reviewer.seed(reviewer_service(conn), conn, reviewer.source_for(identity))
+    except reviewer.CapacityExhausted:
+        raise HTTPException(
+            429, "Demo is at capacity. Please try again later.", headers={"Retry-After": "60"}
+        ) from None
+    return ReviewerAccess(access_token=token, expires_at=expiry)
 
 
 class Chat(BaseModel):
@@ -474,13 +582,17 @@ def resolve_case(
         key = resolve(rt.service, case_id, idempotency_key, command)
     except ValueError:
         raise HTTPException(409, "Manual resolution unavailable") from None
+    if rt.connection is not None:
+        reviewer.simulate(rt.connection, rt.source, key)
     with Session(rt.service.engine) as db:
         return ManualResult(operation_id=key, state=db.get_one(LedgerEntry, key).state)
 
 
 @router.post("/cases/{case_id}/customer-access", status_code=201)
 def issue_access(rt: Runtime, _operator: Operator, case_id: UUID) -> Access:
-    value = token_urlsafe(32)
+    value = (
+        reviewer.new_token("review-chat", rt.reviewer_id) if rt.reviewer_id else token_urlsafe(32)
+    )
     with Session(rt.service.engine) as db, db.begin():
         visible(db, rt, case_id)
         row, contact = rt.service._locked(db, case_id)
@@ -514,6 +626,11 @@ def message(
         raise HTTPException(404, "Session unavailable") from None
     except (RetryTurn, ValueError):
         raise HTTPException(409, "Turn rejected or changed; refresh case") from None
+    if rt.connection is not None:
+        with Session(rt.connection) as db:
+            key = db.get_one(Conversation, case_id).operation
+        if key and reviewer.simulate(rt.connection, rt.source, key) == State.VERIFIED:
+            rt.service.verified_update(case_id)
     with Session(rt.service.engine) as db:
         _, _, status = db.execute(cases(rt.source).where(Conversation.id == case_id)).one()
     return MessageResult(status=status, messages=messages)

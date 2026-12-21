@@ -1,5 +1,7 @@
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from logging import getLogger
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +19,18 @@ from relay_ndr.api.frontend import router as frontend_router
 from relay_ndr.api.health import router as health_router
 from relay_ndr.core.config import Settings
 from relay_ndr.persistence.database import create_db_engine
+from relay_ndr.services.reviewer import cleanup
+
+logger = getLogger(__name__)
+
+
+async def expire_reviewers(engine) -> None:
+    while True:
+        try:
+            await run_in_threadpool(cleanup, engine)
+        except Exception:
+            logger.warning("reviewer_cleanup_failed")
+        await asyncio.sleep(60)
 
 
 def create_app(
@@ -29,13 +43,22 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_db_engine(settings if settings is not None else Settings())
         app.state.db_engine = engine
+        cleanup_task = None
         try:
             if cfg.mode != "disabled":
                 app.state.frontend = await run_in_threadpool(build_runtime, engine, cfg)
+                if cfg.reviewer_enabled:
+                    cleanup_task = asyncio.create_task(
+                        expire_reviewers(app.state.frontend.service.engine)
+                    )
             if enable_eval and evaluation is None:
                 app.state.evaluation = sandbox_runtime(engine)
             yield
         finally:
+            if cleanup_task is not None:
+                cleanup_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await cleanup_task
             await run_in_threadpool(engine.dispose)
 
     app = FastAPI(title="RelayNDR", version="0.1.0", lifespan=lifespan, debug=False)

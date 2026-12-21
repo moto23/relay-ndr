@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Connection, Engine, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -81,7 +81,7 @@ class Claim:
     state: State
 
 
-def _claim(engine: Engine, key: UUID) -> Claim | State:
+def _claim(engine: Engine | Connection, key: UUID) -> Claim | State:
     with Session(engine) as db, db.begin():
         row = db.get(LedgerEntry, key, with_for_update=True)
         if row is None:
@@ -113,7 +113,7 @@ def _claim(engine: Engine, key: UUID) -> Claim | State:
         return Claim(operation, token, state)
 
 
-def _finish(engine: Engine, claim: Claim, outcome: WriteOutcome | Evidence) -> State:
+def _finish(engine: Engine | Connection, claim: Claim, outcome: WriteOutcome | Evidence) -> State:
     with Session(engine) as db, db.begin():
         row = db.get_one(LedgerEntry, claim.operation.key, with_for_update=True)
         if row.claim != claim.token:
@@ -139,7 +139,7 @@ def _finish(engine: Engine, claim: Claim, outcome: WriteOutcome | Evidence) -> S
         return state
 
 
-def advance(engine: Engine, key: UUID, adapter: WriteAdapter) -> State:
+def advance(engine: Engine | Connection, key: UUID, adapter: WriteAdapter) -> State:
     """Perform at most one external action. Loss of this worker leaves a recoverable claim."""
     claim = _claim(engine, key)
     if isinstance(claim, State):
@@ -186,7 +186,7 @@ class TimelineEvent:
     reason: str
 
 
-def timeline(engine: Engine, source: str, awb: str) -> list[TimelineEvent]:
+def timeline(engine: Engine | Connection, source: str, awb: str) -> list[TimelineEvent]:
     with Session(engine) as db:
         rows = db.execute(
             select(AuditEvent, LedgerEntry.command)

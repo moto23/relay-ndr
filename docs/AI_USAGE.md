@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7A.1 · 2026-12-21
+
+Codex implemented reviewer admission, expiry, synthetic isolation, the browser handoff, and single-origin routing. Verification used disposable local PostgreSQL databases, production browser assets and fictional input. The evaluator routing smoke rejected incomplete envelopes and an unbound conversation before contacting TMS. Reviewer recovery verification used the local simulator. Phase 7A.1 generated no hosted inference requests or sandbox traffic.
+
 ## Groq reliability · 2026-12-21
 
 Codex reviewed the sanitized transport summary, masked cues, strict schema and Groq documentation, reproduced the workflow failure with injected predictions, and implemented and tested the hybrid decision path. The offline replay used gold for selection and scoring only. After offline checks and explicit user authorization, a guarded local runner dispatched four masked GPT-OSS 20B requests with no retries or provider switch. Three were direct diagnostic probes, one used the shared workflow. No model output supplied operational fields or authorized a write. All TMS outcomes were simulated. See [results, usage and limitations](EVALUATION.md). Independent human language review remains pending.

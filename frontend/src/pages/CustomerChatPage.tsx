@@ -189,6 +189,11 @@ export function CustomerChatPage() {
         message.text,
       );
       setPending((prev) => prev.filter((item) => item.key !== message.key));
+      if (identity) {
+        void queryClient.invalidateQueries({ queryKey: ["case", routeCaseId] });
+        void queryClient.invalidateQueries({ queryKey: ["cases"] });
+        void queryClient.invalidateQueries({ queryKey: ["metrics"] });
+      }
       await chatQuery.refetch();
       if (result.messages.length === 0) {
         setNoReplyNotice(
@@ -484,7 +489,11 @@ export function CustomerChatPage() {
             className="flex items-start gap-2.5 border-b border-accent-border bg-accent-soft px-4 py-2.5 text-xs text-ink-primary"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
-            <span>Your delivery update has been verified.</span>
+            <span>
+              {chatData?.demo
+                ? "Your simulated delivery update was verified."
+                : "Your delivery update has been verified."}
+            </span>
           </div>
         ) : status === "rejected" || status === "escalated" ? (
           <div

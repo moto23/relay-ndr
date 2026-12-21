@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -17,7 +18,8 @@ import type { Identity } from "../types/api";
 interface AuthContextValue {
   token: string | null;
   identity: Identity | null;
-  signIn: (token: string) => Promise<Identity>;
+  reviewer: boolean;
+  signIn: (token: string, expiresAt?: string) => Promise<Identity>;
   signOut: () => void;
   setDemoFlag: (demo: boolean) => void;
   getCustomerToken: (caseId: string) => string | null;
@@ -31,17 +33,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const reviewer = expiresAt !== null;
   const [customerTokens, setCustomerTokens] = useState<Record<string, string>>(
     {},
   );
 
   const signIn = useCallback(
-    async (rawToken: string) => {
+    async (rawToken: string, expiresAt?: string) => {
       const cleaned = rawToken.trim();
       const verified = await fetchIdentity(cleaned);
       queryClient.clear();
+      setCustomerTokens({});
       setToken(cleaned);
       setIdentity(verified);
+      setExpiresAt(expiresAt ?? null);
       return verified;
     },
     [queryClient],
@@ -50,9 +56,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     setToken(null);
     setIdentity(null);
+    setExpiresAt(null);
     setCustomerTokens({});
     queryClient.clear();
   }, [queryClient]);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timeout = window.setTimeout(
+      signOut,
+      Math.max(0, Date.parse(expiresAt) - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [expiresAt, signOut]);
 
   const setDemoFlag = useCallback((demo: boolean) => {
     setIdentity((prev) => (prev && prev.demo !== demo ? { ...prev, demo } : prev));
@@ -82,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       token,
       identity,
+      reviewer,
       signIn,
       signOut,
       setDemoFlag,
@@ -92,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       token,
       identity,
+      reviewer,
       signIn,
       signOut,
       setDemoFlag,

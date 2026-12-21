@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Connection, Engine, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -197,7 +197,7 @@ class RetryTurn(Exception):
 class ConversationService:
     def __init__(
         self,
-        engine: Engine,
+        engine: Engine | Connection,
         agent: Agent | None = None,
         *,
         reminder_delay: timedelta,

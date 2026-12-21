@@ -66,7 +66,7 @@ export function ResolutionPanel({
   onPendingWrite,
   latestWrite,
 }: ResolutionPanelProps) {
-  const { token, identity, setCustomerToken, signOut } = useAuth();
+  const { token, identity, reviewer, setCustomerToken, signOut } = useAuth();
   const navigate = useNavigate();
   const isOperator = identity?.role === "operator";
 
@@ -126,11 +126,17 @@ export function ResolutionPanel({
   });
 
   const accessMutation = useMutation({
-    mutationFn: () => postCustomerAccess(token!, detail.id),
-    onSuccess: (res) => {
+    mutationFn: (caseId: string) => postCustomerAccess(token!, caseId),
+    onSuccess: (res, caseId) => {
       setConfirmRotateOpen(false);
-      setIssuedToken(res.access_token);
-      setCustomerToken(detail.id, res.access_token);
+      setCustomerToken(caseId, res.access_token);
+      if (reviewer) {
+        navigate(`/chat/${caseId}`, {
+          state: { fromWorkspace: true, caseId },
+        });
+      } else if (caseId === detail.id) {
+        setIssuedToken(res.access_token);
+      }
     },
     onError: () => {
       setConfirmRotateOpen(false);
@@ -253,7 +259,7 @@ export function ResolutionPanel({
               </p>
               <p className="text-xs leading-relaxed text-ink-primary/90">
                 {detail.demo
-                  ? "Synthetic demo mode has no TMS dispatcher, so ledger operations stay queued."
+                  ? "This action is queued in the synthetic recovery ledger."
                   : "Polling the case for carrier verification. Do not assume TMS completion until status reads Verified."}
               </p>
               {latestWrite ? (
@@ -290,7 +296,7 @@ export function ResolutionPanel({
             />
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-accent">
-                TMS write-back verified
+                {detail.demo ? "Simulated recovery verified" : "TMS write-back verified"}
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
                 Confirmed by a verified ledger operation in the audit timeline below.
@@ -604,18 +610,25 @@ export function ResolutionPanel({
             </h3>
           </div>
           <p className="text-xs leading-relaxed text-ink-secondary">
-            Generate a shipment-scoped bearer token for the WhatsApp-style chat. Issuing rotates any existing token for this case.
+            {reviewer
+              ? "Continue as the customer for this synthetic case."
+              : "Generate a shipment-scoped token for this chat. Issuing rotates the existing token."}
           </p>
 
           <Button
             variant="secondary"
             size="sm"
             className="w-full"
-            onClick={() => setConfirmRotateOpen(true)}
+            onClick={() => {
+              if (reviewer) accessMutation.mutate(detail.id);
+              else setConfirmRotateOpen(true);
+            }}
             loading={accessMutation.isPending}
             icon={<KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />}
           >
-            {issuedToken ? "Rotate customer token" : "Issue customer token"}
+            {reviewer
+              ? "Open customer chat"
+              : issuedToken ? "Rotate customer token" : "Issue customer token"}
           </Button>
 
           {issuedToken ? (
@@ -663,7 +676,7 @@ export function ResolutionPanel({
         description="Issuing a new shipment-scoped token immediately rotates and invalidates any previous customer chat token for this case. The token stays in memory only and is never stored in browser storage."
         confirmLabel="Issue token"
         loading={accessMutation.isPending}
-        onConfirm={() => accessMutation.mutate()}
+          onConfirm={() => accessMutation.mutate(detail.id)}
         onClose={() => setConfirmRotateOpen(false)}
       />
 

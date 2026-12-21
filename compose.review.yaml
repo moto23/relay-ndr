@@ -1,0 +1,59 @@
+services:
+  api:
+    environment:
+      RELAY_FRONTEND_MODE: demo
+      RELAY_FRONTEND_REVIEWER_ENABLED: "true"
+      RELAY_EVAL_ENABLED: "false"
+  evaluator-db:
+    extends:
+      file: compose.production.yaml
+      service: db
+    environment:
+      POSTGRES_PASSWORD: ${RELAY_EVAL_POSTGRES_ADMIN_PASSWORD:?Set an independent evaluator admin password}
+      RELAY_DB_PASSWORD: ${RELAY_EVAL_DB_PASSWORD:?Set an independent evaluator app password}
+    volumes:
+      - evaluator_data:/var/lib/postgresql/data
+    networks: !override [evaluator-data]
+  evaluator-migrate:
+    extends:
+      file: compose.production.yaml
+      service: migrate
+    environment:
+      RELAY_DB_HOST: evaluator-db
+      RELAY_DB_PASSWORD: ${RELAY_EVAL_DB_PASSWORD:?Set an independent evaluator app password}
+    networks: !override [evaluator-data]
+    depends_on: !override
+      evaluator-db:
+        condition: service_healthy
+  evaluator-api:
+    extends:
+      file: compose.production.yaml
+      service: api
+    environment:
+      RELAY_DB_HOST: evaluator-db
+      RELAY_DB_PASSWORD: ${RELAY_EVAL_DB_PASSWORD:?Set an independent evaluator app password}
+      RELAY_FRONTEND_MODE: disabled
+      RELAY_EVAL_ENABLED: "true"
+    networks: !override [evaluator-data, evaluator-proxy, evaluator-egress]
+    depends_on: !override
+      evaluator-db:
+        condition: service_healthy
+      evaluator-migrate:
+        condition: service_completed_successfully
+  web:
+    networks: [evaluator-proxy]
+    volumes:
+      - ./deploy/review.conf:/etc/nginx/routes.conf:ro
+    depends_on:
+      evaluator-api:
+        condition: service_healthy
+
+networks:
+  evaluator-data:
+    internal: true
+  evaluator-proxy:
+    internal: true
+  evaluator-egress: {}
+
+volumes:
+  evaluator_data: {}

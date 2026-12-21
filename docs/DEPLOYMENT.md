@@ -1,6 +1,6 @@
 # Single-host release runbook
 
-**Scope** · A private synthetic reviewer demo and a separately gated sandbox evaluator. The evaluator can change authorized sandbox shipments. Both overlays disable model inference. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
+**Scope** · One public HTTPS URL for isolated synthetic review and the authorized sandbox evaluator. The existing private demo and standalone evaluator are also available. All three overlays disable model inference. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
 
 ## Prepare a release
 
@@ -10,12 +10,12 @@ Use a clean checkout of a reviewed commit. Run commands from its root in a POSIX
 
 1. Create a private directory outside the checkout with mode 0700 and an env file with mode 0600. Use the blank fields in [the example](../.env.example) as a guide. Use a password manager to generate **independent** random values of at least 32 bytes encoded as URL-safe text. Avoid shell history, shared terminals and recorded sessions.
 2. Set `RELAY_POSTGRES_ADMIN_PASSWORD` and `RELAY_DB_PASSWORD`. The bootstrap script creates the non-superuser database owner `relay_app` once per empty volume. Only the database receives the admin password. Changing the file alone cannot rotate initialized database passwords. During maintenance use interactive `psql` as the local administrator and `\password relay_app` or `\password postgres`, update the secret store, then recreate affected containers.
-3. Demo needs `RELAY_FRONTEND_VIEWER_TOKEN`. Set a distinct `RELAY_FRONTEND_OPERATOR_TOKEN` only for write-capable synthetic review. Omit both for evaluator. Set `RELAY_HTTP_PORT` if 8080 is occupied. Never put secrets in Vite variables, build arguments or URLs. Docker administrators can inspect runtime environments. Restrict daemon access and avoid printing Compose config, inspect output or environment dumps.
+3. Use `mode=review` for the submitted URL. Set independent `RELAY_EVAL_POSTGRES_ADMIN_PASSWORD` and `RELAY_EVAL_DB_PASSWORD` in addition to the demo database credentials. Review mode requires no user-facing credentials in the environment. Private `mode=demo` still needs `RELAY_FRONTEND_VIEWER_TOKEN` and accepts a separate optional `RELAY_FRONTEND_OPERATOR_TOKEN`. Set `RELAY_HTTP_PORT` if 8080 is occupied. Never put secrets in Vite variables, build arguments or URLs. Docker administrators can inspect runtime environments. Restrict daemon access and avoid printing Compose config, inspect output or environment dumps.
 
 ```sh
-envfile=/secure/relay/demo.env
-mode=demo
-project=relay-demo
+envfile=/secure/relay/review.env
+mode=review
+project=relay-review
 dc() {
   docker compose --env-file "$envfile" -p "$project" \
     -f compose.production.yaml -f "compose.$mode.yaml" "$@"
@@ -26,10 +26,11 @@ dc up -d --no-build --wait --wait-timeout 120
 dc ps -a
 dc exec -T api alembic current
 dc exec -T api alembic check
+dc exec -T evaluator-api alembic check
 python deploy/smoke.py "$mode" "$envfile"
 ```
 
-Use Python 3.12 with the README host dependencies for the smoke script. It reads the given private file and calls only loopback. The demo serves the SPA at `http://127.0.0.1:8080/login`. The one-shot migration must exit 0 before API startup. Check `dc logs --tail 40 migrate` privately if it fails and keep traffic closed. FastAPI and PostgreSQL have no host ports. Only Nginx publishes a socket. The browser can fetch Google Fonts under the existing design, with local font fallbacks.
+Use Python 3.12 with the README host dependencies for the smoke script. It reads the private file and calls loopback. Review serves the SPA at `http://127.0.0.1:8080/`. Both one-shot migrations must exit 0 before their APIs start. Check `dc logs --tail 40 migrate evaluator-migrate` privately if they fail and keep traffic closed. Only Nginx publishes a socket. The browser can fetch Google Fonts under the existing design, with local font fallbacks. For a single mode, omit commands for services absent from that overlay.
 
 Build inputs use image digests, `npm ci` and exact Linux Python versions in `requirements.lock`. Refresh pins alongside dependency changes, review Docker contexts and rerun tests and smoke checks. Record the release commit, image IDs, schema revision, config versions and backup location privately. Retain the previous images and matching proxy files for rollback.
 
@@ -46,9 +47,13 @@ tls exec -T web nginx -t
 
 Use `tls` in place of `dc` for subsequent operations on that instance. Check the real HTTPS hostname and certificate chain before sharing access. For a loopback test certificate with an IP SAN, use `python deploy/smoke.py "$mode" "$envfile" --ca /path/to/test-ca.pem`. After external certificate renewal validate with `nginx -t` then run `tls exec -T web nginx -s reload`. Alternatively terminate HTTPS at an existing trusted host proxy forwarding to the loopback HTTP listener. Disable request logging there and keep the same origin.
 
-Give each review group its own synthetic instance. Share the URL and least-privileged token privately following [reviewer onboarding](FRONTEND_HANDOFF.md#reviewer-onboarding). Confirm the Synthetic demo badge and three seeded cases. Tokens are shared per role and do not expire automatically. Rotate by replacing the token in the env file and running `dc up -d --wait`. Issue fresh shipment tokens separately. Retire the instance after review. Do not send database, provider or evaluator credentials to reviewers. No live customer data belongs here.
+Submit the single HTTPS URL after checking the certificate and both paths below. Reviewers choose **Open synthetic demo** and get three isolated cases. The browser keeps demo and chat tokens in memory. Session creation is capped globally at 10 starts per rolling minute and 60 retained sessions. Each session permits 90 successful mutations and expires after 45 minutes. The application purges expired sessions and their scoped data at startup, once per minute and on admission. In-flight session locks defer cleanup until a safe pass. Apply ingress traffic controls appropriate to a public host. The global creation limit can temporarily reject valid visitors during bursts. Retire the stack after review. See [reviewer onboarding](FRONTEND_HANDOFF.md#reviewer-onboarding).
+
+For private token-based demo mode, share the least-privileged credential through an approved channel. Rotate static tokens by changing the env file and recreating the API.
 
 ## Evaluator and provider gates
+
+In review mode, `/api/frontend/*` reaches the synthetic API with evaluator routes disabled and no egress. The two evaluator POST paths route to `evaluator-api` over a dedicated proxy network. Nginx discards the browser Authorization and Cookie headers for those paths. The evaluator uses its own network, database, volume and credentials. It receives the submitted sandbox credential in the existing opening envelope. Both backends use the same application image build inputs. The smoke checks routing with locally rejected envelopes and an unbound conversation ID. A release can verify these without issuing sandbox requests. Probe the evaluator readiness separately with `dc exec -T evaluator-api alembic check` as part of the release.
 
 For a separate instance set `mode=evaluator`, `project=relay-evaluator` and `envfile=/secure/relay/evaluator.env`, then use the release sequence above with another port. The evaluator overlay enables `RELAY_EVAL_ENABLED`, hides the SPA and frontend API, and grants API egress. Permit HTTPS to [the official host](https://d2fx6o52qv8n2b.cloudfront.net/) and restrict inbound access to authorized evaluators. Use TLS beyond loopback. The proxy serves health and the two [POST contracts](API_CONTRACT.md). Demo returns 404 for both. The smoke script sends empty objects and expects 422 in evaluator mode, so release checks need no tenant.
 
@@ -56,13 +61,13 @@ Each opening must supply its own authorized key and current tenant AWB. Valid su
 
 For local polling, put the authorized operator key in `RELAY_TMS_API_KEY` in the ignored development env. Use a separately migrated host database. Run `python -m relay_ndr.services.poll_tms --pages 2` for a bounded check. Omitting the limit traverses all open pages. Only one process should use a given key at a time. Allow a minute between independent runs with the same key to avoid overlapping rolling windows. Reuse a tenant and poll from page one to capture changes.
 
-Both overlays disable model calls and omit provider keys. Demo uses a local classifier. The sandbox evaluator handles explicit selections and structured fields locally, then uses the shared configured classifier for other free text. With inference disabled those turns go to the desk. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Permanent failures and exhausted budgets hand off. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
+All overlays disable model calls and omit provider keys. Review uses a local classifier and verifies confirmed actions through an in-process simulation. The sandbox evaluator handles explicit selections and structured fields locally and asks for clarification or escalates uncertain turns when inference is unavailable. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
 
 ## Health, backups and recovery
 
 Probe `/health/live` for process health and `/health/ready` for database connectivity through the proxy. Check a real authenticated read after each release. Docker restarts exited long-running containers. An unhealthy status alone needs operator attention. Check database capacity and connectivity before restarting anything. Use `dc down` to stop without deleting the volume. Never use `down -v` for retained data.
 
-Take a database dump before upgrades and on a schedule appropriate to the data loss budget. Restrict and encrypt storage, keep a separate off-host copy, verify checksums and practice restoring. Dumps include transcripts and token digests. Use a new filename each time and retain matching secrets and release metadata separately.
+Take a database dump before upgrades and on a schedule appropriate to the data loss budget. In review mode repeat the database steps for `evaluator-db` with a separate filename. Use the matching service at restore and start both databases before starting the APIs. Restrict and encrypt storage, keep a separate off-host copy, verify checksums and practice restoring. Dumps include transcripts and token digests. Use a new filename each time and retain matching secrets and release metadata separately.
 
 ```sh
 umask 077

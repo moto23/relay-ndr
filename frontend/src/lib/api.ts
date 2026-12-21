@@ -41,6 +41,8 @@ function recoveryHint(status: number): string {
       return "Refresh the case to load the latest state before trying again.";
     case 422:
       return "Review the submitted values and adjust any invalid fields.";
+    case 429:
+      return "Wait a minute before opening a demo, or sign in again if your session has reached its action limit.";
     case 503:
       return "The frontend API is disabled or unavailable. Check server configuration and retry.";
     default:
@@ -73,8 +75,9 @@ async function parseErrorDetail(response: Response): Promise<string> {
 
 interface RequestOptions {
   method?: "GET" | "POST";
-  token: string;
+  token?: string;
   body?: unknown;
+  reviewer?: boolean;
   idempotencyKey?: string;
   signal?: AbortSignal;
 }
@@ -82,8 +85,9 @@ interface RequestOptions {
 async function request<T>(path: string, options: RequestOptions): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/json",
-    Authorization: `Bearer ${options.token}`,
   };
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  if (options.reviewer) headers["X-Relay-Review"] = "1";
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -122,6 +126,17 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
 
 export function fetchIdentity(token: string, signal?: AbortSignal) {
   return request<Identity>("/identity", { token, signal });
+}
+
+export function fetchReviewerAvailability(signal?: AbortSignal) {
+  return request<{ enabled: boolean }>("/reviewer", { signal });
+}
+
+export function postReviewerSession() {
+  return request<Access & { expires_at: string }>("/reviewer", {
+    method: "POST",
+    reviewer: true,
+  });
 }
 
 export function fetchMetrics(token: string, signal?: AbortSignal) {

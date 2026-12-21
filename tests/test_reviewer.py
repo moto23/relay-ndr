@@ -1,0 +1,179 @@
+import asyncio
+import os
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from sqlalchemy import func, select, update
+
+from relay_ndr.main import create_app
+from relay_ndr.persistence.chat import ChatTurn, Conversation
+from relay_ndr.persistence.ledger import AuditEvent
+from relay_ndr.services import reviewer
+
+ROOT = "/api/frontend"
+ENTRY = {"X-Relay-Review": "1"}
+
+
+def bearer(value):
+    return {"Authorization": "Bearer " + value}
+
+
+async def admit(client):
+    response = await client.post(ROOT + "/reviewer", headers=ENTRY)
+    assert response.status_code == 201, response.text
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert set(data) == {"access_token", "expires_at"}
+    return bearer(data["access_token"])
+
+
+def session_id(headers):
+    return UUID(hex=headers["Authorization"].split(".")[1])
+
+
+@pytest.fixture
+def reviewer_app(monkeypatch):
+    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
+        pytest.skip("requires migrated PostgreSQL")
+    monkeypatch.setenv("RELAY_FRONTEND_MODE", "demo")
+    monkeypatch.setenv("RELAY_FRONTEND_REVIEWER_ENABLED", "true")
+    monkeypatch.setenv("RELAY_FRONTEND_OPERATOR_TOKEN", "fixture-protected-operator-" * 2)
+    monkeypatch.setenv("RELAY_FRONTEND_VIEWER_TOKEN", "fixture-protected-viewer-" * 2)
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    return create_app()
+
+
+@pytest.mark.anyio
+async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
+    monkeypatch.setattr(reviewer, "STARTS_PER_MINUTE", 2)
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture") as client,
+    ):
+        assert (await client.get(ROOT + "/reviewer")).json() == {"enabled": True}
+        assert (await client.post(ROOT + "/reviewer")).status_code == 422
+        assert (await client.get(ROOT + "/cases")).status_code == 401
+        a, b = await admit(client), await admit(client)
+        limit = await client.post(ROOT + "/reviewer", headers=ENTRY)
+        assert limit.status_code == 429 and limit.headers["retry-after"] == "60"
+        cases_a, cases_b = [
+            (await client.get(ROOT + "/cases", headers=h)).json()["items"] for h in (a, b)
+        ]
+        assert len(cases_a) == len(cases_b) == 3
+        assert {c["id"] for c in cases_a}.isdisjoint(c["id"] for c in cases_b)
+        case_id = next(c["id"] for c in cases_a if c["reason"] == "COD_NOT_READY")
+        case, chat = ROOT + "/cases/" + case_id, ROOT + "/chat/" + case_id
+        assert (await client.get(case, headers=b)).status_code == 404
+        assert (await client.post(case + "/takeover", headers=b)).status_code == 404
+        assert (await client.post(case + "/customer-access", headers=b)).status_code == 404
+        viewer = bearer("fixture-protected-viewer-" * 2)
+        assert (await client.get(case, headers=viewer)).status_code == 404
+        protected_cases = (await client.get(ROOT + "/cases", headers=viewer)).json()["items"]
+        assert len(protected_cases) == 3
+        assert (
+            await client.get(ROOT + "/cases/" + protected_cases[0]["id"], headers=a)
+        ).status_code == 404
+        assert (await client.get(chat, headers=a)).status_code == 404
+
+        async def customer_token():
+            response = await client.post(case + "/customer-access", headers=a)
+            assert response.status_code == 201
+            return bearer(response.json()["access_token"])
+
+        old, customer = await customer_token(), await customer_token()
+        assert (await client.get(chat, headers=old)).status_code == 404
+        assert (await client.get(chat, headers=customer)).status_code == 200
+        for wrong in next(c["id"] for c in cases_a if c["id"] != case_id), cases_b[0]["id"]:
+            assert (await client.get(ROOT + "/chat/" + wrong, headers=customer)).status_code == 404
+        assert (await client.get(ROOT + "/cases", headers=customer)).status_code == 401
+        assert (await client.post("/api/eval/conversations", headers=a, json={})).status_code == 404
+        path = chat + "/messages"
+        proposal = await client.post(
+            path, headers=customer | {"Idempotency-Key": str(uuid4())}, json={"text": "pay online"}
+        )
+        assert proposal.json()["status"] == "confirm"
+        key = customer | {"Idempotency-Key": str(uuid4())}
+        done = await client.post(path, headers=key, json={"text": "yes"})
+        assert done.json()["status"] == "verified", done.text
+        assert (await client.post(path, headers=key, json={"text": "yes"})).json() == done.json()
+        assert (await client.get(ROOT + "/metrics", headers=b)).json()["resolved"] == 0
+
+        engine = app.state.frontend.service.engine
+        with engine.begin() as conn:
+            conn.execute(
+                update(reviewer.sessions)
+                .where(reviewer.sessions.c.id == session_id(a))
+                .values(remaining=0)
+            )
+        assert (await client.post(case + "/customer-access", headers=a)).status_code == 429
+        assert (await client.get(case, headers=a)).status_code == 200
+        with engine.begin() as conn:
+            conn.execute(
+                update(reviewer.sessions)
+                .where(reviewer.sessions.c.id == session_id(a))
+                .values(expires_at=func.now())
+            )
+        assert (await client.get(case, headers=a)).status_code == 401
+        assert (await client.get(chat, headers=customer)).status_code == 401
+        with engine.connect() as conn:
+            assert conn.scalar(select(func.count()).select_from(AuditEvent)) > 0
+        with engine.begin() as conn:
+            assert reviewer.purge_expired(conn) == 1
+            assert (
+                conn.scalar(
+                    select(func.count())
+                    .select_from(ChatTurn)
+                    .where(ChatTurn.chat_id == UUID(case_id))
+                )
+                == 0
+            )
+            assert (
+                conn.scalar(
+                    select(func.count())
+                    .select_from(Conversation)
+                    .where(Conversation.source == reviewer.source_for(session_id(b)))
+                )
+                == 3
+            )
+            conn.execute(
+                update(reviewer.sessions)
+                .where(reviewer.sessions.c.id == session_id(b))
+                .values(expires_at=func.now())
+            )
+            assert reviewer.purge_expired(conn) == 1
+
+
+@pytest.mark.anyio
+async def test_concurrent_admission_is_bounded(reviewer_app, monkeypatch):
+    monkeypatch.setattr(reviewer, "MAX_SESSIONS", 1)
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture") as client,
+    ):
+        responses = await asyncio.gather(
+            *[client.post(ROOT + "/reviewer", headers=ENTRY) for _ in range(5)]
+        )
+        assert sorted(r.status_code for r in responses) == [201, 429, 429, 429, 429]
+        with app.state.frontend.service.engine.begin() as conn:
+            conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
+            assert reviewer.purge_expired(conn) == 1
+
+
+@pytest.mark.anyio
+async def test_reviewer_is_disabled_in_live_mode(monkeypatch):
+    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
+        pytest.skip("requires migrated PostgreSQL")
+    monkeypatch.setenv("RELAY_FRONTEND_MODE", "live")
+    monkeypatch.setenv("RELAY_FRONTEND_SOURCE", "fixture")
+    monkeypatch.setenv("RELAY_FRONTEND_REVIEWER_ENABLED", "false")
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "false")
+    app = create_app()
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture") as client,
+    ):
+        assert (await client.get(ROOT + "/reviewer")).json() == {"enabled": False}
+        assert (await client.post(ROOT + "/reviewer", headers=ENTRY)).status_code == 404
