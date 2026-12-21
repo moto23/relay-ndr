@@ -42,6 +42,7 @@ import { ErrorBanner } from "../components/ui/ErrorBanner";
 import { ModeBadge } from "../components/ui/ModeBadge";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { RelayLine } from "../components/RelayLine";
 import { AuditTimeline } from "../components/workspace/AuditTimeline";
 import { ResolutionPanel } from "../components/workspace/ResolutionPanel";
 
@@ -320,7 +321,7 @@ export function WorkspacePage() {
                         className={`block rounded-[var(--radius-card)] border px-3 py-2.5 no-underline transition-colors duration-150 ${
                           selected
                             ? "border-accent-border bg-accent-soft"
-                            : "border-transparent bg-surface/55 hover:border-border-default hover:bg-surface"
+                            : "border-transparent bg-surface/45 hover:border-border-subtle hover:bg-surface"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -478,8 +479,17 @@ export function WorkspacePage() {
                   </div>
                 </div>
 
+                {/* Backend-derived recovery lifecycle line */}
+                <RelayLine
+                  mode="status"
+                  status={detail.status}
+                  timeline={detail.timeline}
+                  demo={demo}
+                  className="mt-3"
+                />
+
                 {/* Contextual state banner */}
-                <StateNoticeBanner status={detail.status} className="mt-3" />
+                <StateNoticeBanner status={detail.status} demo={demo} className="mt-2.5" />
               </div>
 
               {/* Plain-text multilingual transcript */}
@@ -515,7 +525,7 @@ export function WorkspacePage() {
                                   : "rounded-bs-[0.25rem] border-chat-incoming-border bg-chat-incoming text-ink-primary"
                               }`}
                             >
-                              <bdi className="whitespace-pre-wrap break-words">
+                              <bdi className="script-copy whitespace-pre-wrap break-words">
                                 {turn.text}
                               </bdi>
                             </div>
@@ -597,9 +607,11 @@ export function WorkspacePage() {
 
 function StateNoticeBanner({
   status,
+  demo,
   className = "",
 }: {
   status: string;
+  demo: boolean;
   className?: string;
 }) {
   if (status === "human") {
@@ -638,7 +650,11 @@ function StateNoticeBanner({
     return (
       <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-accent-border bg-accent-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
-        <span>Verified ledger outcome recorded for this shipment.</span>
+        <span>
+          {demo
+            ? "Simulated ledger outcome verified for this synthetic shipment."
+            : "Verified ledger outcome recorded for this shipment."}
+        </span>
       </div>
     );
   }

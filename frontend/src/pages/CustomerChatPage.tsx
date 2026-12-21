@@ -265,7 +265,7 @@ export function CustomerChatPage() {
   // Entry gate when no in-memory customer token is available for routeCaseId.
   if (!routeCaseId || !customerToken) {
     return (
-      <div className="flex min-h-dvh flex-col justify-center bg-canvas px-4 py-10 sm:px-6">
+      <div className="entrance-lighting flex min-h-dvh flex-col justify-center px-4 py-10 sm:px-6">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -288,7 +288,7 @@ export function CustomerChatPage() {
             </Link>
           </div>
 
-          <section className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-6 shadow-[var(--shadow-card)]">
+          <section className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-6 shadow-[var(--shadow-surface)]">
             <p className="mb-4 text-sm leading-relaxed text-ink-secondary">
               Enter the shipment case UUID and access token provided by your delivery team. Both remain in memory only.
             </p>
@@ -531,7 +531,7 @@ export function CustomerChatPage() {
               <div className="mb-4 text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface/90 px-3 py-1 text-[0.6875rem] text-ink-muted">
                   <Lock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Private shipment thread · Plain text · EN / हिन्दी / Hinglish / தமிழ்</span>
+                  <span>Private shipment thread · Plain text</span>
                 </span>
               </div>
 
@@ -544,26 +544,35 @@ export function CustomerChatPage() {
               <AnimatePresence initial={false}>
                 {chatData.history.map((turn, idx) => {
                   const isCustomer = turn.role === "customer";
+                  const prevRole = idx > 0 ? chatData.history[idx - 1]?.role : undefined;
+                  const showSpeaker = prevRole !== turn.role;
                   return (
                     <motion.div
                       key={`turn-${idx}-${turn.role}`}
-                      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                      className={`flex ${isCustomer ? "justify-end" : "justify-start"}`}
+                      transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+                      className={`flex flex-col ${isCustomer ? "items-end" : "items-start"} ${
+                        showSpeaker && idx > 0 ? "pt-1.5" : ""
+                      }`}
                     >
+                      {showSpeaker ? (
+                        <span className="mb-1 px-1 text-[0.6875rem] font-medium text-ink-muted">
+                          {isCustomer ? "You" : "RelayNDR"}
+                        </span>
+                      ) : null}
                       <div
-                        className={`max-w-[86%] rounded-[1rem] border px-3.5 py-2.5 text-sm leading-relaxed shadow-sm sm:max-w-[76%] ${
+                        className={`max-w-[88%] rounded-[1rem] border px-3.5 py-2.5 text-[0.90625rem] sm:max-w-[76%] ${
                           isCustomer
                             ? "rounded-be-[0.25rem] border-chat-outgoing-border bg-chat-outgoing text-ink-primary"
                             : "rounded-bs-[0.25rem] border-chat-incoming-border bg-chat-incoming text-ink-primary"
                         }`}
                       >
-                        <bdi className="whitespace-pre-wrap break-words">
+                        <bdi className="script-copy whitespace-pre-wrap break-words">
                           {turn.text}
                         </bdi>
                         {isCustomer ? (
-                          <div className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] text-accent/85">
+                          <div className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] text-accent/90">
                             <CheckCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                             <span className="sr-only">Delivered</span>
                           </div>
@@ -588,7 +597,7 @@ export function CustomerChatPage() {
                           : "border-chat-outgoing-border/80 bg-chat-outgoing/85 text-ink-primary"
                       }`}
                     >
-                      <bdi className="whitespace-pre-wrap break-words">
+                      <bdi className="script-copy whitespace-pre-wrap break-words">
                         {msg.text}
                       </bdi>
                       <div className="mt-1 flex items-center justify-end gap-1.5 text-[0.6875rem]">
@@ -675,9 +684,9 @@ export function CustomerChatPage() {
                 placeholder={
                   isStopped
                     ? "Messaging disabled"
-                    : "Type a message…"
+                    : "Write a message…"
                 }
-                className="block max-h-32 min-h-[2.75rem] w-full resize-none rounded-[0.875rem] border border-border-control bg-canvas px-3.5 py-2.5 text-base leading-snug text-ink-primary placeholder:text-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                className="script-copy block max-h-32 min-h-[2.75rem] w-full resize-none rounded-[0.875rem] border border-border-control bg-canvas px-3.5 py-2.5 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
               />
             </div>
 

@@ -35,52 +35,66 @@ import {
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorBanner } from "../components/ui/ErrorBanner";
-import { ModeBadge } from "../components/ui/ModeBadge";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
 
 const POLL_MS = 15_000;
 
-interface MetricTileProps {
+interface MetricCellProps {
   label: string;
   value: string;
   note: string;
-  accent?: "teal" | "amber" | "neutral";
+  accent?: "teal" | "blue" | "amber" | "neutral";
   unavailable?: boolean;
 }
 
-function MetricTile({
+function MetricCell({
   label,
   value,
   note,
   accent = "neutral",
   unavailable = false,
-}: MetricTileProps) {
+}: MetricCellProps) {
   const valueClass = unavailable
     ? "text-ink-muted"
     : accent === "teal"
       ? "text-accent"
-      : accent === "amber"
-        ? "text-amber"
-        : "text-ink-primary";
+      : accent === "blue"
+        ? "text-info"
+        : accent === "amber"
+          ? "text-amber"
+          : "text-ink-primary";
 
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-2 rounded-[var(--radius-card)] border border-border-subtle bg-surface px-4 py-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-ink-secondary">{label}</span>
-      </div>
+    <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4">
+      <span className="text-xs font-medium text-ink-secondary">{label}</span>
       <div
-        className={`tabular-nums text-2xl font-semibold tracking-[-0.02em] ${valueClass}`}
+        className={`tabular-nums text-[1.75rem] font-semibold leading-none tracking-[-0.025em] ${valueClass}`}
       >
         {value}
       </div>
-      <p className="text-xs leading-snug text-ink-muted">{note}</p>
+      <p className="text-[0.6875rem] leading-snug text-ink-muted">{note}</p>
     </div>
   );
 }
 
+function toneBarColor(tone: string): string {
+  switch (tone) {
+    case "accent":
+      return "bg-accent";
+    case "info":
+      return "bg-info";
+    case "amber":
+      return "bg-amber";
+    case "coral":
+      return "bg-coral";
+    default:
+      return "bg-border-control";
+  }
+}
+
 export function CommandCenterPage() {
-  const { token, identity, setDemoFlag, signOut } = useAuth();
+  const { token, identity, reviewer, setDemoFlag, signOut } = useAuth();
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const metricsQuery = useQuery({
@@ -92,12 +106,14 @@ export function CommandCenterPage() {
 
   const casesQuery = useQuery({
     queryKey: ["cases", "overview"],
-    queryFn: ({ signal }) => fetchCases(token!, { offset: 0, limit: 100 }, signal),
+    queryFn: ({ signal }) =>
+      fetchCases(token!, { offset: 0, limit: 100 }, signal),
     enabled: Boolean(token),
     refetchInterval: autoRefresh ? POLL_MS : false,
   });
 
-  const demo = metricsQuery.data?.demo ?? casesQuery.data?.demo ?? identity?.demo ?? false;
+  const demo =
+    metricsQuery.data?.demo ?? casesQuery.data?.demo ?? identity?.demo ?? false;
 
   useEffect(() => {
     if (metricsQuery.data) {
@@ -111,10 +127,10 @@ export function CommandCenterPage() {
     const m = metricsQuery.data;
     if (!m) return [];
     return [
-      { stage: "Total cases", count: m.cases, color: "#7DD3FC" },
-      { stage: "Contacted", count: m.contacted, color: "#60A5FA" },
-      { stage: "Resolved", count: m.resolved, color: "#2DD4BF" },
-      { stage: "Rescued (proxy)", count: m.rescued, color: "#5EEAD4" },
+      { stage: "Total cases", count: m.cases, color: "#8EB9F3" },
+      { stage: "Contacted", count: m.contacted, color: "#689CE6" },
+      { stage: "Resolved", count: m.resolved, color: "#E5B76C" },
+      { stage: "Rescued (proxy)", count: m.rescued, color: "#71CDBC" },
     ];
   }, [metricsQuery.data]);
 
@@ -155,16 +171,16 @@ export function CommandCenterPage() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink-primary">
+            <h1 className="text-[1.375rem] font-semibold tracking-[-0.025em] text-ink-primary sm:text-2xl">
               Recovery command center
             </h1>
-            <ModeBadge demo={demo} />
           </div>
           <p className="text-sm text-ink-secondary">
-            Conversation-backed NDR recovery metrics and active queue health.
+            Conversation-backed NDR recovery metrics and active exception queue.
           </p>
         </div>
 
@@ -202,11 +218,19 @@ export function CommandCenterPage() {
       </div>
 
       {demo ? (
-        <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-amber-border bg-amber-soft px-4 py-3 text-xs leading-relaxed text-ink-primary">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-amber-border bg-amber-soft px-4 py-2.5 text-xs leading-relaxed text-ink-primary">
+          <Clock
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <p>
-            <strong className="font-semibold text-amber">Synthetic demo environment.</strong>{" "}
-            Metrics reflect the isolated demo schema with a deterministic local classifier. There is no TMS dispatcher; submitted write-backs stay queued.
+            <strong className="font-semibold text-amber">
+              {reviewer ? "Isolated synthetic reviewer session." : "Synthetic demo environment."}
+            </strong>{" "}
+            {reviewer
+              ? "Verified ledger states in this sandbox are simulated locally. Use fictional input only."
+              : "Metrics reflect the isolated demo schema with a local classifier. There is no live TMS dispatcher."}
           </p>
         </div>
       ) : null}
@@ -220,39 +244,45 @@ export function CommandCenterPage() {
         />
       ) : null}
 
-      <section aria-label="Recovery metrics">
+      {/* Unified hairline metrics bar */}
+      <section
+        aria-label="Recovery metrics"
+        className="overflow-hidden rounded-[var(--radius-panel)] border border-border-default bg-surface"
+      >
         {metricsQuery.isLoading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 divide-y divide-border-subtle sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="space-y-3 rounded-[var(--radius-card)] border border-border-subtle bg-surface px-4 py-3.5"
-              >
-                <Skeleton className="h-3.5 w-24" />
+              <div key={i} className="space-y-3 px-5 py-4">
+                <Skeleton className="h-3 w-24" />
                 <Skeleton className="h-7 w-16" />
                 <Skeleton className="h-3 w-36" />
               </div>
             ))}
           </div>
         ) : metricsQuery.data ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <MetricTile
+          <div className="grid grid-cols-1 divide-y divide-border-subtle sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            <MetricCell
               label="Total cases"
               value={formatCount(metricsQuery.data.cases)}
               note="Conversation-backed NDRs"
             />
-            <MetricTile
+            <MetricCell
               label="Contacted"
               value={formatCount(metricsQuery.data.contacted)}
               note="Inbound customer turn proxy"
+              accent={metricsQuery.data.contacted > 0 ? "blue" : "neutral"}
             />
-            <MetricTile
+            <MetricCell
               label="Resolved"
               value={formatCount(metricsQuery.data.resolved)}
-              note="Verified ledger operation"
-              accent={metricsQuery.data.resolved > 0 ? "teal" : "neutral"}
+              note={
+                demo
+                  ? "Verified simulated ledger op"
+                  : "Verified ledger operation"
+              }
+              accent={metricsQuery.data.resolved > 0 ? "amber" : "neutral"}
             />
-            <MetricTile
+            <MetricCell
               label="Rescued (proxy)"
               value={
                 metricsQuery.data.rescued_pct === null
@@ -261,17 +291,18 @@ export function CommandCenterPage() {
               }
               note={
                 metricsQuery.data.cases === 0
-                  ? "No cases yet (final delivery proxy)"
+                  ? "No cases yet · delivery proxy"
                   : `${formatCount(metricsQuery.data.rescued)} of ${formatCount(metricsQuery.data.cases)} verified · delivery proxy`
               }
               accent={
-                metricsQuery.data.rescued_pct !== null && metricsQuery.data.rescued > 0
+                metricsQuery.data.rescued_pct !== null &&
+                metricsQuery.data.rescued > 0
                   ? "teal"
                   : "neutral"
               }
               unavailable={metricsQuery.data.rescued_pct === null}
             />
-            <MetricTile
+            <MetricCell
               label="Mean resolution time"
               value={formatDuration(metricsQuery.data.mean_resolution_seconds)}
               note={
@@ -285,23 +316,24 @@ export function CommandCenterPage() {
         ) : null}
       </section>
 
+      {/* Analytics row */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section
           aria-labelledby="funnel-heading"
-          className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface p-5 lg:col-span-7"
+          className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-5 lg:col-span-7"
         >
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2
-                id="funnel-heading"
-                className="text-base font-semibold text-ink-primary"
-              >
-                Recovery funnel
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-secondary">
-                Direct counts returned by <code className="font-mono">GET /metrics</code>. Rescued counts verified re-attempt, address correction, or prepaid as a delivery proxy.
-              </p>
-            </div>
+          <div className="mb-4">
+            <h2
+              id="funnel-heading"
+              className="text-sm font-semibold text-ink-primary"
+            >
+              Recovery funnel
+            </h2>
+            <p className="mt-1 text-xs text-ink-secondary">
+              Direct counts from <code className="font-mono text-ink-primary">GET /metrics</code>.
+              Rescued counts verified re-attempt, address correction, or prepaid
+              actions as a proxy for final delivery.
+            </p>
           </div>
 
           {metricsQuery.isLoading ? (
@@ -314,40 +346,50 @@ export function CommandCenterPage() {
               className="py-12"
             />
           ) : (
-            <div className="h-56 w-full" role="img" aria-label="Horizontal bar chart of total cases, contacted, resolved, and rescued proxy counts">
+            <div
+              className="h-56 w-full"
+              role="img"
+              aria-label="Horizontal bar chart of total cases, contacted, resolved, and rescued proxy counts"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={funnelData}
                   layout="vertical"
-                  margin={{ top: 4, right: 24, bottom: 4, left: 16 }}
+                  margin={{ top: 6, right: 24, bottom: 4, left: 10 }}
                 >
                   <XAxis
                     type="number"
                     allowDecimals={false}
-                    tick={{ fill: "#859AB3", fontSize: 12 }}
-                    axisLine={{ stroke: "#243246" }}
+                    domain={[0, (dataMax: number) => Math.max(dataMax, 1)]}
+                    tick={{ fill: "#8EA3B9", fontSize: 12 }}
+                    axisLine={{ stroke: "#243242" }}
                     tickLine={false}
                   />
                   <YAxis
                     type="category"
                     dataKey="stage"
-                    width={118}
-                    tick={{ fill: "#EEF2F7", fontSize: 12 }}
+                    width={132}
+                    tick={{ fill: "#E8EEF5", fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: "rgba(34, 48, 68, 0.45)" }}
+                    cursor={{ fill: "rgba(35, 51, 68, 0.48)" }}
                     contentStyle={{
-                      backgroundColor: "#1B2636",
-                      border: "1px solid #33465F",
+                      backgroundColor: "#1D2A38",
+                      border: "1px solid #324155",
                       borderRadius: "8px",
-                      color: "#EEF2F7",
+                      color: "#E8EEF5",
                       fontSize: "12px",
                     }}
-                    labelStyle={{ color: "#A6B7CB", marginBottom: "2px" }}
+                    labelStyle={{ color: "#A6B7C9", marginBottom: "2px" }}
                   />
-                  <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={24} isAnimationActive={false}>
+                  <Bar
+                    dataKey="count"
+                    radius={[0, 5, 5, 0]}
+                    barSize={22}
+                    isAnimationActive={false}
+                  >
                     {funnelData.map((entry) => (
                       <Cell key={entry.stage} fill={entry.color} />
                     ))}
@@ -360,16 +402,16 @@ export function CommandCenterPage() {
 
         <section
           aria-labelledby="distribution-heading"
-          className="flex flex-col rounded-[var(--radius-panel)] border border-border-subtle bg-surface p-5 lg:col-span-5"
+          className="flex flex-col rounded-[var(--radius-panel)] border border-border-default bg-surface p-5 lg:col-span-5"
         >
           <div className="mb-4">
             <h2
               id="distribution-heading"
-              className="text-base font-semibold text-ink-primary"
+              className="text-sm font-semibold text-ink-primary"
             >
               Queue composition
             </h2>
-            <p className="mt-0.5 text-xs text-ink-secondary">
+            <p className="mt-1 text-xs text-ink-secondary">
               {casesQuery.data
                 ? isSampled
                   ? `Computed from the first ${formatCount(loadedCases)} of ${formatCount(totalCases)} loaded cases.`
@@ -381,7 +423,7 @@ export function CommandCenterPage() {
           {casesQuery.isLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-8 w-full" />
+                <Skeleton key={i} className="h-7 w-full" />
               ))}
             </div>
           ) : casesQuery.isError ? (
@@ -391,23 +433,29 @@ export function CommandCenterPage() {
               onSignOut={signOut}
             />
           ) : statusBreakdown.length === 0 ? (
-            <p className="text-sm text-ink-muted">No active cases to break down.</p>
+            <p className="text-sm text-ink-muted">
+              No active cases to break down.
+            </p>
           ) : (
-            <div className="space-y-5">
-              <div className="space-y-2.5">
-                {statusBreakdown.map(({ status, count }) => {
-                  const pct = loadedCases > 0 ? Math.round((count / loadedCases) * 100) : 0;
+            <div className="flex flex-1 flex-col justify-between gap-5">
+              <div className="space-y-3">
+                {statusBreakdown.map(({ status, count, meta }) => {
+                  const pct =
+                    loadedCases > 0 ? Math.round((count / loadedCases) * 100) : 0;
                   return (
-                    <div key={status} className="flex items-center justify-between gap-3">
+                    <div
+                      key={status}
+                      className="flex items-center justify-between gap-3"
+                    >
                       <StatusBadge status={status} />
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-elevated">
                           <div
-                            className="h-full rounded-full bg-accent/80"
+                            className={`h-full rounded-full ${toneBarColor(meta.tone)}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="tabular-nums w-8 text-end text-xs font-medium text-ink-primary">
+                        <span className="tabular-nums w-7 text-end text-xs font-semibold text-ink-primary">
                           {formatCount(count)}
                         </span>
                       </div>
@@ -417,14 +465,14 @@ export function CommandCenterPage() {
               </div>
 
               <div className="border-t border-border-subtle pt-4">
-                <h3 className="mb-2.5 text-xs font-medium uppercase tracking-[0.05em] text-ink-muted">
+                <h3 className="mb-2.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-ink-muted">
                   Languages
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {languageBreakdown.map(([lang, count]) => (
                     <span
                       key={lang}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface-elevated px-2.5 py-1 text-xs text-ink-secondary"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface-elevated px-2.5 py-0.5 text-xs text-ink-secondary"
                     >
                       <span>{formatLanguageShort(lang)}</span>
                       <span className="tabular-nums font-semibold text-ink-primary">
@@ -439,35 +487,36 @@ export function CommandCenterPage() {
         </section>
       </div>
 
+      {/* Recent shipments table */}
       <section
         aria-labelledby="recent-cases-heading"
-        className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface"
+        className="overflow-hidden rounded-[var(--radius-panel)] border border-border-default bg-surface"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
           <div>
             <h2
               id="recent-cases-heading"
-              className="text-base font-semibold text-ink-primary"
+              className="text-sm font-semibold text-ink-primary"
             >
               Recent shipments
             </h2>
             <p className="mt-0.5 text-xs text-ink-secondary">
-              Jump straight into the three-panel investigation workspace.
+              Open a shipment directly in the three-panel investigation workspace.
             </p>
           </div>
           <Link
             to="/cases"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-bright"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-bright"
           >
             <span>View all cases</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>
 
         {casesQuery.isLoading ? (
           <div className="space-y-3 p-5">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
+              <Skeleton key={i} className="h-11 w-full" />
             ))}
           </div>
         ) : casesQuery.isError ? (
@@ -490,48 +539,50 @@ export function CommandCenterPage() {
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-start text-sm">
-                <thead className="border-b border-border-subtle bg-rail/60 text-xs font-medium text-ink-muted">
+                <thead className="border-b border-border-subtle bg-rail/60 text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-ink-muted">
                   <tr>
-                    <th scope="col" className="px-5 py-3 text-start">AWB / NDR ID</th>
-                    <th scope="col" className="px-4 py-3 text-start">Brand</th>
-                    <th scope="col" className="px-4 py-3 text-start">Reason</th>
-                    <th scope="col" className="px-4 py-3 text-start">Lang</th>
-                    <th scope="col" className="px-4 py-3 text-start">Status</th>
-                    <th scope="col" className="px-4 py-3 text-start">Opened</th>
-                    <th scope="col" className="px-5 py-3 text-end">Action</th>
+                    <th scope="col" className="px-5 py-2.5 text-start">AWB / NDR ID</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Brand</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Reason</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Lang</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Status</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Opened</th>
+                    <th scope="col" className="px-5 py-2.5 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
                   {recentCases.map((item) => (
                     <tr
                       key={item.id}
-                      className="transition-colors duration-150 hover:bg-surface-hover/40"
+                      className="transition-colors duration-150 hover:bg-surface-elevated/60"
                     >
-                      <td className="px-5 py-3.5">
+                      <td className="px-5 py-3">
                         <div className="font-mono text-xs font-medium text-ink-primary">
                           {item.awb}
                         </div>
-                        <div className="font-mono text-xs text-ink-muted">
+                        <div className="font-mono text-[0.6875rem] text-ink-muted">
                           {item.ndr_id}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-ink-secondary">{item.brand}</td>
-                      <td className="px-4 py-3.5 text-ink-primary">
+                      <td className="px-4 py-3 text-xs text-ink-secondary">
+                        {item.brand}
+                      </td>
+                      <td className="px-4 py-3 text-[0.8125rem] text-ink-primary">
                         {formatReason(item.reason)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-ink-secondary">
+                      <td className="px-4 py-3 text-xs text-ink-secondary">
                         {formatLanguageShort(item.language)}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <StatusBadge status={item.status} />
                       </td>
-                      <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-xs text-ink-secondary">
+                      <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-ink-secondary">
                         {formatTimestamp(item.opened_at)}
                       </td>
-                      <td className="px-5 py-3.5 text-end">
+                      <td className="px-5 py-3 text-end">
                         <Link
                           to={`/workspace/${item.id}`}
-                          className="btn-press inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] border border-border-default bg-surface-elevated px-3 text-xs font-medium text-ink-primary no-underline hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                          className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-default bg-surface-elevated px-3 text-xs font-medium text-ink-primary no-underline hover:border-accent-border hover:bg-accent-soft hover:text-accent"
                         >
                           <span>Investigate</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />

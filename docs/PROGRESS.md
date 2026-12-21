@@ -1,5 +1,32 @@
 # Implementation progress
 
+## Phase 7A.3 · Public website and product experience · 2026-12-21
+
+Replaced the rejected single-screen dark auth portal at `/` with a scrollable five-section editorial website alternating deep forest teal (`#102C2D`), warm ivory (`#F6F4EE`), soft sage (`#DCE9E3`), and graphite (`#111D25`), while keeping operator sign-in at `/login`, the authenticated dashboard at `/console`, and existing `/cases`, `/workspace`, and `/chat` contracts intact.
+
+- Added `three` and `@types/three` (0 audit vulnerabilities) with the original stylized logistics parcel and curved recovery arc scene isolated in a lazy async chunk (`HeroRecoveryScene`, `559.81 kB` / `140.84 kB` gzip) plus an isometric SVG fallback (`HeroSceneFallback`) for instant first paint, unsupported WebGL, and `prefers-reduced-motion`.
+- Used verified discovery baselines only (`~18%` COD failures, `31%` RTO baseline vs `<24%` target, `₹150–200` two-way freight cost, `~35%` manual reach), honest illustrative previews for multilingual Hindi chat and operations workflow, real GitHub link, zero fake logos/testimonials/analytics, and unobtrusive `"Sample workspace — no real shipments are affected."` wording.
+- Rebuilt `relay-phase7a2-review-web-1` on `http://127.0.0.1:8081/` (actual FastAPI + PostgreSQL 17 + Nginx review stack); `deploy/smoke.py review inputs/phase7a2-review/review.env` passed. Preserved `relay-local-review` on port `8080`.
+- `npm run typecheck`, `npm run lint`, and Docker `npm ci` + `tsc -b && vite build` passed (zero errors, zero warnings).
+- Automated real Chrome CDP top-to-bottom QA on `http://127.0.0.1:8081/` (`1440×900` and `390×844`) verified WebGL canvas (`588×441`), all 5 homepage sections, `/login`, `Explore platform` → real 3-case `/console`, `/workspace/:caseId`, one-click `/chat/:caseId` (no token in URL), `0` console errors, `0` failed requests, `0` horizontal overflow, and empty `localStorage`/`sessionStorage`.
+- Visual critique caught and fixed 3 issues before rebuild: sticky header contrast washout over light ivory/sage sections (switched to solid opaque `bg-forest-deep` with `IntersectionObserver` sentinel), `Sign out` redirecting to `/login` instead of `/` (navigates to `/` before clearing auth state), and `re-attempts` hyphen wrapping + hero 3D camera framing. Re-verified post-rebuild: `SIGNOUT_REDIRECT_OK: /` and crisp header contrast across desktop and mobile.
+
+Awaiting user visual approval before any commit, push, or deployment. Reduced-motion static fallback capture, real screen-reader traversal, live TMS traffic, and hosted HTTPS remain pending.
+
+## Phase 7A.2 · Premium frontend refinement · 2026-12-21
+
+Refined the `frontend/` interface on top of Phase 7A.1 (`512daeb`) under the Cinematic Delivery Recovery Intelligence palette (`#101720`, `#17212D`, `#1D2A38`, `#324155`, `#E8EEF5`, `#A6B7C9`, `#71CDBC`, `#8EB9F3`, `#E5B76C`, `#E88C86`) with zero new dependencies and zero backend changes.
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, build | `npm run typecheck && npm run lint && npm run build` passed (exit `0`, zero warnings). App chunks: `index.css` `39.57 kB` (`8.23 kB` gzip), `index.js` `166.12 kB` (`42.45 kB` gzip). |
+| WCAG contrast audit | Python luminance check passed all 18 declared token pairs: text `6.26:1–15.43:1`, destructive fill `4.54:1`, control borders `3.19:1–3.53:1`, focus ring `9.58:1`. |
+| Static security scan | Zero `localStorage`, `sessionStorage`, `dangerouslySetInnerHTML`, `innerHTML`, or backend credential names in executable `frontend/src` or `dist/assets/index-*.js`/`.css` (comment-only matches in `AuthContext.tsx`). |
+| Chrome CDP QA (synthetic proxy) | Automated real Chrome (`1440×900`, `390×844`, `360×800`) against the production Vite preview and a temporary out-of-repo synthetic mock API implementing `GET/POST /reviewer` and `/api/frontend/*`. Exercised one-click reviewer entrance, dashboard metrics/funnel, cases list, EN/Hindi/Tamil workspace transcripts, human takeover dialog, one-click customer chat handoff (no token in URL), `localStorage`/`sessionStorage` empty, `0` console errors, `0` failed requests, `0` horizontal overflow across all 12 captures. |
+| Visual critique & polish | Inspected all rendered captures; fixed clipped two-line mobile composer placeholder (`chat_390.png`), shortened private-thread pill wrapping, removed duplicate `Synthetic demo` heading badge where global header badge already shows, widened Recharts funnel `YAxis` so `Rescued (proxy)` fits one line, tightened X-axis domain to `dataMax`, preserved uppercase acronyms (`TMS`, `NDR`, `RTO`, `COD`, `AWB`) in `humanizeToken`, and balanced `RelayLine` stage labels. Rebuilt and re-verified updated screenshots. |
+
+Live FastAPI/PostgreSQL demo-mode E2E (Docker socket unavailable in sandbox), hosted HTTPS, evaluator traffic, reduced-motion screenshot capture, and real screen-reader traversal were not re-run in this phase. All Phase 7A.1 reviewer isolation, token rotation, idempotency, and cache-invalidation code paths were preserved intact.
+
 ## Phase 7A.1 · Reviewer onboarding · 2026-12-21
 
 Added token-free entry into three isolated synthetic cases. Reviewer access expires in 45 minutes. PostgreSQL bounds admission and successful actions and purges expired session data. The workspace opens chat with a rotating case-scoped token kept in memory. Reviewer confirmations exercise the ledger and local verification simulator. Protected operations continue to use configured bearers. The review overlay serves the SPA and exact evaluator paths on one origin with separate APIs, PostgreSQL databases and network boundaries.

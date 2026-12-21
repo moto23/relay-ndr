@@ -204,12 +204,18 @@ export function formatLanguageShort(language: string): string {
   return match ? match.native : language.toUpperCase();
 }
 
+const ACRONYMS = new Set(["tms", "ndr", "rto", "cod", "awb", "otp", "api", "uuid"]);
+
 export function humanizeToken(value: string): string {
   if (!value) return "Unknown";
-  return value
-    .replaceAll("_", " ")
-    .toLowerCase()
-    .replace(/^\w/, (ch) => ch.toUpperCase());
+  const words = value.replaceAll("_", " ").toLowerCase().split(/\s+/);
+  return words
+    .map((word, index) => {
+      if (ACRONYMS.has(word)) return word.toUpperCase();
+      if (index === 0) return word.replace(/^\w/, (ch) => ch.toUpperCase());
+      return word;
+    })
+    .join(" ");
 }
 
 export const PENDING_LEDGER_STATES = new Set([

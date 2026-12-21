@@ -18,35 +18,35 @@ import { CopyButton } from "../ui/CopyButton";
 function TimelineNodeIcon({ state, action }: { state: string; action: string }) {
   if (action === "takeover") {
     return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-soft text-accent">
-        <Headphones className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-soft text-accent">
+        <Headphones className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
   if (state === "verified") {
     return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-soft text-accent">
-        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-soft text-accent">
+        <CheckCircle2 className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
   if (state === "rejected" || state === "escalated") {
     return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-coral-border bg-coral-soft text-coral">
-        <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-coral-border bg-coral-soft text-coral">
+        <ShieldAlert className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
   if (PENDING_LEDGER_STATES.has(state)) {
     return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-border bg-amber-soft text-amber">
-        <Clock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-border bg-amber-soft text-amber">
+        <Clock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
       </span>
     );
   }
   return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border-default bg-surface-elevated text-ink-secondary">
-      <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border-default bg-surface-elevated text-ink-secondary">
+      <AlertTriangle className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
     </span>
   );
 }
@@ -131,7 +131,7 @@ export function AuditTimeline({ items }: { items: TimelineItem[] }) {
                 <div className="mt-2 flex items-center gap-1.5">
                   <code
                     title={item.key}
-                    className="truncate rounded bg-canvas/80 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-secondary"
+                    className="truncate rounded-[0.3125rem] border border-border-subtle bg-canvas/80 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-secondary"
                   >
                     {shortId(item.key, 12)}
                   </code>

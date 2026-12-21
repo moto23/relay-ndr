@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
 import { AppShell } from "./components/AppShell";
+import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
 import { CasesPage } from "./pages/CasesPage";
@@ -26,6 +27,7 @@ function RequireOpsAuth({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <Routes>
+      <Route index element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/chat" element={<CustomerChatPage />} />
       <Route path="/chat/:caseId" element={<CustomerChatPage />} />
@@ -37,7 +39,7 @@ export function App() {
           </RequireOpsAuth>
         }
       >
-        <Route index element={<CommandCenterPage />} />
+        <Route path="/console" element={<CommandCenterPage />} />
         <Route path="/cases" element={<CasesPage />} />
         <Route path="/workspace" element={<WorkspacePage />} />
         <Route path="/workspace/:caseId" element={<WorkspacePage />} />

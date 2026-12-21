@@ -1,5 +1,13 @@
 # AI assistance and verification
 
+## Phase 7A.3 · 2026-12-21
+
+Antigravity built the public scrollable RelayNDR website at `/`, separated operator authentication to `/login` and the authenticated dashboard to `/console`, added a lazy-loaded Three.js hero scene with isometric SVG fallback, applied Impeccable and `better-*` design guidance, rebuilt the `relay-phase7a2-review` web container on `http://127.0.0.1:8081/`, and verified top-to-bottom desktop and mobile views via Chrome CDP against the real FastAPI/PostgreSQL review stack. Reference research used web summaries for Terminal Industries / REJOUICE and Madar / Vide Infra (live browser browsing was unavailable in this session). No backend changes, live TMS writes, billable AI calls, commits, or deployments occurred. See [progress](PROGRESS.md).
+
+## Phase 7A.2 · 2026-12-21
+
+Antigravity refined the `frontend/` UI on top of Phase 7A.1 (`512daeb`) using the Cinematic Delivery Recovery Intelligence token palette, introduced the dual-mode `RelayLine` component (illustrative entrance flow and backend-derived workspace progress tracker), upgraded the product entrance, dashboard, workspace, audit timeline, and customer chat, and performed a pixel-level visual critique and polish pass. Verification used `npm run typecheck`, `npm run lint`, `npm run build`, mathematical WCAG contrast checks, static security scanning, and real headless Chrome CDP automation (`1440×900`, `390×844`, `360×800`) against a temporary out-of-repo synthetic API proxy mirroring `docs/frontend-openapi.json`. Design reference research used web summaries for Linear and Plain; external browser browsing for Madar and United Carriers was unavailable in this session, and the Impeccable CLI engine binary was blocked by sandbox permissions. No backend changes, live inference, live TMS calls, commits, or deployments occurred. Live FastAPI/PostgreSQL E2E and human screen-reader review remain pending. See [progress](PROGRESS.md).
+
 ## Phase 7A.1 · 2026-12-21
 
 Codex implemented reviewer admission, expiry, synthetic isolation, the browser handoff, and single-origin routing. Verification used disposable local PostgreSQL databases, production browser assets and fictional input. The evaluator routing smoke rejected incomplete envelopes and an unbound conversation before contacting TMS. Reviewer recovery verification used the local simulator. Phase 7A.1 generated no hosted inference requests or sandbox traffic.

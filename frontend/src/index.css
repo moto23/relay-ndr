@@ -1,59 +1,78 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #0b1018;
-  --color-rail: #0e141f;
-  --color-surface: #151e2b;
-  --color-surface-elevated: #1b2636;
-  --color-surface-hover: #223044;
-  --color-surface-glass: rgba(21, 30, 43, 0.82);
+  /* Phase 7A.2 — Authenticated operations console tokens */
+  --color-canvas: #101720;
+  --color-rail: #0d141c;
+  --color-surface: #17212d;
+  --color-surface-elevated: #1d2a38;
+  --color-surface-hover: #233344;
+  --color-surface-glass: rgba(16, 23, 32, 0.86);
 
-  --color-border-subtle: #243246;
-  --color-border-default: #33465f;
-  --color-border-control: #5b718c;
+  --color-border-subtle: #243242;
+  --color-border-default: #324155;
+  --color-border-control: #5b7088;
 
-  --color-ink-primary: #eef2f7;
-  --color-ink-secondary: #a6b7cb;
-  --color-ink-muted: #859ab3;
-  --color-ink-inverse: #061a18;
+  --color-ink-primary: #e8eef5;
+  --color-ink-secondary: #a6b7c9;
+  --color-ink-muted: #8ea3b9;
+  --color-ink-inverse: #081715;
 
-  --color-accent: #2dd4bf;
-  --color-accent-bright: #5eead4;
-  --color-accent-soft: rgba(45, 212, 191, 0.12);
-  --color-accent-border: rgba(45, 212, 191, 0.36);
+  --color-accent: #71cdbc;
+  --color-accent-bright: #8cdccf;
+  --color-accent-soft: rgba(113, 205, 188, 0.11);
+  --color-accent-border: rgba(113, 205, 188, 0.34);
 
-  --color-amber: #fbbf24;
-  --color-amber-soft: rgba(245, 158, 11, 0.12);
-  --color-amber-border: rgba(251, 191, 36, 0.36);
+  --color-info: #8eb9f3;
+  --color-info-soft: rgba(142, 185, 243, 0.11);
+  --color-info-border: rgba(142, 185, 243, 0.32);
 
-  --color-coral: #f87b72;
-  --color-coral-strong: #ef5a50;
-  --color-coral-soft: rgba(248, 123, 114, 0.12);
-  --color-coral-border: rgba(248, 123, 114, 0.36);
+  --color-amber: #e5b76c;
+  --color-amber-soft: rgba(229, 183, 108, 0.12);
+  --color-amber-border: rgba(229, 183, 108, 0.36);
 
-  --color-info: #7dd3fc;
-  --color-info-soft: rgba(125, 211, 252, 0.12);
-  --color-info-border: rgba(125, 211, 252, 0.32);
+  --color-coral: #e88c86;
+  --color-coral-strong: #c4514b;
+  --color-coral-soft: rgba(232, 140, 134, 0.11);
+  --color-coral-border: rgba(232, 140, 134, 0.34);
 
-  --color-chat-outgoing: #123338;
-  --color-chat-outgoing-border: #2b6461;
-  --color-chat-incoming: #151e2b;
-  --color-chat-incoming-border: #27374d;
+  --color-chat-outgoing: #143336;
+  --color-chat-outgoing-border: #2c5b59;
+  --color-chat-incoming: #17212d;
+  --color-chat-incoming-border: #2a394c;
+
+  /* Phase 7A.3 — Public editorial website tokens */
+  --color-forest: #102c2d;
+  --color-forest-deep: #0b2021;
+  --color-forest-mid: #214745;
+  --color-forest-line: rgba(165, 212, 194, 0.18);
+  --color-sage: #dce9e3;
+  --color-sage-line: #b9cfc5;
+  --color-ivory: #f6f4ee;
+  --color-ivory-line: #ddd8cc;
+  --color-charcoal: #182c2b;
+  --color-charcoal-muted: #3d5452;
+  --color-graphite: #111d25;
+  --color-graphite-surface: #162530;
+  --color-graphite-line: #283a48;
+  --color-mint: #a5d4c2;
+  --color-mint-bright: #bee3d5;
+  --color-mint-ink: #0d2423;
 
   --font-sans: "Inter", "Noto Sans Devanagari", "Noto Sans Tamil", system-ui,
     -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
 
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
-  --radius-panel: 0.875rem;
+  --radius-control: 0.4375rem;
+  --radius-card: 0.625rem;
+  --radius-panel: 0.75rem;
   --radius-pill: 9999px;
 
-  --shadow-overlay: 0 18px 48px -12px rgba(2, 6, 12, 0.72),
-    0 4px 16px -4px rgba(2, 6, 12, 0.48);
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset,
-    0 12px 28px -16px rgba(2, 6, 12, 0.55);
+  --shadow-overlay: 0 22px 54px -14px rgba(3, 7, 13, 0.76),
+    0 6px 18px -6px rgba(3, 7, 13, 0.5);
+  --shadow-surface: 0 1px 0 rgba(232, 238, 245, 0.04) inset;
+  --shadow-editorial: 0 26px 60px -26px rgba(7, 22, 22, 0.55);
 }
 
 @layer base {
@@ -63,6 +82,7 @@
     background-color: var(--color-canvas);
     color: var(--color-ink-primary);
     scroll-padding-block-start: 4.5rem;
+    scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
   }
 
@@ -75,8 +95,8 @@
   }
 
   ::selection {
-    background-color: rgba(45, 212, 191, 0.28);
-    color: #f4faf9;
+    background-color: rgba(113, 205, 188, 0.28);
+    color: #f4fbfa;
   }
 
   input,
@@ -102,10 +122,9 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Subtle dark scrollbars themed from the slate palette */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2f425a transparent;
+    scrollbar-color: #324155 transparent;
   }
 
   *::-webkit-scrollbar {
@@ -118,18 +137,18 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #2f425a;
+    background-color: #324155;
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #415977;
+    background-color: #465a74;
   }
 
   dialog::backdrop {
-    background-color: rgba(4, 8, 14, 0.72);
+    background-color: rgba(7, 12, 18, 0.74);
     backdrop-filter: blur(4px);
   }
 }
@@ -145,28 +164,134 @@
   transform: scale(0.96);
 }
 
-/* Subtle dot-grid surface for the customer chat canvas */
-.chat-backdrop {
-  background-color: #0b1018;
-  background-image: radial-gradient(
-    rgba(133, 154, 179, 0.085) 1px,
-    transparent 1px
-  );
-  background-size: 22px 22px;
+/* Deep forest atmospheric lighting for the public hero */
+.hero-forest-bg {
+  background-color: var(--color-forest);
+  background-image:
+    radial-gradient(
+      980px 560px at 78% 36%,
+      rgba(57, 114, 108, 0.34),
+      transparent 66%
+    ),
+    radial-gradient(
+      760px 440px at 14% -8%,
+      rgba(165, 212, 194, 0.12),
+      transparent 62%
+    ),
+    linear-gradient(
+      180deg,
+      #102c2d 0%,
+      #0e2728 65%,
+      #0b2021 100%
+    );
 }
 
-/* Glass header utility reserved for floating chrome */
+/* Restrained directional lighting for operator /login and chat entry */
+.entrance-lighting {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(
+      900px 420px at 18% -6%,
+      rgba(113, 205, 188, 0.085),
+      transparent 65%
+    ),
+    radial-gradient(
+      760px 380px at 88% 4%,
+      rgba(142, 185, 243, 0.06),
+      transparent 62%
+    );
+}
+
+/* Light-section focus rings ensure crisp contrast against ivory and sage */
+.light-section :focus-visible {
+  outline: 2px solid #102c2d;
+  outline-offset: 2px;
+}
+
+.light-section ::selection {
+  background-color: rgba(33, 71, 69, 0.18);
+  color: #102c2d;
+}
+
+/* Subtle tactical grid backdrop for the customer chat stream */
+.chat-backdrop {
+  background-color: #0f161f;
+  background-image: radial-gradient(
+    rgba(166, 183, 201, 0.075) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+/* Subtle glass chrome reserved strictly for sticky navigation & chat header */
 .glass-chrome {
   background-color: var(--color-surface-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Generous vertical clearance so Devanagari matras and Tamil glyphs never clip */
+.script-copy {
+  line-height: 1.65;
+  overflow-wrap: break-word;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Lightweight compositor-only transportation signal for the illustrative Relay Line */
+@keyframes relay-signal-x {
+  0% {
+    transform: translateX(-18%) scaleX(0.4);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(480%) scaleX(0.6);
+    opacity: 0;
+  }
+}
+
+.relay-signal-track {
+  position: relative;
+  overflow: hidden;
+}
+
+.relay-signal-pulse {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 22%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 140, 134, 0.75) 18%,
+    rgba(142, 185, 243, 0.9) 48%,
+    rgba(229, 183, 108, 0.9) 74%,
+    rgba(113, 205, 188, 0.95) 94%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+  animation: relay-signal-x 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.relay-signal-pulse[data-paused="true"] {
+  animation-play-state: paused;
+  opacity: 0.25;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -175,26 +300,30 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .relay-signal-pulse {
+    display: none;
+  }
 }
 
 @keyframes skeleton-pulse {
   0%,
   100% {
-    opacity: 0.52;
+    opacity: 0.48;
   }
   50% {
-    opacity: 0.9;
+    opacity: 0.88;
   }
 }
 
 .skeleton {
-  background-color: #1c2839;
+  background-color: #1d2a38;
   animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
-    opacity: 0.7;
+    opacity: 0.65;
   }
 }

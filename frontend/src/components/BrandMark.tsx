@@ -1,4 +1,4 @@
-export function BrandMark({ size = 24 }: { size?: number }) {
+export function BrandMark({ size = 26 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -14,25 +14,21 @@ export function BrandMark({ size = 24 }: { size?: number }) {
         width="26"
         height="26"
         rx="7"
-        fill="rgba(45, 212, 191, 0.12)"
-        stroke="rgba(45, 212, 191, 0.45)"
+        fill="#17212D"
+        stroke="#324155"
         strokeWidth="1.25"
       />
+      {/* Relay network path: interrupted delivery redirected onto verified route */}
       <path
-        d="M7.5 18.5L12 14L15.2 16.5L20.5 9.5"
-        stroke="#2DD4BF"
-        strokeWidth="2"
+        d="M6.5 18.5H11.5L15.5 9.5H21.5"
+        stroke="#71CDBC"
+        strokeWidth="1.9"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M16.5 9.5H20.5V13.5"
-        stroke="#2DD4BF"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="7.5" cy="18.5" r="1.5" fill="#2DD4BF" />
+      <circle cx="6.5" cy="18.5" r="2.1" fill="#E88C86" />
+      <circle cx="13.5" cy="14" r="1.6" fill="#8EB9F3" />
+      <circle cx="21.5" cy="9.5" r="2.1" fill="#71CDBC" />
     </svg>
   );
 }

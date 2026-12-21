@@ -18,20 +18,20 @@ const TONE_CLASSES: Record<Tone, string> = {
 };
 
 function StatusIcon({ status }: { status: string }) {
-  const cls = "h-3.5 w-3.5 shrink-0";
+  const cls = "h-3 w-3 shrink-0";
   switch (status) {
     case "verified":
-      return <CheckCircle2 className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <CheckCircle2 className={cls} strokeWidth={2.1} aria-hidden="true" />;
     case "human":
-      return <Headphones className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <Headphones className={cls} strokeWidth={2.1} aria-hidden="true" />;
     case "stopped":
-      return <Ban className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <Ban className={cls} strokeWidth={2.1} aria-hidden="true" />;
     case "rejected":
     case "escalated":
-      return <ShieldAlert className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <ShieldAlert className={cls} strokeWidth={2.1} aria-hidden="true" />;
     case "handoff":
     case "provider_unavailable":
-      return <AlertTriangle className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <AlertTriangle className={cls} strokeWidth={2.1} aria-hidden="true" />;
     case "submitted":
     case "queued":
     case "sending":
@@ -39,9 +39,9 @@ function StatusIcon({ status }: { status: string }) {
     case "check":
     case "verifying":
     case "confirm":
-      return <Clock className={cls} strokeWidth={2} aria-hidden="true" />;
+      return <Clock className={cls} strokeWidth={2.1} aria-hidden="true" />;
     default:
-      return <MessageSquare className={cls} strokeWidth={1.75} aria-hidden="true" />;
+      return <MessageSquare className={cls} strokeWidth={1.9} aria-hidden="true" />;
   }
 }
 
@@ -56,7 +56,7 @@ export function StatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONE_CLASSES[meta.tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium leading-tight ${TONE_CLASSES[meta.tone]} ${className}`}
     >
       <StatusIcon status={status} />
       <span>{meta.label}</span>

@@ -255,11 +255,11 @@ export function ResolutionPanel({
             />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-xs font-semibold text-amber">
-                Write-back queued — not yet verified
+                Write-back queued — awaiting verification
               </p>
               <p className="text-xs leading-relaxed text-ink-primary/90">
                 {detail.demo
-                  ? "This action is queued in the synthetic recovery ledger."
+                  ? "Queued in the isolated synthetic recovery ledger. Status updates once simulated verification completes."
                   : "Polling the case for carrier verification. Do not assume TMS completion until status reads Verified."}
               </p>
               {latestWrite ? (
@@ -676,7 +676,7 @@ export function ResolutionPanel({
         description="Issuing a new shipment-scoped token immediately rotates and invalidates any previous customer chat token for this case. The token stays in memory only and is never stored in browser storage."
         confirmLabel="Issue token"
         loading={accessMutation.isPending}
-          onConfirm={() => accessMutation.mutate(detail.id)}
+        onConfirm={() => accessMutation.mutate(detail.id)}
         onClose={() => setConfirmRotateOpen(false)}
       />
 

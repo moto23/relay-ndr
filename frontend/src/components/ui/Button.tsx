@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-outline";
-type Size = "sm" | "md" | "icon";
+type Size = "sm" | "md" | "lg" | "icon";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -13,13 +13,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    "bg-accent text-ink-inverse border border-transparent hover:bg-accent-bright font-semibold shadow-sm",
+    "bg-accent text-ink-inverse border border-transparent hover:bg-accent-bright font-semibold",
   secondary:
     "bg-surface-elevated text-ink-primary border border-border-default hover:bg-surface-hover hover:border-border-control font-medium",
   ghost:
     "bg-transparent text-ink-secondary border border-transparent hover:bg-surface-hover hover:text-ink-primary font-medium",
   danger:
-    "bg-coral-strong text-white border border-transparent hover:bg-coral font-semibold",
+    "bg-coral-strong text-white border border-transparent hover:bg-coral hover:text-ink-inverse font-semibold",
   "danger-outline":
     "bg-coral-soft text-coral border border-coral-border hover:bg-coral/20 font-medium",
 };
@@ -27,6 +27,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 const SIZE_CLASSES: Record<Size, string> = {
   sm: "h-8 px-3 text-xs gap-1.5 rounded-[var(--radius-control)]",
   md: "h-10 px-4 text-sm gap-2 rounded-[var(--radius-control)]",
+  lg: "h-11 px-5 text-sm gap-2 rounded-[var(--radius-control)]",
   icon: "h-9 w-9 p-0 rounded-[var(--radius-control)] justify-center",
 };
 

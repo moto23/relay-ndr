@@ -25,14 +25,13 @@ import type { Language } from "../types/api";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorBanner } from "../components/ui/ErrorBanner";
-import { ModeBadge } from "../components/ui/ModeBadge";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 export function CasesPage() {
-  const { token, identity, setDemoFlag, signOut } = useAuth();
+  const { token, setDemoFlag, signOut } = useAuth();
 
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -69,7 +68,6 @@ export function CasesPage() {
     if (query.data) setDemoFlag(query.data.demo);
   }, [query.data, setDemoFlag]);
 
-  const demo = query.data?.demo ?? identity?.demo ?? false;
   const total = query.data?.total ?? 0;
   const items = query.data?.items ?? [];
   const hasFilters = Boolean(status || reason || language || brandApplied);
@@ -98,10 +96,9 @@ export function CasesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink-primary">
+            <h1 className="text-[1.375rem] font-semibold tracking-[-0.025em] text-ink-primary sm:text-2xl">
               Shipment cases
             </h1>
-            <ModeBadge demo={demo} />
           </div>
           <p className="text-sm text-ink-secondary">
             Exact-match filtering across status, NDR reason, language, and brand.
@@ -121,7 +118,7 @@ export function CasesPage() {
 
       <section
         aria-label="Case filters"
-        className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface p-4"
+        className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-4"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-3">
@@ -138,7 +135,7 @@ export function CasesPage() {
                 setStatus(e.target.value);
                 setOffset(0);
               }}
-              className="h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
+              className="h-9 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
             >
               <option value="">All statuses</option>
               {KNOWN_STATUSES.map((value) => (
@@ -163,7 +160,7 @@ export function CasesPage() {
                 setReason(e.target.value);
                 setOffset(0);
               }}
-              className="h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
+              className="h-9 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
             >
               <option value="">All reasons</option>
               {KNOWN_REASONS.map((value) => (
@@ -188,7 +185,7 @@ export function CasesPage() {
                 setLanguage(e.target.value as Language | "");
                 setOffset(0);
               }}
-              className="h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
+              className="h-9 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3 text-base text-ink-primary focus:border-accent sm:text-sm"
             >
               <option value="">All languages</option>
               {LANGUAGES.map((lang) => (
@@ -209,8 +206,8 @@ export function CasesPage() {
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search
-                  className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
-                  strokeWidth={1.75}
+                  className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                  strokeWidth={1.9}
                   aria-hidden="true"
                 />
                 <input
@@ -219,10 +216,10 @@ export function CasesPage() {
                   value={brandDraft}
                   onChange={(e) => setBrandDraft(e.target.value)}
                   placeholder="Synthetic Demo"
-                  className="h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas ps-9 pe-3 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent sm:text-sm"
+                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas ps-8 pe-3 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent sm:text-sm"
                 />
               </div>
-              <Button type="submit" variant="secondary" className="h-10">
+              <Button type="submit" variant="secondary" size="sm" className="h-9">
                 Apply
               </Button>
             </div>
@@ -232,7 +229,7 @@ export function CasesPage() {
         {hasFilters ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-              <span>Active filters:</span>
+              <span>Active:</span>
               {status ? (
                 <span className="rounded-full border border-border-default bg-surface-elevated px-2.5 py-0.5 text-ink-primary">
                   Status: {getStatusMeta(status).label}
@@ -277,12 +274,12 @@ export function CasesPage() {
 
       <section
         aria-label="Shipment case results"
-        className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface"
+        className="overflow-hidden rounded-[var(--radius-panel)] border border-border-default bg-surface"
       >
         {query.isLoading ? (
           <div className="space-y-3 p-5">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
+              <Skeleton key={i} className="h-11 w-full" />
             ))}
           </div>
         ) : items.length === 0 ? (
@@ -312,15 +309,15 @@ export function CasesPage() {
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-start text-sm">
-                <thead className="border-b border-border-subtle bg-rail/60 text-xs font-medium text-ink-muted">
+                <thead className="border-b border-border-subtle bg-rail/60 text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-ink-muted">
                   <tr>
-                    <th scope="col" className="px-5 py-3 text-start">AWB / NDR ID</th>
-                    <th scope="col" className="px-4 py-3 text-start">Brand</th>
-                    <th scope="col" className="px-4 py-3 text-start">NDR reason</th>
-                    <th scope="col" className="px-4 py-3 text-start">Language</th>
-                    <th scope="col" className="px-4 py-3 text-start">Status</th>
-                    <th scope="col" className="px-4 py-3 text-start">Opened</th>
-                    <th scope="col" className="px-5 py-3 text-end">Workspace</th>
+                    <th scope="col" className="px-5 py-2.5 text-start">AWB / NDR ID</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Brand</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">NDR reason</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Language</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Status</th>
+                    <th scope="col" className="px-4 py-2.5 text-start">Opened</th>
+                    <th scope="col" className="px-5 py-2.5 text-end">Workspace</th>
                   </tr>
                 </thead>
                 <tbody
@@ -331,33 +328,35 @@ export function CasesPage() {
                   {items.map((item) => (
                     <tr
                       key={item.id}
-                      className="transition-colors duration-150 hover:bg-surface-hover/40"
+                      className="transition-colors duration-150 hover:bg-surface-elevated/60"
                     >
-                      <td className="px-5 py-3.5">
+                      <td className="px-5 py-3">
                         <div className="font-mono text-xs font-medium text-ink-primary">
                           {item.awb}
                         </div>
-                        <div className="font-mono text-xs text-ink-muted">
+                        <div className="font-mono text-[0.6875rem] text-ink-muted">
                           {item.ndr_id}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-ink-secondary">{item.brand}</td>
-                      <td className="px-4 py-3.5 text-ink-primary">
+                      <td className="px-4 py-3 text-xs text-ink-secondary">
+                        {item.brand}
+                      </td>
+                      <td className="px-4 py-3 text-[0.8125rem] text-ink-primary">
                         {formatReason(item.reason)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-ink-secondary">
+                      <td className="px-4 py-3 text-xs text-ink-secondary">
                         {formatLanguageShort(item.language)}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <StatusBadge status={item.status} />
                       </td>
-                      <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-xs text-ink-secondary">
+                      <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-ink-secondary">
                         {formatTimestamp(item.opened_at)}
                       </td>
-                      <td className="px-5 py-3.5 text-end">
+                      <td className="px-5 py-3 text-end">
                         <Link
                           to={`/workspace/${item.id}`}
-                          className="btn-press inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] border border-border-default bg-surface-elevated px-3 text-xs font-medium text-ink-primary no-underline hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                          className="btn-press inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-default bg-surface-elevated px-3 text-xs font-medium text-ink-primary no-underline hover:border-accent-border hover:bg-accent-soft hover:text-accent"
                         >
                           <span>Investigate</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -377,7 +376,7 @@ export function CasesPage() {
                       <div className="font-mono text-xs font-semibold text-ink-primary">
                         {item.awb}
                       </div>
-                      <div className="font-mono text-xs text-ink-muted">
+                      <div className="font-mono text-[0.6875rem] text-ink-muted">
                         {item.ndr_id}
                       </div>
                     </div>
@@ -404,7 +403,7 @@ export function CasesPage() {
               ))}
             </ul>
 
-            <div className="flex flex-col gap-3 border-t border-border-subtle bg-rail/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-col gap-3 border-t border-border-subtle bg-rail/55 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
                 <span className="tabular-nums" role="status">
                   Showing {formatCount(startRow)}–{formatCount(endRow)} of{" "}
