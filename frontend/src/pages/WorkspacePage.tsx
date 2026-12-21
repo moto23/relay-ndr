@@ -1,0 +1,665 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Headphones,
+  Inbox,
+  MessageSquare,
+  Pause,
+  Play,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
+import { ApiError, fetchCaseDetail, fetchCases } from "../lib/api";
+import {
+  formatClock,
+  formatCount,
+  formatTimestamp,
+  shortId,
+} from "../lib/format";
+import {
+  KNOWN_STATUSES,
+  LANGUAGES,
+  PENDING_LEDGER_STATES,
+  formatLanguage,
+  formatLanguageShort,
+  formatReason,
+  getStatusMeta,
+} from "../lib/status";
+import type { Language, ManualResult } from "../types/api";
+import { Button } from "../components/ui/Button";
+import { CopyButton } from "../components/ui/CopyButton";
+import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorBanner } from "../components/ui/ErrorBanner";
+import { ModeBadge } from "../components/ui/ModeBadge";
+import { Skeleton } from "../components/ui/Skeleton";
+import { StatusBadge } from "../components/ui/StatusBadge";
+import { AuditTimeline } from "../components/workspace/AuditTimeline";
+import { ResolutionPanel } from "../components/workspace/ResolutionPanel";
+
+type MobilePane = "queue" | "conversation" | "resolution";
+
+const QUEUE_LIMIT = 20;
+const DETAIL_POLL_MS = 5_000;
+
+export function WorkspacePage() {
+  const { caseId } = useParams<{ caseId: string }>();
+  const navigate = useNavigate();
+  const { token, identity, setDemoFlag, signOut } = useAuth();
+  const reducedMotion = useReducedMotion();
+
+  const [queueStatus, setQueueStatus] = useState("");
+  const [queueLang, setQueueLang] = useState<Language | "">("");
+  const [queueOffset, setQueueOffset] = useState(0);
+  const [mobilePane, setMobilePane] = useState<MobilePane>(
+    caseId ? "conversation" : "queue",
+  );
+  const [pollEnabled, setPollEnabled] = useState(true);
+  const [latestWrites, setLatestWrites] = useState<Record<string, ManualResult>>({});
+
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (caseId) {
+      setMobilePane("conversation");
+    }
+  }, [caseId]);
+
+  const queueQuery = useQuery({
+    queryKey: ["cases", "queue", { queueStatus, queueLang, queueOffset }],
+    queryFn: ({ signal }) =>
+      fetchCases(
+        token!,
+        {
+          status: queueStatus || undefined,
+          language: queueLang || undefined,
+          offset: queueOffset,
+          limit: QUEUE_LIMIT,
+        },
+        signal,
+      ),
+    enabled: Boolean(token),
+    placeholderData: keepPreviousData,
+  });
+
+  // Auto-select the first case when opening /workspace without an ID.
+  useEffect(() => {
+    if (!caseId && queueQuery.data && queueQuery.data.items.length > 0) {
+      const first = queueQuery.data.items[0];
+      if (first) {
+        navigate(`/workspace/${first.id}`, { replace: true });
+      }
+    }
+  }, [caseId, queueQuery.data, navigate]);
+
+  const activeWrite = caseId ? latestWrites[caseId] ?? null : null;
+
+  const detailQuery = useQuery({
+    queryKey: ["case", caseId],
+    queryFn: ({ signal }) => fetchCaseDetail(token!, caseId!, signal),
+    enabled: Boolean(token && caseId),
+    refetchInterval: (query) => {
+      if (!pollEnabled) return false;
+      const data = query.state.data;
+      if (!data) return false;
+      const hasPending =
+        data.status === "submitted" ||
+        data.timeline.some((item) => PENDING_LEDGER_STATES.has(item.state)) ||
+        (activeWrite !== null && PENDING_LEDGER_STATES.has(activeWrite.state));
+      return hasPending ? DETAIL_POLL_MS : false;
+    },
+  });
+
+  useEffect(() => {
+    if (detailQuery.data) setDemoFlag(detailQuery.data.demo);
+    else if (queueQuery.data) setDemoFlag(queueQuery.data.demo);
+  }, [detailQuery.data, queueQuery.data, setDemoFlag]);
+
+  // Clear local pending write banner once server reports verified/rejected/escalated.
+  useEffect(() => {
+    if (!caseId || !detailQuery.data || !activeWrite) return;
+    if (["verified", "rejected", "escalated"].includes(detailQuery.data.status)) {
+      setLatestWrites((prev) => {
+        if (!(caseId in prev)) return prev;
+        const next = { ...prev };
+        delete next[caseId];
+        return next;
+      });
+    }
+  }, [caseId, detailQuery.data, activeWrite]);
+
+  const queueItems = queueQuery.data?.items ?? [];
+  const queueTotal = queueQuery.data?.total ?? 0;
+  const detail = detailQuery.data;
+  const demo = detail?.demo ?? queueQuery.data?.demo ?? identity?.demo ?? false;
+
+  const isPollingPending = useMemo(() => {
+    if (!detail) return false;
+    return (
+      detail.status === "submitted" ||
+      (activeWrite !== null && PENDING_LEDGER_STATES.has(activeWrite.state))
+    );
+  }, [detail, activeWrite]);
+
+  async function refreshAll() {
+    await Promise.all([
+      detail ? detailQuery.refetch() : Promise.resolve(),
+      queueQuery.refetch(),
+    ]);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
+      {/* Mobile / tablet pane switcher */}
+      <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-rail px-3 py-2 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Workspace panels"
+          className="grid w-full grid-cols-3 gap-1 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-1"
+        >
+          {(
+            [
+              { id: "queue", label: "Queue" },
+              { id: "conversation", label: "Chat" },
+              { id: "resolution", label: "Resolve & Log" },
+            ] as const
+          ).map((tab, index, tabs) => {
+            const active = mobilePane === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`pane-tab-${tab.id}`}
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setMobilePane(tab.id)}
+                onKeyDown={(e) => {
+                  let nextIndex: number | null = null;
+                  if (e.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+                  else if (e.key === "ArrowLeft")
+                    nextIndex = (index - 1 + tabs.length) % tabs.length;
+                  else if (e.key === "Home") nextIndex = 0;
+                  else if (e.key === "End") nextIndex = tabs.length - 1;
+                  if (nextIndex !== null) {
+                    e.preventDefault();
+                    const nextTab = tabs[nextIndex];
+                    if (nextTab) {
+                      setMobilePane(nextTab.id);
+                      document.getElementById(`pane-tab-${nextTab.id}`)?.focus();
+                    }
+                  }
+                }}
+                className={`h-8 cursor-pointer rounded-[0.375rem] px-2 text-xs font-medium transition-colors duration-150 ${
+                  active
+                    ? "bg-surface-elevated text-ink-primary"
+                    : "text-ink-secondary hover:text-ink-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Three-panel investigation grid */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)_356px] xl:grid-cols-[316px_minmax(0,1fr)_380px]">
+        {/* Panel 1: Case Queue */}
+        <aside
+          aria-label="Case queue"
+          className={`flex min-h-0 flex-col border-e border-border-subtle bg-rail ${
+            mobilePane === "queue" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          <div className="space-y-2.5 border-b border-border-subtle p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-semibold text-ink-primary">
+                  Case queue
+                </h1>
+                <span className="tabular-nums rounded-full border border-border-default bg-surface px-2 py-0.5 text-[0.6875rem] font-medium text-ink-secondary">
+                  {formatCount(queueTotal)}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => void queueQuery.refetch()}
+                loading={queueQuery.isFetching}
+                aria-label="Refresh case queue"
+              >
+                {!queueQuery.isFetching ? (
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                ) : null}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="queue-status" className="sr-only">
+                  Filter queue by status
+                </label>
+                <select
+                  id="queue-status"
+                  value={queueStatus}
+                  onChange={(e) => {
+                    setQueueStatus(e.target.value);
+                    setQueueOffset(0);
+                  }}
+                  className="h-8 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-2 text-xs text-ink-primary focus:border-accent"
+                >
+                  <option value="">All status</option>
+                  {KNOWN_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {getStatusMeta(s).label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="queue-lang" className="sr-only">
+                  Filter queue by language
+                </label>
+                <select
+                  id="queue-lang"
+                  value={queueLang}
+                  onChange={(e) => {
+                    setQueueLang(e.target.value as Language | "");
+                    setQueueOffset(0);
+                  }}
+                  className="h-8 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-2 text-xs text-ink-primary focus:border-accent"
+                >
+                  <option value="">All lang</option>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
+            {queueQuery.isLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-[74px] w-full rounded-[var(--radius-card)]" />
+                ))}
+              </div>
+            ) : queueQuery.isError ? (
+              <ErrorBanner
+                error={queueQuery.error}
+                onRetry={() => void queueQuery.refetch()}
+                onSignOut={signOut}
+              />
+            ) : queueItems.length === 0 ? (
+              <div className="p-3 text-center text-xs text-ink-muted">
+                No cases match this queue filter.
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {queueItems.map((item) => {
+                  const selected = item.id === caseId;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        to={`/workspace/${item.id}`}
+                        onClick={() => setMobilePane("conversation")}
+                        aria-current={selected ? "page" : undefined}
+                        className={`block rounded-[var(--radius-card)] border px-3 py-2.5 no-underline transition-colors duration-150 ${
+                          selected
+                            ? "border-accent-border bg-accent-soft"
+                            : "border-transparent bg-surface/55 hover:border-border-default hover:bg-surface"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-xs font-semibold text-ink-primary">
+                            {item.awb}
+                          </span>
+                          <span className="shrink-0 text-[0.6875rem] font-medium text-ink-muted">
+                            {formatLanguageShort(item.language)}
+                          </span>
+                        </div>
+                        <div className="mt-1 truncate text-xs text-ink-secondary">
+                          {formatReason(item.reason)}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <StatusBadge status={item.status} />
+                          <span className="tabular-nums shrink-0 text-[0.6875rem] text-ink-muted">
+                            {formatTimestamp(item.opened_at)}
+                          </span>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-border-subtle px-3 py-2 text-xs text-ink-muted">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2"
+              disabled={queueOffset === 0}
+              onClick={() => setQueueOffset((o) => Math.max(0, o - QUEUE_LIMIT))}
+              icon={<ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />}
+            >
+              Prev
+            </Button>
+            <span className="tabular-nums">
+              {queueTotal === 0
+                ? "0"
+                : `${queueOffset + 1}–${Math.min(queueOffset + queueItems.length, queueTotal)} / ${queueTotal}`}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2"
+              disabled={queueOffset + QUEUE_LIMIT >= queueTotal}
+              onClick={() => setQueueOffset((o) => o + QUEUE_LIMIT)}
+            >
+              <span>Next</span>
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            </Button>
+          </div>
+        </aside>
+
+        {/* Panel 2: Multilingual Conversation */}
+        <section
+          aria-label="Conversation transcript"
+          className={`flex min-h-0 min-w-0 flex-col bg-canvas ${
+            mobilePane === "conversation" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {!caseId ? (
+            <div className="flex flex-1 items-center justify-center p-6">
+              <EmptyState
+                icon={<Inbox className="h-5 w-5" strokeWidth={1.75} />}
+                title="Select a case to investigate"
+                description="Choose a shipment from the queue to inspect its multilingual transcript, audit timeline, and allowed resolutions."
+              />
+            </div>
+          ) : detailQuery.isLoading ? (
+            <div className="space-y-4 p-5">
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-20 w-3/4" />
+              <Skeleton className="ms-auto h-16 w-2/3" />
+              <Skeleton className="h-20 w-4/5" />
+            </div>
+          ) : detailQuery.isError ? (
+            <div className="p-5">
+              <ErrorBanner
+                error={detailQuery.error}
+                title={
+                  detailQuery.error instanceof ApiError && detailQuery.error.status === 404
+                    ? "Case unavailable"
+                    : "Unable to load case detail"
+                }
+                onRetry={() => void detailQuery.refetch()}
+                onSignOut={signOut}
+              />
+            </div>
+          ) : detail ? (
+            <>
+              {/* Case header */}
+              <div className="border-b border-border-subtle bg-surface/90 px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-mono text-sm font-semibold text-ink-primary">
+                        {detail.awb}
+                      </h2>
+                      <StatusBadge status={detail.status} />
+                      <ModeBadge demo={demo} compact />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                      <span>{formatReason(detail.reason)}</span>
+                      <span>{detail.brand}</span>
+                      <span>{formatLanguage(detail.language)}</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-ink-muted">
+                        <span title={detail.id}>ID {shortId(detail.id, 8)}</span>
+                        <CopyButton
+                          value={detail.id}
+                          label="case UUID"
+                          compact
+                          className="h-5 px-1"
+                        />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {detailQuery.dataUpdatedAt > 0 ? (
+                      <span className="tabular-nums hidden text-[0.6875rem] text-ink-muted sm:inline">
+                        {formatClock(detailQuery.dataUpdatedAt)}
+                      </span>
+                    ) : null}
+                    {isPollingPending ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8"
+                        onClick={() => setPollEnabled((p) => !p)}
+                        aria-pressed={pollEnabled}
+                        icon={
+                          pollEnabled ? (
+                            <Pause className="h-3.5 w-3.5" strokeWidth={2} />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" strokeWidth={2} />
+                          )
+                        }
+                      >
+                        {pollEnabled ? "Pause poll" : "Resume poll"}
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-8"
+                      onClick={() => void refreshAll()}
+                      loading={detailQuery.isFetching}
+                      icon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />}
+                    >
+                      Refresh
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Contextual state banner */}
+                <StateNoticeBanner status={detail.status} className="mt-3" />
+              </div>
+
+              {/* Plain-text multilingual transcript */}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+                {detail.history.length === 0 ? (
+                  <EmptyState
+                    icon={<MessageSquare className="h-5 w-5" strokeWidth={1.75} />}
+                    title="No transcript turns recorded"
+                    description="Customer replies and assistant prompts for this case will appear here as plain text."
+                  />
+                ) : (
+                  <div className="mx-auto max-w-2xl space-y-3.5">
+                    <AnimatePresence initial={false}>
+                      {detail.history.map((turn, index) => {
+                        const isCustomer = turn.role === "customer";
+                        return (
+                          <motion.div
+                            key={`${detail.id}-${index}-${turn.role}`}
+                            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
+                            className={`flex flex-col ${
+                              isCustomer ? "items-end" : "items-start"
+                            }`}
+                          >
+                            <span className="mb-1 px-1 text-[0.6875rem] font-medium text-ink-muted">
+                              {isCustomer ? "Customer" : "RelayNDR assistant"}
+                            </span>
+                            <div
+                              className={`max-w-[88%] rounded-[0.875rem] border px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${
+                                isCustomer
+                                  ? "rounded-be-[0.25rem] border-chat-outgoing-border bg-chat-outgoing text-ink-primary"
+                                  : "rounded-bs-[0.25rem] border-chat-incoming-border bg-chat-incoming text-ink-primary"
+                              }`}
+                            >
+                              <bdi className="whitespace-pre-wrap break-words">
+                                {turn.text}
+                              </bdi>
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
+                    <div ref={transcriptEndRef} />
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-border-subtle bg-rail/60 px-4 py-2.5 text-xs text-ink-muted sm:px-5">
+                Transcript rendered as plain text with bidirectional script support. Customer replies arrive via the shipment-scoped chat route. Server turn timestamps are not exposed by the API.
+              </div>
+            </>
+          ) : null}
+        </section>
+
+        {/* Panel 3: Resolution & Audit Timeline */}
+        <aside
+          aria-label="Resolution controls and audit timeline"
+          className={`flex min-h-0 flex-col border-s border-border-subtle bg-surface ${
+            mobilePane === "resolution" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          <div className="border-b border-border-subtle px-4 py-3.5">
+            <h2 className="text-sm font-semibold text-ink-primary">
+              Resolution &amp; audit
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Policy-gated controls and ledger verification log.
+            </p>
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4">
+            {!caseId ? (
+              <p className="text-xs text-ink-muted">
+                No case selected.
+              </p>
+            ) : detailQuery.isLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-44 w-full" />
+              </div>
+            ) : detail ? (
+              <>
+                <ResolutionPanel
+                  detail={detail}
+                  onUpdated={() => refreshAll()}
+                  latestWrite={activeWrite}
+                  onPendingWrite={(result) => {
+                    setLatestWrites((prev) => ({ ...prev, [detail.id]: result }));
+                    setPollEnabled(true);
+                  }}
+                />
+
+                <div className="border-t border-border-subtle pt-5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-secondary">
+                      Audit timeline
+                    </h3>
+                    <span className="tabular-nums text-[0.6875rem] text-ink-muted">
+                      {detail.timeline.length} event
+                      {detail.timeline.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <AuditTimeline items={detail.timeline} />
+                </div>
+              </>
+            ) : null}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function StateNoticeBanner({
+  status,
+  className = "",
+}: {
+  status: string;
+  className?: string;
+}) {
+  if (status === "human") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-accent-border bg-accent-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <Headphones className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
+        <span>
+          Human takeover active. Automated replies and reminders are frozen; new customer turns still appear below.
+        </span>
+      </div>
+    );
+  }
+  if (status === "handoff" || status === "provider_unavailable") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-amber-border bg-amber-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
+        <span>
+          {status === "provider_unavailable"
+            ? "Model provider is unavailable. Take over the case to resolve it manually."
+            : "Conversation handed off to the operations desk. Review transcript and take over to resolve."}
+        </span>
+      </div>
+    );
+  }
+  if (status === "submitted") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-amber-border bg-amber-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
+        <span>
+          Resolution queued in the recovery ledger. Carrier write-back is pending verification.
+        </span>
+      </div>
+    );
+  }
+  if (status === "verified") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-accent-border bg-accent-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
+        <span>Verified ledger outcome recorded for this shipment.</span>
+      </div>
+    );
+  }
+  if (status === "rejected" || status === "escalated") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-coral-border bg-coral-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral" strokeWidth={2} aria-hidden="true" />
+        <span>
+          Ledger outcome is {status}. Manual operations review is required.
+        </span>
+      </div>
+    );
+  }
+  if (status === "stopped") {
+    return (
+      <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-coral-border bg-coral-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
+        <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral" strokeWidth={2} aria-hidden="true" />
+        <span>
+          Customer opted out (STOP). Replies and outreach are suppressed across this contact.
+        </span>
+      </div>
+    );
+  }
+  return null;
+}

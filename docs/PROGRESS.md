@@ -1,5 +1,16 @@
 # Implementation progress
 
+## Phase 6B · 2026-12-21 workspace date
+
+Implemented the `frontend/` operations console and customer chat client strictly against [frontend-openapi.json](frontend-openapi.json) and the [frontend handoff](FRONTEND_HANDOFF.md). No backend business logic or `.env` files were modified.
+
+- Built with React 18, TypeScript, Vite 6, Tailwind CSS v4, TanStack Query, React Router, Lucide icons, Motion, and Recharts. Tokens live strictly in memory (never in URLs, `localStorage`, `sessionStorage`, or logs).
+- Implemented views: bearer-token sign-in gate, operations Command Center with real metrics and Recharts funnel, exact-match filterable/paginated Shipment Cases view, three-panel Investigation Workspace (queue, plain-text multilingual transcript with `<bdi>`, policy-gated resolution & chronological audit timeline), operator takeover, confirmed manual resolution with idempotency-key preservation and queued-vs-verified status tracking, rotating customer token issuance, and responsive WhatsApp-inspired dark Customer Chat.
+- Verified with `npm run typecheck`, `npm run lint`, and `npm run build` (all exit 0, zero warnings, 0 npm audit vulnerabilities).
+- Verified Vite dev/preview proxy end-to-end against a temporary contract-accurate synthetic mock API in scratch space: SPA fallback, unauthenticated `401` with `Cache-Control: no-store`, authenticated `GET /identity`, `GET /metrics`, filtered `GET /cases?language=hi`, `GET /cases/{id}`, `POST /takeover` (`204`), `POST /resolve` (`202 queued`), `POST /customer-access` (`201` with old token returning `404`), and `POST /chat/{id}/messages` (`200`).
+- Computed WCAG contrast ratios for all declared color token pairs (all body/muted text >= 5.80:1, control borders >= 3.34:1, focus ring 10.24:1). Static security scan confirmed zero `localStorage`, `sessionStorage`, `dangerouslySetInnerHTML`, `innerHTML`, or backend secret names in `frontend/src` or app bundle `dist/assets/index-*.js` (matches existed only in comments and React/Recharts library bundles).
+- Visually inspected headless Chrome screenshots of `/login` and `/chat` entry (`1440×900`). Interactive authenticated browser QA via the `browser` subagent could not run because `chrome_devtools` MCP was not exposed in this session. Mobile Windows headless `--window-size=390,844` screenshots were cropped by Chrome's ~500px minimum OS window width; authenticated desktop/mobile interactive flows, real FastAPI/PostgreSQL demo mode, live TMS dispatch, and assistive-technology screen-reader walks remain unverified in this environment.
+
 ## Phase 6A · 2026-12-21 workspace date
 
 Added the operations and customer API, configurable source-scoped roles, rotating customer tokens, takeover and ledger-backed manual resolution. Demo uses a dedicated PostgreSQL schema, a local fixture classifier and no evaluator or TMS dispatcher. Antigravity can use the [handoff](FRONTEND_HANDOFF.md) and generated OpenAPI.
