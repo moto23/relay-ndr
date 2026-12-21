@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.1 - 2026-12-21
+
+Codex traced the deployment gates and recovery workflow, implemented PostgreSQL inference reservations, scheduled work and restart checks, and prepared a bounded multilingual plan. Verification used controlled HTTP responses, disposable PostgreSQL databases and an isolated local release build. The aggregate meter showed zero live starts. The historical provider and TMS results are documented in [evaluation](EVALUATION.md). Human authorization for the proposed batch and operator review of the live polling configuration remain pending.
+
 ## Phase 7A.5 · 2026-12-21
 
 Codex applied the installed design and accessibility guidance to the existing illustration and frontend. It checked pilot baseline wording against discovery, inspected desktop and mobile screenshots, recorded the local animation, and ran the verification described in [progress](PROGRESS.md). Recovery checks used private synthetic sessions. Human visual approval is pending.

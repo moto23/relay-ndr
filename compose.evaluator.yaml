@@ -5,6 +5,10 @@ services:
     environment:
       RELAY_FRONTEND_MODE: disabled
       RELAY_EVAL_ENABLED: "true"
+      RELAY_EVAL_GROQ_ENABLED: ${RELAY_EVAL_GROQ_ENABLED:-false}
+      RELAY_EVAL_GROQ_API_KEY: ${RELAY_EVAL_GROQ_API_KEY:-}
+      RELAY_EVAL_GROQ_MAX_STARTS: ${RELAY_EVAL_GROQ_MAX_STARTS:-0}
+      RELAY_EVAL_GROQ_SPACING_SECONDS: ${RELAY_EVAL_GROQ_SPACING_SECONDS:-16}
   web:
     volumes:
       - ./deploy/evaluator.conf:/etc/nginx/routes.conf:ro

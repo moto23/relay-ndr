@@ -18,7 +18,9 @@ from relay_ndr.api.frontend import FrontendSettings, build_runtime
 from relay_ndr.api.frontend import router as frontend_router
 from relay_ndr.api.health import router as health_router
 from relay_ndr.core.config import Settings
+from relay_ndr.integrations.dellivery import Dellivery
 from relay_ndr.persistence.database import create_db_engine
+from relay_ndr.services.automation import AutomationSettings, Operations, maintain, periodic
 from relay_ndr.services.reviewer import cleanup
 
 logger = getLogger(__name__)
@@ -43,22 +45,46 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_db_engine(settings if settings is not None else Settings())
         app.state.db_engine = engine
-        cleanup_task = None
+        tasks = []
         try:
             if cfg.mode != "disabled":
                 app.state.frontend = await run_in_threadpool(build_runtime, engine, cfg)
                 if cfg.reviewer_enabled:
-                    cleanup_task = asyncio.create_task(
-                        expire_reviewers(app.state.frontend.service.engine)
+                    tasks.append(
+                        asyncio.create_task(expire_reviewers(app.state.frontend.service.engine))
                     )
             if enable_eval and evaluation is None:
-                app.state.evaluation = sandbox_runtime(engine)
+                runtime = sandbox_runtime(engine)
+                app.state.evaluation = runtime
+
+                async def resume_sessions() -> None:
+                    await asyncio.to_thread(
+                        maintain, runtime.service, bindings=runtime.active_bindings()
+                    )
+
+                tasks.append(asyncio.create_task(periodic(resume_sessions, 10)))
+            automation = AutomationSettings()
+            if automation.enabled:
+                if enable_eval or cfg.mode != "live" or not automation.tms_key:
+                    raise ValueError("Automation requires dedicated live operations")
+                service = app.state.frontend.service
+                operations = Operations(
+                    service, Dellivery(automation.tms_key), cfg.source, automation.writes
+                )
+                service.serviceable = operations.serviceable
+                for job, seconds in (
+                    (operations.ingest, 300),
+                    (operations.prepare, 30),
+                    (operations.reconcile, 10),
+                ):
+                    tasks.append(asyncio.create_task(periodic(job, seconds)))
             yield
         finally:
-            if cleanup_task is not None:
-                cleanup_task.cancel()
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
                 with suppress(asyncio.CancelledError):
-                    await cleanup_task
+                    await task
             await run_in_threadpool(engine.dispose)
 
     app = FastAPI(title="RelayNDR", version="0.1.0", lifespan=lifespan, debug=False)

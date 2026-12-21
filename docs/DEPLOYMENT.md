@@ -1,6 +1,6 @@
 # Single-host release runbook
 
-**Scope** · One public HTTPS URL for isolated synthetic review and the authorized sandbox evaluator. The existing private demo and standalone evaluator are also available. All three overlays disable model inference. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
+**Scope** · One public HTTPS URL for isolated synthetic review and the authorized sandbox evaluator. The existing private demo and standalone evaluator are also available. Inference defaults to disabled. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
 
 ## Prepare a release
 
@@ -61,7 +61,13 @@ Each opening must supply its own authorized key and current tenant AWB. Valid su
 
 For local polling, put the authorized operator key in `RELAY_TMS_API_KEY` in the ignored development env. Use a separately migrated host database. Run `python -m relay_ndr.services.poll_tms --pages 2` for a bounded check. Omitting the limit traverses all open pages. Only one process should use a given key at a time. Allow a minute between independent runs with the same key to avoid overlapping rolling windows. Reuse a tenant and poll from page one to capture changes.
 
-All overlays disable model calls and omit provider keys. Review uses a local classifier and verifies confirmed actions through an in-process simulation. The sandbox evaluator handles explicit selections and structured fields locally and asks for clarification or escalates uncertain turns when inference is unavailable. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
+Review sessions use the deterministic classifier. Only the standalone evaluator API or the review project's evaluator-api receives the dedicated Groq settings. Keep the defaults until inference has explicit authorization. In the ignored release environment, map the approved credential to `RELAY_EVAL_GROQ_API_KEY`, set `RELAY_EVAL_GROQ_ENABLED=true` and supply `RELAY_EVAL_GROQ_MAX_STARTS` from 1 through 100. This is a lifetime cumulative ceiling for this evaluator database. Approval for N additional starts means setting the ceiling to current starts plus N, subject to the upper bound. Restarts retain counts. Restore from a backup with inference disabled and reconcile usage before re-enabling. The gate reads process environment only.
+
+Inspect aggregate counters with `dc exec -T evaluator-api python -m relay_ndr.services.evaluator_agent` (service `api` for the standalone evaluator). A missing key or zero ceiling with the gate enabled fails startup. Spacing is at least 16 seconds via `RELAY_EVAL_GROQ_SPACING_SECONDS`. Unsuccessful or interrupted attempts impose a minimum 60-second cooldown from reservation. Admission failures take the existing clarification or handoff path. See [evaluation](EVALUATION.md).
+
+### Private single-tenant automation
+
+Use `compose.production.yaml` plus `compose.automation.yaml` in a separate project with its own database and a private loopback port. Supply an operations-only `RELAY_AUTOMATION_TMS_KEY`, an independent operator bearer and `RELAY_FRONTEND_SOURCE` equal to the existing Dellivery source alias (dellivery- followed by the lowercase SHA-256 hex digest of that credential). The overlay enables polling, eligibility checks, chat history, reminder and handoff processing immediately. Start only against an authorized tenant. `RELAY_AUTOMATION_WRITES` defaults to false. Enabling it dispatches existing eligible confirmed commands as well as new ones. Review pending work before enabling. Use one API process per tenant and avoid competing pollers. The rolling rate window is process-local. Wait out the previous 60-second window on restart when required. The sample and evaluator projects exclude this operations key.
 
 ## Health, backups and recovery
 

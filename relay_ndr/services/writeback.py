@@ -18,6 +18,7 @@ from relay_ndr.domain.recovery import (
     WriteOutcome,
     commands,
 )
+from relay_ndr.persistence.chat import Contact, Conversation
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 
@@ -81,7 +82,7 @@ class Claim:
     state: State
 
 
-def _claim(engine: Engine | Connection, key: UUID) -> Claim | State:
+def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False) -> Claim | State:
     with Session(engine) as db, db.begin():
         row = db.get(LedgerEntry, key, with_for_update=True)
         if row is None:
@@ -92,6 +93,16 @@ def _claim(engine: Engine | Connection, key: UUID) -> Claim | State:
             return state
         token = uuid4()
         if state in (State.QUEUED, State.RETRY_WRITE):
+            if verify_only:
+                return state
+            # STOP cancels unsent work. Ambiguous sends still require read-back.
+            if row.command["kind"] != "opt_out" and db.scalar(
+                select(Contact.stopped)
+                .join(Conversation)
+                .where(Conversation.source == row.source, Conversation.ndr_id == row.ndr_id)
+            ):
+                _transition(db, row, State.REJECTED, "contact_suppressed")
+                return State.REJECTED
             row.writes += 1
             state, reason = State.SENDING, "dispatch_claimed"
         else:
@@ -139,9 +150,11 @@ def _finish(engine: Engine | Connection, claim: Claim, outcome: WriteOutcome | E
         return state
 
 
-def advance(engine: Engine | Connection, key: UUID, adapter: WriteAdapter) -> State:
+def advance(
+    engine: Engine | Connection, key: UUID, adapter: WriteAdapter, *, verify_only: bool = False
+) -> State:
     """Perform at most one external action. Loss of this worker leaves a recoverable claim."""
-    claim = _claim(engine, key)
+    claim = _claim(engine, key, verify_only=verify_only)
     if isinstance(claim, State):
         return claim
     if claim.state is State.SENDING:

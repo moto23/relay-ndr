@@ -254,3 +254,196 @@ async def test_real_router_with_controlled_wire(tenants, monkeypatch, action, ca
             assert path.endswith("/rto")
         else:
             assert path.endswith("/reattempt") and body["date"] == str(day)
+
+
+def test_operations_ingest_remind_and_handoff(tenants):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.automation import Operations, maintain
+
+    engine, a, b = tenants
+    service = evaluation.sandbox_runtime(engine).service
+    now = service.clock()
+    service.clock = lambda: now
+    with pytest.raises(ValueError):
+        Operations(service, a.client, b.client.source, False)
+    ops = Operations(service, a.client, a.client.source, False)
+    asyncio.run(ops.ingest())
+    asyncio.run(ops.prepare())
+    asyncio.run(ops.ingest())
+    asyncio.run(ops.prepare())
+    with Session(engine) as db:
+        chat_id = db.scalars(
+            select(Conversation.id).where(Conversation.source == a.client.source)
+        ).one()
+    assert len(service.history(chat_id)) == 1
+    now += timedelta(minutes=31)
+    maintain(service, client=b.client)
+    assert len(service.history(chat_id)) == 1
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: maintain(service, client=a.client), range(2)))
+    assert len(service.history(chat_id)) == 2
+    now += timedelta(minutes=31)
+    asyncio.run(ops.reconcile())
+    with Session(engine) as db:
+        assert db.get_one(Conversation, chat_id).stage == "handoff"
+    assert len(service.history(chat_id)) == 2
+    assert not a.writes and not b.requests
+
+
+@pytest.mark.parametrize("stop", [False, True])
+def test_operations_recovery_after_restart_and_stop(tenants, stop):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.automation import Operations, maintain
+
+    engine, a, b = tenants
+    a.reason = "COD_NOT_READY"
+    service = evaluation.sandbox_runtime(engine).service
+    ops = Operations(service, a.client, a.client.source, False)
+    asyncio.run(ops.ingest())
+    asyncio.run(ops.prepare())
+    with Session(engine) as db:
+        chat_id = db.scalars(
+            select(Conversation.id).where(Conversation.source == a.client.source)
+        ).one()
+    service.receive(chat_id, uuid4(), "pay online")
+    maintain(service, client=a.client, writes=True)
+    assert not a.writes
+    service.receive(chat_id, uuid4(), "yes")
+    if stop:
+        service.receive(chat_id, uuid4(), "STOP")
+    asyncio.run(ops.reconcile())
+    maintain(service, client=b.client, writes=True)
+    assert not a.writes and not b.requests
+    a.lost = True
+    for _ in range(5):
+        restarted = evaluation.sandbox_runtime(engine).service
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(
+                pool.map(
+                    lambda _, service=restarted: maintain(service, client=a.client, writes=True),
+                    range(2),
+                )
+            )
+    assert len(a.writes) == 1
+    assert a.writes[0][1].endswith("/opt-out" if stop else "/payment-mode")
+    with Session(engine) as db:
+        chat = db.get_one(Conversation, chat_id)
+        assert chat.stage == ("stopped" if stop else "verified")
+        assert db.get_one(LedgerEntry, chat.operation).state == "verified"
+
+
+def test_bound_evaluator_recovery_and_expiry(tenants, monkeypatch):
+    from dataclasses import replace
+
+    from relay_ndr.services.automation import maintain
+
+    engine, a, b = tenants
+    a.reason = "COD_NOT_READY"
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    runtime = evaluation.sandbox_runtime(engine)
+    session, _ = runtime.open("parcel", a.key)
+    binding = runtime.sessions[session]
+    for turn in ("pay online", "yes"):
+        runtime.service.receive(binding.chat_id, uuid4(), turn)
+    runtime.sessions[session] = replace(binding, expires=0)
+    maintain(runtime.service, bindings=runtime.active_bindings())
+    assert not a.writes
+    runtime.open("parcel", a.key)
+    for _ in range(3):
+        maintain(runtime.service, bindings=runtime.active_bindings())
+    assert len(a.writes) == 1 and not b.requests
+
+
+def test_expired_evaluator_timers_survive_restart(tenants, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.automation import maintain
+
+    engine, a, b = tenants
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    runtime = evaluation.sandbox_runtime(engine)
+    session, _ = runtime.open("parcel", a.key)
+    chat_id = runtime.sessions[session].chat_id
+    restarted = evaluation.sandbox_runtime(engine)
+    now = restarted.service.clock()
+    restarted.service.clock = lambda: now
+    for _ in range(3):
+        now += timedelta(minutes=31)
+        maintain(restarted.service, bindings=restarted.active_bindings())
+    assert len(restarted.service.history(chat_id)) == 2
+    with Session(engine) as db:
+        assert db.get_one(Conversation, chat_id).stage == "handoff"
+    assert not a.writes and not b.requests
+
+
+def test_closed_shipment_reopen_reconciles_lost_success(tenants, monkeypatch):
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.writeback import advance
+
+    engine, a, b = tenants
+    a.lost = True
+    clients = {a.key.get_secret_value(): a.client, b.key.get_secret_value(): b.client}
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: clients[key.get_secret_value()])
+    runtime = evaluation.sandbox_runtime(engine)
+    session, _ = runtime.open("parcel", a.key)
+    binding = runtime.sessions[session]
+    for text in ("i refuse delivery", "yes"):
+        runtime.service.receive(binding.chat_id, uuid4(), text)
+    with Session(engine) as db:
+        key = db.get_one(Conversation, binding.chat_id).operation
+    assert advance(engine, key, binding.writer, verify_only=True) == "queued"
+    assert not a.writes
+    assert advance(engine, key, binding.writer) == "check"
+    restarted = evaluation.sandbox_runtime(engine)
+    restarted.open("parcel", b.key)
+    with Session(engine) as db:
+        assert db.get_one(LedgerEntry, key).state == "check"
+    with pytest.raises(HTTPException) as caught:
+        restarted.open("parcel", a.key)
+    assert caught.value.status_code == 409
+    with Session(engine) as db:
+        assert db.get_one(LedgerEntry, key).state == "verified"
+    assert len(a.writes) == 1 and not b.writes
+
+
+@pytest.mark.anyio
+async def test_automation_lifespan_gates_and_launch(tenants, monkeypatch):
+    from relay_ndr import main
+    from relay_ndr.services.automation import Operations
+
+    _, a, _ = tenants
+    monkeypatch.setenv("RELAY_FRONTEND_MODE", "live")
+    monkeypatch.setenv("RELAY_FRONTEND_SOURCE", a.client.source)
+    monkeypatch.setenv("RELAY_AUTOMATION_ENABLED", "true")
+    monkeypatch.setenv("RELAY_AUTOMATION_TMS_KEY", a.key.get_secret_value())
+    monkeypatch.setenv("RELAY_AUTOMATION_WRITES", "false")
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "false")
+    monkeypatch.setattr(main, "Dellivery", lambda key: a.client)
+    jobs = []
+
+    def observe(name):
+        async def invoked(self):
+            assert self.client is a.client and not self.writes
+            jobs.append(name)
+
+        return invoked
+
+    for name in ("ingest", "prepare", "reconcile"):
+        monkeypatch.setattr(Operations, name, observe(name))
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        await asyncio.sleep(0)
+        assert set(jobs) == {"ingest", "prepare", "reconcile"}
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    app = create_app()
+    with pytest.raises(ValueError, match="dedicated live operations"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("Mixed runtime must fail closed")

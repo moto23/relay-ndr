@@ -1,5 +1,6 @@
 """Shared customer/evaluator workflow. Transport delivery and TMS dispatch are independent."""
 
+import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -32,7 +33,13 @@ from relay_ndr.domain.chat import (
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
-from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
+from relay_ndr.persistence.chat import (
+    AddressSnapshot,
+    ChatTurn,
+    Contact,
+    Conversation,
+    EvaluationChat,
+)
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.writeback import submit_in_session
 
@@ -222,6 +229,8 @@ class ConversationService:
         reason: str,
         preferred: Language,
         policy: BrandPolicy,
+        *,
+        evaluation: bool = False,
     ) -> tuple[UUID, list[str]]:
         if reason not in REASONS:
             raise ValueError("Unknown NDR reason")
@@ -263,7 +272,13 @@ class ConversationService:
                 ).one()
                 if existing.contact_ref != contact_ref:
                     raise ValueError("Conversation contact mismatch")
+                if evaluation:
+                    db.execute(
+                        insert(EvaluationChat).values(chat_id=existing.id).on_conflict_do_nothing()
+                    )
                 return existing.id, []
+            if evaluation:
+                db.add(EvaluationChat(chat_id=identity))
             if contact.stopped:
                 return identity, []
             opening = say(policy.tone, lang) + " " + say(reason, lang)
@@ -376,6 +391,7 @@ class ConversationService:
             except Exception:
                 serviceable = None
         result = None
+        provenance = "local"
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
             result = explicit_request(clean, stage, lang, self._today())
@@ -384,7 +400,9 @@ class ConversationService:
                 try:
                     prediction = self.agent.interpret(masked=masked, stage=stage, language=lang)
                     result = grounded_prediction(prediction, stage, masked, lang)
+                    provenance = "classifier" if result == prediction else "policy_override"
                 except AgentUnavailable:
+                    provenance = "unavailable"
                     result = None
         with Session(self.engine) as db, db.begin():
             row, contact = self._locked(db, chat_id)
@@ -451,6 +469,7 @@ class ConversationService:
                     msg = say("help", row.language)
             else:
                 msg = self._collect(row, policy, result, text)
+            logging.getLogger("uvicorn.error.recovery").info("turn_decision origin=%s", provenance)
             db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg))
             return [msg] if msg else []
 

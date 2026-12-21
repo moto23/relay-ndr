@@ -1,5 +1,16 @@
 # Implementation progress
 
+## Phase 7B.1 - Evaluator inference and unattended processing - 2026-12-21
+
+The evaluator previously inherited the general agent configuration outside Compose. The release overlays disabled inference, polling required a CLI invocation, and no lifespan job drove case deadlines or outstanding ledger operations. Added isolated Groq admission, aggregate accounting and decision provenance, dedicated operations polling, source-bound dispatch and evaluator maintenance. Timer ownership persists beyond the one-hour evaluator session. Reopening with the original tenant can reconcile a closed shipment by read-back. See [architecture](../ARCHITECTURE.md), [operator gates](DEPLOYMENT.md) and [post-fix plan](EVALUATION.md).
+
+- On disposable PostgreSQL, Alembic upgraded to `0006_eval_inference`, downgraded to `0005_frontend_access`, upgraded again and passed `alembic check`. Ruff check and format check passed.
+- `python -m pytest -q -p no:cacheprovider` with PostgreSQL enabled passed all 129 tests on a fresh database. A prior repeat on a used test database had 128 passes and one failure. The demo flow expected an open COD case that an earlier run had submitted. Use a fresh test database for this stateful fixture.
+- Controlled HTTP tests covered quota, transient, permanent and timeout behavior, masked injection, policy overrides and accounting. Concurrent callers shared a single start. Operations tests covered duplicate ingestion, competing processors, STOP, reminder and handoff, recovery after restart and cross-tenant isolation. The evaluator contract tests used the real FastAPI routes with fixture TMS.
+- Validated the four Compose overlays with generated placeholders. Built the isolated release on loopback port 18071, ran `deploy/smoke.py review` successfully and observed zero provider reservations via the aggregate CLI. Frontend source remained at `bf16dbc`.
+- Live provider evaluation awaits authorization. The new scheduler used fixture TMS only. Carrier production access, outbound messaging and voice remain pending.
+
+
 ## Phase 7A.5 · Glass and motion · 2026-12-21
 
 Polished baseline `d138fc4` with 320 ms navbar compression, a single five-stage illustrated re-attempt, and a scroll-linked journey with a static fallback. Reviewer shipment names now use a display-only alias. The metrics animate on value changes. The chat composer has an explicit focus ring and native dialogs enter with the same motion as operations pages.

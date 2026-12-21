@@ -73,13 +73,18 @@ class ShipmentWriter:
             return "rto", {"reason": "Customer refused delivery"}
         return "opt-out", {}
 
-    def apply(self, op: Operation) -> WriteOutcome:
+    def apply(self, op: Operation, *, current: Shipment | None = None) -> WriteOutcome:
         action, body = self._payload(op)
-        return asyncio.run(self._dispatch(op, action, body))
+        return asyncio.run(self._dispatch(op, action, body, current))
 
-    async def _dispatch(self, op: Operation, action: str, body: dict) -> WriteOutcome:
+    async def _dispatch(
+        self, op: Operation, action: str, body: dict, current: Shipment | None
+    ) -> WriteOutcome:
         try:
-            current = await self.client.shipment(self.awb)
+            if current is None:
+                current = await self.client.shipment(self.awb)
+            if current.awb != self.awb:
+                return WriteOutcome.DEFINITELY_REJECTED
             if action == "address":
                 if current.address.city != self.city or not await self.client.serviceable(
                     body["pincode"]
@@ -101,9 +106,9 @@ class ShipmentWriter:
             return WriteOutcome.DEFINITELY_REJECTED
         return await self.client.send(op, action, body)
 
-    def verify(self, op: Operation) -> Evidence:
+    def verify(self, op: Operation, *, current: Shipment | None = None) -> Evidence:
         _, body = self._payload(op)
-        return matches(asyncio.run(self.client.shipment(self.awb)), op, body)
+        return matches(current or asyncio.run(self.client.shipment(self.awb)), op, body)
 
 
 def pilot_policy(brand: str) -> BrandPolicy:

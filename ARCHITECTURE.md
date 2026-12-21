@@ -2,7 +2,7 @@
 
 ## Single-host deployment
 
-The [release stack](docs/DEPLOYMENT.md) serves the compiled React application from unprivileged Nginx. Browsers use same-origin paths. Nginx publishes only loopback HTTP by default or a configured TLS socket. It routes explicitly allowed paths to one non-root Uvicorn process. The proxy and database use separate private networks. The API joins both. The evaluator overlay adds outbound network access to reach the official TMS. Only PostgreSQL mounts durable application storage.
+The [release stack](docs/DEPLOYMENT.md) serves the compiled React application from unprivileged Nginx. Browsers use same-origin paths. Nginx publishes only loopback HTTP by default or a configured TLS socket. It routes explicitly allowed paths to one non-root Uvicorn process. The proxy and database use separate private networks. The API joins both. The evaluator and dedicated operations overlays grant outbound network access to their respective APIs. Only PostgreSQL mounts durable application storage.
 
 PostgreSQL initializes a non-superuser database owner. A separate Alembic job upgrades the public schema after database health succeeds. Compose starts FastAPI only after a successful migration and waits for a real database query before starting the proxy. Demo startup additionally creates and seeds its isolated schema idempotently. Health probes do not prove upstream availability. The host remains a single failure domain.
 
@@ -10,6 +10,7 @@ PostgreSQL initializes a non-superuser database owner. A separate Alembic job up
 | --- | --- | --- |
 | Demo | SPA, operations and customer API, health | Dedicated volume and synthetic schema, scoped bearer credentials, deterministic classifier, no dispatcher |
 | Evaluator | Two evaluator POST paths and health | Separate project and volume, no frontend tokens or demo runtime. A tenant-bound adapter verifies each write against the sandbox. Session bindings are process-local. |
+| Private operations | Authenticated operations and case-scoped chat | Single configured source, independent storage and explicit permission to dispatch confirmed commands |
 
 ## Package boundaries
 
@@ -33,4 +34,10 @@ Phase 2 implements a transport and paginated ingestion service with one database
 3. Persist the confirmed intent and a stable idempotency key before attempting a TMS mutation. Reconcile ambiguous responses against verified upstream capabilities and append the result to the shipment timeline.
 4. Read the conversation, shipment timeline and metrics from application state in the operations console. Evaluation calls enter the same workflow through a gated API and complete relevant write-backs synchronously.
 
-Keep external calls outside database transactions. Define durable claims and concurrency rules before running multiple workers. Live messaging, production identity, pilot policy and external messaging consent remain pending. The production Compose overlays intentionally disable external inference.
+## Runtime automation
+
+One Uvicorn process per project owns the periodic tasks and the per-key TMS limiter. Private operations polls open event identities every five minutes and prepares up to four missing conversations per 30-second cycle. It checks current NDR identity, status and suppression before recording an opening. The cursor only rotates candidate selection. PostgreSQL uniqueness and contact locks make replay safe. API chat exposes recorded turns. External messaging and voice require a consent-aware channel adapter.
+
+Every ten seconds the scheduler selects up to 100 deadlines and 25 pending operations. Contact and chat locks guard the single reminder and subsequent handoff. Evaluator timer ownership is stored separately from the expiring in-memory session. Outbound writes require a current evaluator binding or the explicitly enabled operations writer matching the configured source. Operations reconstructs shipment bindings from the trusted credential. Ledger claims commit before HTTP, and expired send leases enter verification. STOP suppresses pending unsent work. Ambiguous sends still require reconciliation. A same-tenant evaluator reopening can read back an outstanding send even after the shipment closes. Unbound evaluator work waits for credentials. All intervals are delays after a cycle finishes.
+
+The isolated evaluator uses local rules first. Explicitly enabled Groq can interpret masked ambiguity. PostgreSQL serializes cumulative budget reservations before HTTP. Failure or process loss consumes the reservation. Validation, policy and confirmation remain in the shared workflow. See [deployment](docs/DEPLOYMENT.md) for the gates and [evaluation](docs/EVALUATION.md) for cost accounting.

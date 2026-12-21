@@ -94,3 +94,23 @@ The smoke used the same v1.1 sample and Monday anchor. Three direct probes sent 
 | Tamil refusal | refusal, ta | Model-assisted proposal, explicit confirmation and fixture-verified RTO | 298 / 135 |
 
 All four classifications were consistent with the intended actions. All returned HTTP 200 with complete validated output. The 400 did not recur. Four starts consumed the entire authorization, spaced at least 16 seconds apart with 256 completion tokens per call, zero retries and no fallback. **1,188 input and 378 completion tokens** cost an estimated **US$0.00033804** at [Groq list rates](https://console.groq.com/docs/model/openai/gpt-oss-20b). Billing settlement is unknown. This diagnostic sample has no Hindi probe, includes only one model-assisted workflow and does not update the earlier 16-case live score. No live recovery cost can be inferred.
+
+
+## Phase 7B.1 runtime evidence and proposed post-fix batch
+
+The evaluator uses a separate opt-in Groq gate described in [deployment](DEPLOYMENT.md). The selected model is `openai/gpt-oss-20b`. Local decisions run first. One masked classification is allowed per ambiguous turn, with 80 words, 2,048 masked bytes, 256 completion tokens, a 3-second connect timeout and 8-second HTTP phase timeouts. The cumulative request ceiling is the hard traffic budget. Token charges depend on actual usage. Admission is shared across sessions and persists across process restarts. One tenant can exhaust the shared allowance.
+
+The operator-only CLI reads aggregate reservations, outcome counts, reported prompt and completion tokens, and estimated USD. It uses the existing planning rates of $0.17 and $0.36 per million tokens. A crash, missing usage or rejected request consumes a start. Missing usage makes the overall cost unknown. Validated denotes a schema-valid classifier result. Conversation logs identify local decisions, classifier use, policy overrides and unavailable inference without retaining text in logs. Verification and final delivery are separate milestones.
+
+| Evidence | Scope |
+| --- | --- |
+| Offline | The earlier 300-case replay and the two gold-policy conflicts above remain the baseline. |
+| Controlled HTTP and PostgreSQL | This phase tested masked input, policy overrides, outage fallback, cooldowns, concurrent reservations, restart recovery, STOP, reminder and handoff behavior. A synthetic 100-input, 45-output usage response yields $0.0000332 in the accounting test. |
+| Live provider | The four historical probes above remain the latest live evidence. This phase's release smoke recorded zero starts. |
+| Live TMS | Prior sandbox evidence is recorded above. New worker checks used controlled responses, including a committed write with a lost acknowledgement. |
+
+### Proposed authorization boundary
+
+Use the same 16-case stratified Monday sample for comparability, with four conversations per language. Rotate the order across English, Hindi, Hinglish and Tamil. Allow at most two real ambiguous-turn classifications per language and eight starts total. Exercise the shared workflow with fixture TMS only. Do not force deterministic turns through inference. Preserve gold solely for scoring, and report any language with zero provider calls as uncovered. Keep STOP suppression and Sunday restrictions even when gold conflicts.
+
+Before dispatch, obtain one explicit approval for the batch, enforce the eight-start and language limits in the driver, and check account quota. The historical CLI's 48-start guard alone exceeds this proposal. Space starts at least 16 seconds apart, disable retries and provider switching, and stop traffic at the first provider error. With 1,500 estimated input tokens per request, plan for 12,000 input tokens and at most 2,048 completion tokens, about $0.00278 at the recorded rates. Report action and exact matches over all 16, assisted-case counts, failures by language and reason, latency, missing usage and metered cost per fixture-verified recovery. Exclude opt-out and RTO. A zero recovery denominator makes the ratio unavailable.

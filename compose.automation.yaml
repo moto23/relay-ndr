@@ -1,0 +1,18 @@
+# Dedicated private operations stack. Use only with compose.production.yaml.
+name: relay-operations
+services:
+  api:
+    networks: [egress]
+    environment:
+      RELAY_EVAL_ENABLED: "false"
+      RELAY_FRONTEND_MODE: live
+      RELAY_FRONTEND_SOURCE: ${RELAY_FRONTEND_SOURCE:?Set the authorized source fingerprint}
+      RELAY_FRONTEND_OPERATOR_TOKEN: ${RELAY_FRONTEND_OPERATOR_TOKEN:?Set an operator token}
+      RELAY_AUTOMATION_ENABLED: "true"
+      RELAY_AUTOMATION_WRITES: ${RELAY_AUTOMATION_WRITES:-false}
+      RELAY_AUTOMATION_TMS_KEY: ${RELAY_AUTOMATION_TMS_KEY:?Set an authorized operations key}
+  web:
+    volumes:
+      - ./deploy/demo.conf:/etc/nginx/routes.conf:ro
+networks:
+  egress: {}

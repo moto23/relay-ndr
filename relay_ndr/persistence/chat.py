@@ -60,3 +60,12 @@ class AddressSnapshot(Base):
     line: Mapped[str]
     landmark: Mapped[str]
     pincode: Mapped[str]
+
+
+class EvaluationChat(Base):
+    """Local timer ownership survives expiry. Session capabilities stay in memory."""
+
+    __tablename__ = "evaluation_chat"
+    chat_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversation.id", ondelete="CASCADE"), primary_key=True
+    )

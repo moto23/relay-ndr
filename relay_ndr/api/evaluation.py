@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, Language
@@ -20,10 +20,12 @@ from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import TERMINAL, State, WriteAdapter
 from relay_ndr.integrations.dellivery import Dellivery
 from relay_ndr.integrations.tms import TmsReadError
-from relay_ndr.persistence.chat import Conversation
+from relay_ndr.persistence.chat import Contact, Conversation, EvaluationChat
+from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import store_page
 from relay_ndr.services.conversations import REASONS, ConversationService, RetryTurn
 from relay_ndr.services.dellivery import ShipmentWriter, pilot_policy
+from relay_ndr.services.evaluator_agent import evaluator_agent
 from relay_ndr.services.writeback import advance
 
 
@@ -61,6 +63,12 @@ class EvaluationRuntime:
         self.sessions: dict[UUID, Binding] = {}
         self.lock = Lock()
 
+    def active_bindings(self) -> dict[UUID, Binding]:
+        with self.lock:
+            now = monotonic()
+            self.sessions = {k: b for k, b in self.sessions.items() if b.expires > now}
+            return {b.chat_id: b for b in self.sessions.values()}
+
     def open(self, awb: str, key: SecretStr) -> tuple[UUID, list[str]]:
         shipment = self.resolve(awb, key)
         with self.lock:
@@ -74,6 +82,7 @@ class EvaluationRuntime:
                 shipment.reason,
                 shipment.language,
                 shipment.policy,
+                evaluation=True,
             )
             session_id = uuid4()
             self.sessions[session_id] = Binding(
@@ -107,8 +116,13 @@ class EvaluationRuntime:
                 if state is State.VERIFIED:
                     notice = self.service.verified_update(binding.chat_id)
                     # A repeated confirmation gets the same verified response.
-                    if not notice and stage == "verified" and messages == [say("queued", language)]:
-                        notice = [say("verified", language)]
+                    if not notice and messages == [say("queued", language)]:
+                        with Session(self.service.engine) as db:
+                            current = db.get_one(Conversation, binding.chat_id)
+                            if db.get_one(Contact, (current.source, current.contact_ref)).stopped:
+                                return []
+                            if current.stage == "verified" and current.operation == operation:
+                                notice = [say("verified", language)]
                     messages += notice
                     break
                 if state in TERMINAL:
@@ -122,6 +136,7 @@ class EvaluationRuntime:
 def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
     service = ConversationService(
         engine,
+        agent=evaluator_agent(engine),
         reminder_delay=timedelta(minutes=30),
         handoff_delay=timedelta(minutes=30),
     )
@@ -129,8 +144,26 @@ def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
     def resolve(awb: str, key: SecretStr) -> EvaluationShipment:
         try:
             client = Dellivery(key)
-            event = asyncio.run(client.event(awb))
             shipment = asyncio.run(client.shipment(awb))
+            writer = ShipmentWriter(engine, client, shipment)
+            # A lost acknowledgement can close the upstream NDR. Reconcile with
+            # the newly supplied tenant credential before testing eligibility.
+            with Session(engine) as db:
+                pending = db.execute(
+                    select(Conversation.id, LedgerEntry.key)
+                    .join(EvaluationChat, EvaluationChat.chat_id == Conversation.id)
+                    .join(LedgerEntry, Conversation.operation == LedgerEntry.key)
+                    .where(
+                        Conversation.source == client.source,
+                        LedgerEntry.source == client.source,
+                        LedgerEntry.ndr_id == Conversation.ndr_id,
+                        LedgerEntry.awb == awb,
+                        LedgerEntry.state.in_([State.CHECK, State.VERIFYING, State.SENDING]),
+                    )
+                ).one_or_none()
+            if pending and advance(engine, pending.key, writer, verify_only=True) == State.VERIFIED:
+                service.verified_update(pending.id)
+            event = asyncio.run(client.event(awb))
         except TmsReadError as exc:
             code = exc.status if exc.status in (401, 403, 404, 429) else 503
             raise HTTPException(code, "TMS shipment unavailable") from None
@@ -142,7 +175,6 @@ def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
             store_page(engine, client.source, [event])
         except ValueError:
             raise HTTPException(409, "Shipment identity changed") from None
-        writer = ShipmentWriter(engine, client, shipment)
         return EvaluationShipment(
             client.source,
             event.ndr_id,
