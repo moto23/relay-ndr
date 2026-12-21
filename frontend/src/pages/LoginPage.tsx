@@ -69,7 +69,7 @@ export function LoginPage() {
 
     const cleaned = tokenInput.trim();
     if (!cleaned) {
-      setFieldError("Paste an operations bearer token before signing in.");
+      setFieldError("Enter your access token to sign in.");
       return;
     }
 
@@ -83,7 +83,7 @@ export function LoginPage() {
         setAuthError(
           new ApiError(
             401,
-            "The supplied bearer token was rejected by /api/frontend/identity.",
+            "Check your access token and try again.",
           ),
         );
       } else {
@@ -121,7 +121,7 @@ export function LoginPage() {
               Operator sign in
             </h1>
             <p className="text-xs text-ink-secondary">
-              Access your assigned RelayNDR operations source
+              Access your operations workspace
             </p>
           </div>
         </div>
@@ -131,7 +131,7 @@ export function LoginPage() {
           className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-6 shadow-[var(--shadow-surface)]"
         >
           <h2 id="signin-heading" className="sr-only">
-            Sign in with operations bearer token
+            Operations access
           </h2>
 
           {authError ? <ErrorBanner error={authError} className="mb-4" /> : null}
@@ -143,7 +143,7 @@ export function LoginPage() {
                 className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-primary"
               >
                 <KeyRound className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.85} aria-hidden="true" />
-                <span>Operations bearer token</span>
+                <span>Access token</span>
               </label>
               <div className="relative">
                 <input
@@ -161,7 +161,7 @@ export function LoginPage() {
                   aria-describedby={
                     fieldError ? "ops-token-error ops-token-help" : "ops-token-help"
                   }
-                  placeholder="Minimum 32-character bearer token"
+                  placeholder="Enter your access token"
                   className="h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3.5 pe-10 font-mono text-base text-ink-primary placeholder:font-sans placeholder:text-ink-muted focus:border-accent sm:text-sm"
                 />
                 <button
@@ -210,7 +210,7 @@ export function LoginPage() {
             <div className="mt-5 border-t border-border-subtle pt-4">
               <div className="flex flex-col gap-2">
                 <p className="text-xs text-ink-secondary">
-                  Reviewing without credentials?
+                  Try the sample workspace
                 </p>
                 <Button
                   variant="secondary"
@@ -224,9 +224,6 @@ export function LoginPage() {
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                   ) : null}
                 </Button>
-                <p className="text-[0.6875rem] text-ink-muted">
-                  Sample workspace — no real shipments are affected.
-                </p>
               </div>
             </div>
           ) : null}

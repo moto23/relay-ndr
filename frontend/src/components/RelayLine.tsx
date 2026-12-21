@@ -113,7 +113,7 @@ const ILLUSTRATIVE_STAGES: StageSpec[] = [
   {
     id: "writeback",
     label: "TMS write-back",
-    shortLabel: "Write-back",
+    shortLabel: "Update",
     tone: "amber",
     state: "done",
     icon: "writeback",
@@ -174,7 +174,7 @@ function deriveStatusStages(
     {
       id: "writeback",
       label: "TMS write-back",
-      shortLabel: "Write-back",
+      shortLabel: "Update",
       tone: "muted",
       state: "upcoming",
       icon: "writeback",

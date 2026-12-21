@@ -12,14 +12,11 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.16",
-    "@types/three": "^0.187.0",
     "lucide-react": "^0.469.0",
     "motion": "^12.0.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.1.1",
-    "recharts": "^2.15.0",
-    "three": "^0.188.0"
+    "react-router-dom": "^7.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

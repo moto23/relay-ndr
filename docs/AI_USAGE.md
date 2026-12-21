@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7A.4 - 2026-12-21
+
+Codex reviewed the existing product in Chrome, applied the local Impeccable and better-design guidance, and implemented the frontend refinement. The reference sites informed design principles only. No suitable local logistics photography was available, so Codex authored a fictional SVG street map. No third-party artwork was copied. Codex inspected screenshots and ran the [checks in progress](PROGRESS.md) with isolated synthetic cases. No external TMS writes, billable inference, remote push or deployment occurred. The user retains visual approval.
+
 ## Phase 7A.3 · 2026-12-21
 
 Antigravity built the public scrollable RelayNDR website at `/`, separated operator authentication to `/login` and the authenticated dashboard to `/console`, added a lazy-loaded Three.js hero scene with isometric SVG fallback, applied Impeccable and `better-*` design guidance, rebuilt the `relay-phase7a2-review` web container on `http://127.0.0.1:8081/`, and verified top-to-bottom desktop and mobile views via Chrome CDP against the real FastAPI/PostgreSQL review stack. Reference research used web summaries for Terminal Industries / REJOUICE and Madar / Vide Infra (live browser browsing was unavailable in this session). No backend changes, live TMS writes, billable AI calls, commits, or deployments occurred. See [progress](PROGRESS.md).

@@ -1,3 +1,4 @@
+import { ChatChooser } from "../components/ChatChooser";
 import {
   useCallback,
   useEffect,
@@ -131,7 +132,7 @@ export function CustomerChatPage() {
     const cleanedToken = tokenInput.trim();
 
     if (!cleanedCase || !isValidUuid(cleanedCase)) {
-      setEntryError("Enter a valid shipment case UUID.");
+      setEntryError("Enter a valid case ID.");
       return;
     }
     if (!cleanedToken) {
@@ -152,7 +153,7 @@ export function CustomerChatPage() {
       if (err instanceof ApiError) {
         if (err.status === 404) {
           setEntryError(
-            "Session unavailable. Check the case UUID and confirm the token has not been rotated.",
+            "Session unavailable. Check your case ID and use the latest access token.",
           );
         } else {
           setEntryError(`${err.detail} ${err.recovery}`);
@@ -262,7 +263,7 @@ export function CustomerChatPage() {
     setPending((prev) => prev.filter((m) => m.key !== key));
   }
 
-  // Entry gate when no in-memory customer token is available for routeCaseId.
+  if (identity && !customerToken) return <ChatChooser />;
   if (!routeCaseId || !customerToken) {
     return (
       <div className="entrance-lighting flex min-h-dvh flex-col justify-center px-4 py-10 sm:px-6">
@@ -275,22 +276,22 @@ export function CustomerChatPage() {
                   Delivery support chat
                 </h1>
                 <p className="text-xs text-ink-secondary">
-                  Shipment-scoped recovery session
+                  Private shipment conversation
                 </p>
               </div>
             </div>
             <Link
-              to={identity ? `/workspace${routeCaseId ? `/${routeCaseId}` : ""}` : "/login"}
+              to="/login"
               className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary hover:text-ink-primary"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>{identity ? "Workspace" : "Ops login"}</span>
+              <span>Sign in</span>
             </Link>
           </div>
 
           <section className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-6 shadow-[var(--shadow-surface)]">
             <p className="mb-4 text-sm leading-relaxed text-ink-secondary">
-              Enter the shipment case UUID and access token provided by your delivery team. Both remain in memory only.
+              Enter the details your delivery team shared with you.
             </p>
 
             {entryError ? (
@@ -309,7 +310,7 @@ export function CustomerChatPage() {
                   htmlFor="chat-case-id"
                   className="mb-1.5 block text-sm font-medium text-ink-primary"
                 >
-                  Shipment case UUID
+                  Case ID
                 </label>
                 <input
                   id="chat-case-id"
@@ -321,7 +322,7 @@ export function CustomerChatPage() {
                     setCaseInput(e.target.value);
                     if (entryError) setEntryError(null);
                   }}
-                  placeholder="00000000-0000-0000-0000-000000000000"
+                  placeholder="Paste your case ID"
                   className="h-11 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3.5 font-mono text-base text-ink-primary placeholder:text-ink-muted focus:border-accent sm:text-sm"
                 />
               </div>
@@ -345,7 +346,7 @@ export function CustomerChatPage() {
                       setTokenInput(e.target.value);
                       if (entryError) setEntryError(null);
                     }}
-                    placeholder="Paste shipment-scoped token"
+                    placeholder="Paste your access token"
                     className="h-11 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-3.5 pe-11 font-mono text-base text-ink-primary placeholder:font-sans placeholder:text-ink-muted focus:border-accent sm:text-sm"
                   />
                   <button
@@ -364,7 +365,7 @@ export function CustomerChatPage() {
                 <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-muted">
                   <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>
-                    Never shared in URLs or stored across reloads. Issuing a new token from the workspace rotates any older one.
+                    Use the latest token. Reloading this page clears your access.
                   </span>
                 </p>
               </div>
@@ -400,18 +401,18 @@ export function CustomerChatPage() {
                 <ArrowLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </Link>
             ) : null}
-            <BrandMark size={30} />
+            <span className="hidden min-[380px]:inline-flex"><BrandMark size={30} /></span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-sm font-semibold text-ink-primary">
                   RelayNDR Support
                 </h1>
-                {chatData ? <ModeBadge demo={chatData.demo} compact /> : null}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                <span className="font-mono" title={routeCaseId}>
+                {chatData ? <ModeBadge demo={chatData.demo} compact /> : null}
+                {!chatData?.demo && <span className="font-mono" title={routeCaseId}>
                   Case {shortId(routeCaseId, 8)}
-                </span>
+                </span>}
                 {status ? <StatusBadge status={status} className="py-0 text-[0.6875rem]" /> : null}
               </div>
             </div>
@@ -435,6 +436,7 @@ export function CustomerChatPage() {
               size="sm"
               className="h-8 px-2.5"
               onClick={handleDisconnect}
+              aria-label="Leave chat"
               icon={<LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />}
             >
               <span className="hidden sm:inline">Leave</span>
@@ -531,7 +533,7 @@ export function CustomerChatPage() {
               <div className="mb-4 text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface/90 px-3 py-1 text-[0.6875rem] text-ink-muted">
                   <Lock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Private shipment thread · Plain text</span>
+                  <span>Private conversation</span>
                 </span>
               </div>
 

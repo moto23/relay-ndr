@@ -39,7 +39,6 @@ import { Button } from "../components/ui/Button";
 import { CopyButton } from "../components/ui/CopyButton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorBanner } from "../components/ui/ErrorBanner";
-import { ModeBadge } from "../components/ui/ModeBadge";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { RelayLine } from "../components/RelayLine";
@@ -54,7 +53,7 @@ const DETAIL_POLL_MS = 5_000;
 export function WorkspacePage() {
   const { caseId } = useParams<{ caseId: string }>();
   const navigate = useNavigate();
-  const { token, identity, setDemoFlag, signOut } = useAuth();
+  const { token, identity, reviewer, setDemoFlag, signOut } = useAuth();
   const reducedMotion = useReducedMotion();
 
   const [queueStatus, setQueueStatus] = useState("");
@@ -259,7 +258,7 @@ export function WorkspacePage() {
                   }}
                   className="h-8 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-2 text-xs text-ink-primary focus:border-accent"
                 >
-                  <option value="">All status</option>
+                  <option value="">Statuses</option>
                   {KNOWN_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {getStatusMeta(s).label}
@@ -280,7 +279,7 @@ export function WorkspacePage() {
                   }}
                   className="h-8 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas px-2 text-xs text-ink-primary focus:border-accent"
                 >
-                  <option value="">All lang</option>
+                  <option value="">Languages</option>
                   {LANGUAGES.map((l) => (
                     <option key={l.value} value={l.value}>
                       {l.label}
@@ -424,13 +423,13 @@ export function WorkspacePage() {
                         {detail.awb}
                       </h2>
                       <StatusBadge status={detail.status} />
-                      <ModeBadge demo={demo} compact />
+
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                       <span>{formatReason(detail.reason)}</span>
-                      <span>{detail.brand}</span>
+                      {!reviewer && <span>{detail.brand}</span>}
                       <span>{formatLanguage(detail.language)}</span>
-                      <span className="inline-flex items-center gap-1 font-mono text-ink-muted">
+                      {!reviewer && <span className="inline-flex items-center gap-1 font-mono text-ink-muted">
                         <span title={detail.id}>ID {shortId(detail.id, 8)}</span>
                         <CopyButton
                           value={detail.id}
@@ -438,7 +437,7 @@ export function WorkspacePage() {
                           compact
                           className="h-5 px-1"
                         />
-                      </span>
+                      </span>}
                     </div>
                   </div>
 
@@ -463,7 +462,7 @@ export function WorkspacePage() {
                           )
                         }
                       >
-                        {pollEnabled ? "Pause poll" : "Resume poll"}
+                        {pollEnabled ? "Pause updates" : "Resume updates"}
                       </Button>
                     ) : null}
                     <Button
@@ -537,10 +536,6 @@ export function WorkspacePage() {
                   </div>
                 )}
               </div>
-
-              <div className="border-t border-border-subtle bg-rail/60 px-4 py-2.5 text-xs text-ink-muted sm:px-5">
-                Transcript rendered as plain text with bidirectional script support. Customer replies arrive via the shipment-scoped chat route. Server turn timestamps are not exposed by the API.
-              </div>
             </>
           ) : null}
         </section>
@@ -556,9 +551,6 @@ export function WorkspacePage() {
             <h2 className="text-sm font-semibold text-ink-primary">
               Resolution &amp; audit
             </h2>
-            <p className="mt-0.5 text-xs text-ink-secondary">
-              Policy-gated controls and ledger verification log.
-            </p>
           </div>
 
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4">
@@ -594,7 +586,7 @@ export function WorkspacePage() {
                       {detail.timeline.length === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <AuditTimeline items={detail.timeline} />
+                  <AuditTimeline items={detail.timeline} showIds={!reviewer} />
                 </div>
               </>
             ) : null}
@@ -641,7 +633,7 @@ function StateNoticeBanner({
       <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-amber-border bg-amber-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
         <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
         <span>
-          Resolution queued in the recovery ledger. Carrier write-back is pending verification.
+          Waiting for the carrier to verify the update.
         </span>
       </div>
     );
@@ -652,8 +644,8 @@ function StateNoticeBanner({
         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
         <span>
           {demo
-            ? "Simulated ledger outcome verified for this synthetic shipment."
-            : "Verified ledger outcome recorded for this shipment."}
+            ? "Change verified in the simulation."
+            : "The carrier verified this change."}
         </span>
       </div>
     );
@@ -663,7 +655,7 @@ function StateNoticeBanner({
       <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-coral-border bg-coral-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral" strokeWidth={2} aria-hidden="true" />
         <span>
-          Ledger outcome is {status}. Manual operations review is required.
+          Update {status}. Review this shipment.
         </span>
       </div>
     );

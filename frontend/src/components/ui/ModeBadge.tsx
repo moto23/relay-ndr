@@ -1,4 +1,4 @@
-import { FlaskConical, Radio } from "lucide-react";
+import { Layers, Radio } from "lucide-react";
 
 export function ModeBadge({
   demo,
@@ -10,11 +10,11 @@ export function ModeBadge({
   if (demo) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-border bg-amber-soft px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.01em] text-amber"
-        title="Synthetic demo mode uses an isolated schema and simulated recovery outcomes."
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-elevated px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.01em] text-ink-secondary"
+        title="Changes are simulated in this private workspace."
       >
-        <FlaskConical className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>{compact ? "Demo" : "Synthetic demo"}</span>
+        <Layers className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <span>{compact ? "Sample" : "Sample workspace"}</span>
       </span>
     );
   }

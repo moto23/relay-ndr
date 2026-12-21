@@ -14,7 +14,6 @@ import {
   Menu,
   MessageCircle,
   PanelLeft,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
@@ -23,10 +22,10 @@ import { ModeBadge } from "./ui/ModeBadge";
 import { Button } from "./ui/Button";
 
 const NAV_ITEMS = [
-  { to: "/console", label: "Command Center", icon: LayoutDashboard, end: true },
+  { to: "/console", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/cases", label: "Cases", icon: ListFilter, end: false },
   { to: "/workspace", label: "Workspace", icon: PanelLeft, end: false },
-  { to: "/chat", label: "Customer Chat", icon: MessageCircle, end: false },
+  { to: "/chat", label: "Customer chat", icon: MessageCircle, end: false },
 ] as const;
 
 export function AppShell() {
@@ -48,8 +47,8 @@ export function AppShell() {
       : location.pathname.startsWith("/workspace")
         ? "Investigation Workspace — RelayNDR"
         : location.pathname.startsWith("/chat")
-          ? "Customer Chat — RelayNDR"
-          : "Command Center — RelayNDR";
+          ? "Customer chat — RelayNDR"
+          : "Overview — RelayNDR";
     document.title = routeTitle;
     if (mainRef.current && document.activeElement === document.body) {
       mainRef.current.focus({ preventScroll: true });
@@ -80,7 +79,7 @@ export function AppShell() {
               className="flex shrink-0 items-center gap-2.5 rounded-[var(--radius-control)] text-ink-primary no-underline transition-opacity hover:opacity-90"
             >
               <BrandMark size={26} />
-              <span className="text-sm font-semibold tracking-[-0.015em] whitespace-nowrap">
+              <span className="text-lg font-semibold tracking-[-0.04em] whitespace-nowrap">
                 RelayNDR
               </span>
             </Link>
@@ -141,41 +140,22 @@ export function AppShell() {
                 <span className="inline-flex sm:hidden">
                   <ModeBadge demo={identity.demo} compact />
                 </span>
-                <span
-                  className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-[0.6875rem] font-medium text-ink-secondary sm:inline-flex"
-                  title={
-                    reviewer
-                      ? "Isolated 45-minute reviewer session with simulated ledger outcomes."
-                      : identity.role === "operator"
-                        ? "Operator role: can take over cases, rotate customer tokens, and submit manual resolutions."
-                        : "Viewer role: read-only access to metrics, cases, and timelines."
-                  }
-                >
-                  <ShieldCheck
-                    className={`h-3 w-3 shrink-0 ${
-                      identity.role === "operator" ? "text-accent" : "text-ink-muted"
-                    }`}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {reviewer
-                      ? "Reviewer"
-                      : identity.role === "operator"
-                        ? "Operator"
-                        : "Viewer"}
+                {!reviewer && (
+                  <span className="hidden text-xs text-ink-secondary sm:inline-flex capitalize">
+                    {identity.role}
                   </span>
+                )}
+                <span className="hidden lg:inline-flex">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSignOut}
+                    icon={<LogOut className="h-3.5 w-3.5" strokeWidth={1.85} />}
+                    aria-label="Sign out"
+                  >
+                    Sign out
+                  </Button>
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSignOut}
-                  icon={<LogOut className="h-3.5 w-3.5" strokeWidth={1.85} />}
-                  aria-label="Sign out"
-                  className="hidden sm:inline-flex"
-                >
-                  Sign out
-                </Button>
               </>
             ) : null}
 
@@ -230,11 +210,8 @@ export function AppShell() {
             </nav>
             {identity ? (
               <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
-                  <ShieldCheck className="h-3.5 w-3.5 text-accent" strokeWidth={2} aria-hidden="true" />
-                  <span>
-                    {reviewer ? "Isolated reviewer" : `${identity.role} role`}
-                  </span>
+                <span className="text-xs text-ink-secondary capitalize">
+                  {reviewer ? null : identity.role}
                 </span>
                 <Button
                   variant="secondary"
@@ -257,7 +234,7 @@ export function AppShell() {
         className={
           isWorkspace
             ? "flex min-h-0 flex-1 flex-col outline-none"
-            : "mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
+            : "mx-auto w-full max-w-[82rem] flex-1 px-5 py-8 outline-none sm:px-8 lg:py-12"
         }
       >
         <Outlet />

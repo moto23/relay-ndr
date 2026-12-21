@@ -1,5 +1,15 @@
 # Implementation progress
 
+## Phase 7A.4 - Product experience - 2026-12-21
+
+Checkpointed the previous frontend at `6fdc4c8`. Reviewing the working screens exposed competing palettes, a heavy parcel scene, repeated sample warnings and a manual access form in an active workspace. Replaced the scene with an original SVG delivery route, shared the palette across public and protected routes, and added a compact scrolling header. Removed the Three.js and Recharts dependencies. The API-driven overview prioritizes open work and explains metric definitions on demand. The [handoff](FRONTEND_HANDOFF.md) describes the shipment chooser and existing access boundaries.
+
+- `ruff check .`, `ruff format --check .`, Alembic upgrade and schema check passed. `RELAY_TEST_POSTGRES=true` with `python -m pytest -q` passed all 115 tests on disposable PostgreSQL. Removed the disposable database after testing.
+- Frontend `npm run typecheck`, `npm run lint`, `npm run build` and the Docker web build passed. The Windows sandbox initially blocked esbuild's parent directory read. The authorized local rerun and container build produced matching asset names.
+- Rebuilt only the web service for the isolated Nginx, FastAPI and PostgreSQL review project on `http://127.0.0.1:8081/`. `python deploy/smoke.py review inputs/phase7a2-review/review.env` passed, including evaluator separation.
+- Chrome at 1440x900, 390x844 and 360x800 covered all public sections, header collapse and restoration, sign-in and direct chat forms, reviewer entry, queue, cases, investigation, chat, audit and sign-out. Checked keyboard focus and Escape, WebGL disabled and reduced motion at 360. Fixed a header overlap at 360 and checked the gap explicitly. No horizontal page overflow, console errors or unexpected network errors in the final runs.
+- Each session issued access once per selected case across repeated opens, with no observed credentials in URLs, rendered pages or web storage. English and Hindi confirmation produced simulated prepaid changes and 1 of 3 rescued (33.3%). These are local workflow checks. No delivery or settlement was tested. Local screenshots remain outside Git. Human visual approval is pending.
+
 ## Phase 7A.3 · Public website and product experience · 2026-12-21
 
 Replaced the rejected single-screen dark auth portal at `/` with a scrollable five-section editorial website alternating deep forest teal (`#102C2D`), warm ivory (`#F6F4EE`), soft sage (`#DCE9E3`), and graphite (`#111D25`), while keeping operator sign-in at `/login`, the authenticated dashboard at `/console`, and existing `/cases`, `/workspace`, and `/chat` contracts intact.

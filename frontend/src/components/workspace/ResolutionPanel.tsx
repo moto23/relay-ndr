@@ -66,7 +66,7 @@ export function ResolutionPanel({
   onPendingWrite,
   latestWrite,
 }: ResolutionPanelProps) {
-  const { token, identity, reviewer, setCustomerToken, signOut } = useAuth();
+  const { token, identity, reviewer, getCustomerToken, setCustomerToken, signOut } = useAuth();
   const navigate = useNavigate();
   const isOperator = identity?.role === "operator";
 
@@ -259,7 +259,7 @@ export function ResolutionPanel({
               </p>
               <p className="text-xs leading-relaxed text-ink-primary/90">
                 {detail.demo
-                  ? "Queued in the isolated synthetic recovery ledger. Status updates once simulated verification completes."
+                  ? "Waiting for simulated verification."
                   : "Polling the case for carrier verification. Do not assume TMS completion until status reads Verified."}
               </p>
               {latestWrite ? (
@@ -299,7 +299,7 @@ export function ResolutionPanel({
                 {detail.demo ? "Simulated recovery verified" : "TMS write-back verified"}
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
-                Confirmed by a verified ledger operation in the audit timeline below.
+                See the audit timeline for details.
               </p>
             </div>
           </div>
@@ -362,7 +362,7 @@ export function ResolutionPanel({
                 Viewer access (read-only)
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
-                Sign in with an operator bearer token to take over cases, rotate customer chat tokens, or submit manual resolutions.
+                Only operators can start a chat, take over or resolve a case.
               </p>
             </div>
           </div>
@@ -408,7 +408,7 @@ export function ResolutionPanel({
             </h3>
           </div>
           <p className="text-xs leading-relaxed text-ink-secondary">
-            Freeze automated replies and reminders so you can submit a confirmed manual resolution. Customer messages still arrive in the transcript.
+            Pause automated replies and reminders to resolve this case manually. Customer messages still appear here.
           </p>
           <Button
             variant="primary"
@@ -447,7 +447,7 @@ export function ResolutionPanel({
               Manual resolution
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Actions come from this case’s brand policy snapshot. Address changes still use the validated customer chat workflow.
+              For address changes, use customer chat.
             </p>
           </div>
 
@@ -611,7 +611,7 @@ export function ResolutionPanel({
           </div>
           <p className="text-xs leading-relaxed text-ink-secondary">
             {reviewer
-              ? "Continue as the customer for this synthetic case."
+              ? "Continue as the customer."
               : "Generate a shipment-scoped token for this chat. Issuing rotates the existing token."}
           </p>
 
@@ -620,8 +620,9 @@ export function ResolutionPanel({
             size="sm"
             className="w-full"
             onClick={() => {
-              if (reviewer) accessMutation.mutate(detail.id);
-              else setConfirmRotateOpen(true);
+              if (!reviewer) setConfirmRotateOpen(true);
+              else if (getCustomerToken(detail.id)) navigate(`/chat/${detail.id}`);
+              else accessMutation.mutate(detail.id);
             }}
             loading={accessMutation.isPending}
             icon={<KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />}

@@ -31,7 +31,7 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 export function CasesPage() {
-  const { token, setDemoFlag, signOut } = useAuth();
+  const { token, reviewer, setDemoFlag, signOut } = useAuth();
 
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -100,9 +100,6 @@ export function CasesPage() {
               Shipment cases
             </h1>
           </div>
-          <p className="text-sm text-ink-secondary">
-            Exact-match filtering across status, NDR reason, language, and brand.
-          </p>
         </div>
 
         <Button
@@ -120,8 +117,8 @@ export function CasesPage() {
         aria-label="Case filters"
         className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-4"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="lg:col-span-3">
+        <div className={reviewer ? "grid gap-3 sm:grid-cols-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12"}>
+          <div className={reviewer ? undefined : "lg:col-span-3"}>
             <label
               htmlFor="filter-status"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -146,12 +143,12 @@ export function CasesPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-3">
+          <div className={reviewer ? undefined : "lg:col-span-3"}>
             <label
               htmlFor="filter-reason"
               className="mb-1 block text-xs font-medium text-ink-secondary"
             >
-              NDR reason
+              Delivery issue
             </label>
             <select
               id="filter-reason"
@@ -171,7 +168,7 @@ export function CasesPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-2">
+          <div className={reviewer ? undefined : "lg:col-span-2"}>
             <label
               htmlFor="filter-language"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -196,12 +193,12 @@ export function CasesPage() {
             </select>
           </div>
 
-          <form onSubmit={applyBrand} className="lg:col-span-4">
+          {!reviewer && <form onSubmit={applyBrand} className="lg:col-span-4">
             <label
               htmlFor="filter-brand"
               className="mb-1 block text-xs font-medium text-ink-secondary"
             >
-              Brand (exact match)
+              Brand
             </label>
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
@@ -215,7 +212,7 @@ export function CasesPage() {
                   type="text"
                   value={brandDraft}
                   onChange={(e) => setBrandDraft(e.target.value)}
-                  placeholder="Synthetic Demo"
+                  placeholder="Brand name"
                   className="h-9 w-full rounded-[var(--radius-control)] border border-border-control bg-canvas ps-8 pe-3 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent sm:text-sm"
                 />
               </div>
@@ -223,7 +220,7 @@ export function CasesPage() {
                 Apply
               </Button>
             </div>
-          </form>
+          </form>}
         </div>
 
         {hasFilters ? (
@@ -311,9 +308,9 @@ export function CasesPage() {
               <table className="w-full text-start text-sm">
                 <thead className="border-b border-border-subtle bg-rail/60 text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-ink-muted">
                   <tr>
-                    <th scope="col" className="px-5 py-2.5 text-start">AWB / NDR ID</th>
-                    <th scope="col" className="px-4 py-2.5 text-start">Brand</th>
-                    <th scope="col" className="px-4 py-2.5 text-start">NDR reason</th>
+                    <th scope="col" className="px-5 py-2.5 text-start">{reviewer ? "Shipment" : "AWB / NDR ID"}</th>
+                    {!reviewer && <th scope="col" className="px-4 py-2.5 text-start">Brand</th>}
+                    <th scope="col" className="px-4 py-2.5 text-start">Delivery issue</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Language</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Status</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Opened</th>
@@ -334,13 +331,13 @@ export function CasesPage() {
                         <div className="font-mono text-xs font-medium text-ink-primary">
                           {item.awb}
                         </div>
-                        <div className="font-mono text-[0.6875rem] text-ink-muted">
+                        {!reviewer && <div className="font-mono text-[0.6875rem] text-ink-muted">
                           {item.ndr_id}
-                        </div>
+                        </div>}
                       </td>
-                      <td className="px-4 py-3 text-xs text-ink-secondary">
+                      {!reviewer && <td className="px-4 py-3 text-xs text-ink-secondary">
                         {item.brand}
-                      </td>
+                      </td>}
                       <td className="px-4 py-3 text-[0.8125rem] text-ink-primary">
                         {formatReason(item.reason)}
                       </td>
@@ -376,15 +373,15 @@ export function CasesPage() {
                       <div className="font-mono text-xs font-semibold text-ink-primary">
                         {item.awb}
                       </div>
-                      <div className="font-mono text-[0.6875rem] text-ink-muted">
+                      {!reviewer && <div className="font-mono text-[0.6875rem] text-ink-muted">
                         {item.ndr_id}
-                      </div>
+                      </div>}
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                     <span>{formatReason(item.reason)}</span>
-                    <span>{item.brand}</span>
+                    {!reviewer && <span>{item.brand}</span>}
                     <span>{formatLanguageShort(item.language)}</span>
                   </div>
                   <div className="flex items-center justify-between pt-1">

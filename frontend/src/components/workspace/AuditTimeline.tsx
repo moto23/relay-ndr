@@ -64,7 +64,7 @@ function stateBadgeTone(state: string): string {
   return "border-border-default bg-surface-elevated text-ink-secondary";
 }
 
-export function AuditTimeline({ items }: { items: TimelineItem[] }) {
+export function AuditTimeline({ items, showIds }: { items: TimelineItem[]; showIds: boolean }) {
   if (items.length === 0) {
     return (
       <div className="rounded-[var(--radius-card)] border border-dashed border-border-default bg-canvas/40 px-4 py-6 text-center">
@@ -77,7 +77,7 @@ export function AuditTimeline({ items }: { items: TimelineItem[] }) {
           No audit events yet
         </p>
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-          Human takeovers and ledger write-back transitions will appear here chronologically.
+          Takeovers and delivery updates will appear here.
         </p>
       </div>
     );
@@ -127,7 +127,7 @@ export function AuditTimeline({ items }: { items: TimelineItem[] }) {
                 </time>
               </div>
 
-              {item.key ? (
+              {showIds && item.key ? (
                 <div className="mt-2 flex items-center gap-1.5">
                   <code
                     title={item.key}

@@ -4,7 +4,10 @@ Use the generated [OpenAPI contract](frontend-openapi.json). All routes are unde
 
 ## Reviewer onboarding
 
-Open the review URL and choose **Open synthetic demo**. The console starts with three fresh synthetic cases and supports chat, takeover, and confirmed recovery simulation. In Workspace, choose a case and select **Open customer chat** under **Resolve & Log** on mobile or in the right panel on desktop. The browser requests and rotates a case token, holds it in memory, and navigates to `/chat/:caseId`. Only the case ID appears in the URL. Use **Back to investigation workspace** to inspect the history and audit. Keep the **Synthetic demo** badge and identify verified review effects as simulated.
+Choose **Explore platform** at `/` for three private sample cases. **Sign in** opens the separate operator form at `/login`. **Overview** at `/console` uses source-wide metrics with definitions on focus or hover. A dash means unavailable. The status breakdown covers up to the latest 100 cases. The queue shows up to eight of those, prioritizing attention and open work. **Start a recovery** opens a case when the sample has no resolutions yet.
+
+- Select **Customer chat** at `/chat` and choose a shipment. Alternatively, select **Open customer chat** in the investigation panel, under **Resolve & Log** on mobile. Return with the back arrow to check the timeline. **Sample workspace** or **Sample** identifies the environment. Verified sample changes are simulated.
+- First selection issues case-scoped access. Reopening uses the existing in-memory credential. Only the case ID appears in `/chat/:caseId`. Protected operators must confirm replacement before issuing new access in the chooser. Viewers cannot issue access. An unauthenticated direct customer uses the separate case ID and access token form.
 
 | Reviewer entry | Contract |
 | --- | --- |
