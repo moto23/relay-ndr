@@ -55,7 +55,7 @@ There were **183 fixture-verified recoveries** on the Monday anchor across re-at
 
 TMS-2 traversed the existing authorized tenant's open and closed feeds using the shared rolling limiter. The isolated database stored 2,000 distinct live AWBs and NDR IDs under one source, including 1,996 open and four closed events. TMS-2 replay used no live writes. The five TMS-1 actions and real evaluator HTTP verification remain separate evidence in [progress](PROGRESS.md).
 
-The bounded Groq sample uses the following plan. Its 16 cases cover four per language, all five reasons and nine gold actions. The 23 customer turns form an upper bound of 23 requests for this sample. STOP, confirmation, and other deterministic turns can reduce usage further. Using a planning allowance of 1,500 input tokens and a hard cap of 256 completion tokens per call yields 34,500 estimated input tokens, at most 5,888 completion tokens, and about US$0.008 at list rates. The runner limits the batch to 48 starts, spaces them by at least 16 seconds, uses no retries or fallback and stops provider traffic on the first error. The public free-tier table lists 10 requests per minute, 100 per day, 8,000 tokens per minute and 200,000 per day. Remaining quota depends on the account and other traffic. [Groq model pricing](https://console.groq.com/docs/model/openai/gpt-oss-20b) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
+The original Groq run used the following plan. See Phase 7B.2 below for current limits. Its 16 cases cover four per language, all five reasons and nine gold actions. The 23 customer turns form an upper bound of 23 requests for this sample. STOP, confirmation, and other deterministic turns can reduce usage further. Using a planning allowance of 1,500 input tokens and a hard cap of 256 completion tokens per call yields 34,500 estimated input tokens, at most 5,888 completion tokens, and about US$0.008 at list rates. The original runner had a 48-start ceiling with 16-second spacing and stopped on the first error. The public free-tier table lists 10 requests per minute, 100 per day, 8,000 tokens per minute and 200,000 per day. Remaining quota depends on the account and other traffic. [Groq model pricing](https://console.groq.com/docs/model/openai/gpt-oss-20b) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
 
 Use `--run-approved-groq` only after explicit approval. It reads the ignored local Groq key, pins the reviewed model, sends masked input, and keeps TMS effects in the fixture. The actual token counters come from provider metadata, including metered reasoning. Missing metadata or rates make cost unknown. Rates can be supplied as a JSON map from `provider/model` to `[input USD per million, output USD per million]`.
 
@@ -106,11 +106,45 @@ The operator-only CLI reads aggregate reservations, outcome counts, reported pro
 | --- | --- |
 | Offline | The earlier 300-case replay and the two gold-policy conflicts above remain the baseline. |
 | Controlled HTTP and PostgreSQL | This phase tested masked input, policy overrides, outage fallback, cooldowns, concurrent reservations, restart recovery, STOP, reminder and handoff behavior. A synthetic 100-input, 45-output usage response yields $0.0000332 in the accounting test. |
-| Live provider | The four historical probes above remain the latest live evidence. This phase's release smoke recorded zero starts. |
+| Live provider | At this checkpoint only the four historical probes above were available. This phase's release smoke recorded zero starts. |
 | Live TMS | Prior sandbox evidence is recorded above. New worker checks used controlled responses, including a committed write with a lost acknowledgement. |
 
-### Proposed authorization boundary
+### Original authorization proposal (executed under 7B.2)
 
 Use the same 16-case stratified Monday sample for comparability, with four conversations per language. Rotate the order across English, Hindi, Hinglish and Tamil. Allow at most two real ambiguous-turn classifications per language and eight starts total. Exercise the shared workflow with fixture TMS only. Do not force deterministic turns through inference. Preserve gold solely for scoring, and report any language with zero provider calls as uncovered. Keep STOP suppression and Sunday restrictions even when gold conflicts.
 
 Before dispatch, obtain one explicit approval for the batch, enforce the eight-start and language limits in the driver, and check account quota. The historical CLI's 48-start guard alone exceeds this proposal. Space starts at least 16 seconds apart, disable retries and provider switching, and stop traffic at the first provider error. With 1,500 estimated input tokens per request, plan for 12,000 input tokens and at most 2,048 completion tokens, about $0.00278 at the recorded rates. Report action and exact matches over all 16, assisted-case counts, failures by language and reason, latency, missing usage and metered cost per fixture-verified recovery. Exclude opt-out and RTO. A zero recovery denominator makes the ratio unavailable.
+
+
+## Phase 7B.2 · 2026-12-21
+
+### Authorized live evidence
+
+The Groq driver now interleaves four cases per language from the same stratified v1.1 sample. The limits are eight starts overall, two per case language, 16 seconds between starts, 256 completion tokens per request and a halt on the first provider error. No retries, provider switches or forced classifications. Only vocabulary-projected turns, stage and language hints went to the classifier. Gold was used for sampling and scoring. The separate two-probe OpenRouter batch used synthetic masked turns with the same spacing, stop and output limits. Both used `openai/gpt-oss-20b`. The authorization is complete. Any new batch requires fresh approval.
+
+| Case language | Action | Exact | Groq starts | Assisted action matches |
+| --- | ---: | ---: | ---: | ---: |
+| English | 4/4 | 3/4 | 0 | Uncovered |
+| Hindi | 4/4 | 3/4 | 0 | Uncovered |
+| Hinglish | 3/4 | 3/4 | 1 | 0/1 |
+| Tamil | 4/4 | 4/4 | 2 | 2/2 |
+| Total | 15/16 | 13/16 | 3 | 2/3 |
+
+These are workflow scores. The pilot has no turn-level classifier gold. Two STOP acknowledgement conflicts remain, one each in English and Hindi. By reason, customer not reachable scored 3/4 actions and 2/4 exact, address issue 4/4 and 3/4, COD not ready 2/2 on both, future delivery and customer refused each 3/3 on both. The Hinglish case entered slot collection instead of redirecting. Its masked input preserved only a relative day. The post-run guard now requires another delivery cue for a model-suggested re-attempt. Explicit date or slot replies continue through local rules. Four synthetic language regressions cover this change. No live rerun or retrospective score adjustment.
+
+| Provider | Validated | Provider errors | Prompt / completion tokens | Latency | Estimated USD |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Groq | 3/3 | 0 | 885 / 332 | median 1,500 ms, p95 1,531 ms | 0.00026997 |
+| OpenRouter via DeepInfra | 2/2 | 0 | 374 / 290 | Hindi 3,140 ms, Tamil 2,547 ms | ≤0.00005182 at configured rates |
+
+Groq workflow median was 435 ms and p95 15,824 ms including deliberate pacing. All eight new non-opt-out commands followed confirmation. Two opt-outs were silent. Seven fixture-verified recovery actions give $0.00003857 per recovery across the hybrid run. OpenRouter correctly classified both the Hindi payment question and the Tamil refusal, including language. Those probes had no recovery denominator. They tested the route directly. Failover itself was exercised with HTTP fixtures.
+
+Combined token estimate at the planning rates is $0.00032179, excluding any account fees. All five calls reported usage. Settlement, actual account quota and real delivery outcomes were not measured. No live TMS operations ran in this phase. [Groq model](https://console.groq.com/docs/model/openai/gpt-oss-20b) rates used were $0.17/$0.36 per million input/output tokens. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-oss-20b/endpoints) informed ceilings of $0.03/$0.14. [Routing](https://openrouter.ai/docs/guides/routing/provider-selection) is restricted to `deepinfra/bf16` with no upstream fallback, required parameter support, denied data collection and [zero data retention](https://openrouter.ai/docs/guides/features/zdr). The adapter checks the returned model and provider. Retention enforcement depends on the provider.
+
+### Offline and adversarial checks
+
+Run `python -m evals.replay evals/adversarial.jsonl` against disposable PostgreSQL. Twenty synthetic cases passed, covering multilingual injection, prompt and credential requests, cross-shipment access, unrelated topics, PII, promises, STOP and confirmation bypass. Four opt-outs and eight suppressed turns produced no post-STOP replies. The original 12 cases also passed. Controlled API and worker tests separately cover takeover, competing retries, outages and ledger effects.
+
+The Monday IST v1.1 offline run matched 300/300 actions and 285/300 exact outcomes with 15 silent STOP conflicts. The Sunday restriction remains in force. The harness checks confirmation before new operations and suppression from STOP onwards. It reports safety violations independently of action matches, per-provider outcomes and latency, and assisted workflow counts by language, reason and action. Missing token metadata leaves total cost unknown. All offline writes use fixture read-back.
+
+Optional human review can rate each masked, approved transcript for language naturalness, clarity of the next action and respectful tone (0 unacceptable, 1 adequate, 2 strong). Report each dimension by language with reviewer counts. Keep these ratings separate from deterministic safety and task scores. No human rubric scores were collected.

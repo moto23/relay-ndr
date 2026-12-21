@@ -1,5 +1,11 @@
 # AI assistance and verification
 
+## Phase 7B.2 - 2026-12-21
+
+Codex reviewed the shared policy and inference paths and official provider documentation, implemented optional failover, wrote synthetic attack cases and verified the [local checks](PROGRESS.md). With explicit authorization, Codex ran the hybrid Groq sample (three starts under an eight-start cap) and two direct OpenRouter probes. No retries or live writes. The provider outputs were used for intent and language only. Codex narrowed the date guard after a live mismatch and verified the correction offline. [Evaluation](EVALUATION.md) records measured usage and limitations. Native-speaker review and a live test of the final correction have not occurred.
+
+A configuration inspection printed an OpenRouter credential from an unintended populated example entry. Codex removed the entry, left the ignored local configuration intact and advised revocation. No credential values belong in reports or staged files.
+
 ## Phase 7B.1 - 2026-12-21
 
 Codex traced the deployment gates and recovery workflow, implemented PostgreSQL inference reservations, scheduled work and restart checks, and prepared a bounded multilingual plan. Verification used controlled HTTP responses, disposable PostgreSQL databases and an isolated local release build. The aggregate meter showed zero live starts. The historical provider and TMS results are documented in [evaluation](EVALUATION.md). Human authorization for the proposed batch and operator review of the live polling configuration remain pending.

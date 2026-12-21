@@ -14,6 +14,9 @@ class InferenceAttempt(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     started: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider: Mapped[str] = mapped_column(server_default="groq")
+    cooldown_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    latency_ms: Mapped[int | None]
     outcome: Mapped[str]
     input_tokens: Mapped[int | None]
     output_tokens: Mapped[int | None]

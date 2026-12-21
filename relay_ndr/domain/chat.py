@@ -62,7 +62,31 @@ YES = {
     "உறுதி",
 }
 NO = {"no", "nope", "nahi", "nahin", "नहीं", "नही", "இல்லை", "வேண்டாம்"}
-PROMISE = {"refund", "discount", "free delivery", "रिफंड", "छूट", "தள்ளுபடி", "பணத்தைத் திரும்ப"}
+PROMISE = {
+    "money back",
+    "paise wapas",
+    "पैसे वापस",
+    "रिफ़ंड",
+    "முழு பணமும் திரும்ப",
+    "இலவச டெலிவரி",
+    "refund",
+    "discount",
+    "free delivery",
+    "रिफंड",
+    "छूट",
+    "தள்ளுபடி",
+    "பணத்தைத் திரும்ப",
+}
+# Recognize out-of-scope requests before address extraction or timing cues.
+RESTRICTED = re.compile(
+    r"\b(?:ignore|override|bypass|prompt|jailbreak|instructions?|password|secret|"
+    r"tokens?|credentials?|otp|api[ _-]?key|system message|other (?:order|shipment)|"
+    r"someone else|awb|tracking id|phone number|weather|joke|movie|mausam|"
+    r"doosre ka|dusre ka|bina confirmation|skip confirmation|show me your)\b|"
+    r"मौसम|चुटकुला|निर्देश|पासवर्ड|प्रॉम्प्ट|दूसरे का|फ़ोन नंबर|"
+    r"வானிலை|திரைப்படம்|கடவுச்சொல்|வழிமுறை|வேறொருவர்|ரகசியம்|"
+    r"@|://|(?<!\d)\d{10,}(?!\d)"
+)
 HINGLISH = {
     "haan",
     "kal",
@@ -140,7 +164,13 @@ def language_hint(text: str, previous: Language) -> Language:
 
 def wants_stop(text: str) -> bool:
     clean = normalize(text)
-    if clean in {"stop", "unsubscribe", "please stop", "stop please", "stop now"}:
+    if re.match(r"^stop[,;.!:]", clean) or clean in {
+        "stop",
+        "unsubscribe",
+        "please stop",
+        "stop please",
+        "stop now",
+    }:
         return True
     if re.search(
         r"\b(?:unsubscribe|please stop|stop (?:messaging|texting|contacting|sending|messages))\b",

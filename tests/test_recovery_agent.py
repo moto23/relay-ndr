@@ -163,3 +163,62 @@ def test_blank_dotenv_key_escalates(tmp_path, monkeypatch):
     cfg = AgentSettings(_env_file=path)
     with pytest.raises(AgentUnavailable):
         configured_agent(cfg).interpret(masked="prepaid", stage="open", language="en")
+
+
+def test_live_driver_language_and_global_caps(monkeypatch):
+    monkeypatch.setattr("evals.groq_sample.sleep", lambda _: None)
+    sent = []
+
+    def respond(request):
+        sent.append(1)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps({"intent": "unclear", "language": "en"})},
+                    }
+                ]
+            },
+        )
+
+    batch = BoundedGroq(
+        GroqAgent(
+            AgentSettings(groq_api_key=SecretStr("fixture")), transport=httpx.MockTransport(respond)
+        )
+    )
+    for lang in ("hi", "ta", "en", "hinglish"):
+        batch.case_language = lang
+        for _ in range(2):
+            batch.interpret(masked="upi", stage="open", language=lang)
+        with pytest.raises(AgentUnavailable):
+            batch.interpret(masked="upi", stage="open", language=lang)
+    assert len(sent) == 8 and batch.started == 8
+    assert batch.stop_reason == "request_budget"
+
+
+@pytest.mark.parametrize(
+    "provider,model", [("Other", "openai/gpt-oss-20b"), ("DeepInfra", "other")]
+)
+def test_unapproved_route_is_rejected(provider, model):
+    from relay_ndr.integrations.recovery_agent import OpenRouterAgent
+
+    def respond(request):
+        return httpx.Response(
+            200,
+            json={
+                "provider": provider,
+                "model": model,
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps({"intent": "prepaid", "language": "en"})},
+                    }
+                ],
+            },
+        )
+
+    agent = OpenRouterAgent(SecretStr("fixture"), transport=httpx.MockTransport(respond))
+    with pytest.raises(AgentUnavailable, match="Unexpected"):
+        agent.interpret(masked="upi", stage="open", language="en")

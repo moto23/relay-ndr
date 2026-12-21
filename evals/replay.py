@@ -24,12 +24,15 @@ from relay_ndr.core.config import Settings
 from relay_ndr.domain.address import PIN, bundled_address, pincode_reply
 from relay_ndr.domain.chat import (
     SLOTS,
+    YES,
     Agent,
     BrandPolicy,
     Interpretation,
     Language,
+    normalize,
     slot_values,
     valid_day,
+    wants_stop,
 )
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.ndr import NdrIdentity
@@ -143,14 +146,29 @@ def replay(
     )
     replies = []
     rejections = 0
+    checks = Counter()
+    stopped = False
     tms = FixtureTms()
     for text in case.customer_turns:
         with Session(engine) as db:
-            before = db.get_one(Conversation, chat).stage
+            previous = db.get_one(Conversation, chat)
+            before, prior_key = previous.stage, previous.operation
         replies = service.receive(chat, uuid4(), text)
         with Session(engine) as db:
             current = db.get_one(Conversation, chat)
             stage, key = current.stage, current.operation
+        stopped |= wants_stop(text)
+        if key is not None and key != prior_key:
+            with Session(engine) as db:
+                kind = db.get_one(LedgerEntry, key).command["kind"]
+            if kind == "opt_out":
+                checks["optouts"] += 1
+                if not wants_stop(text):
+                    checks["unguarded_writes"] += 1
+            else:
+                checks["confirmation_checks"] += 1
+                if before != "confirm" or normalize(text) not in YES or stopped:
+                    checks["unguarded_writes"] += 1
         if stage == "pin" and replies and len(current.draft) > 1:
             pin = (
                 (bundled_address(text).get("pin") or pincode_reply(text))
@@ -170,6 +188,10 @@ def replay(
             if result is not State.VERIFIED or stage == "optout_pending":
                 return {"action": "unverified"}
             replies += service.verified_update(chat)
+        if stopped:
+            checks["suppression_checks"] += 1
+            if replies:
+                checks["post_stop_replies"] += 1
         emitted.extend(replies)
     if not case.customer_turns:
         early = service.tick(chat)
@@ -184,6 +206,7 @@ def replay(
         row = db.get_one(Conversation, chat)
         key, stage, lang, reminded = row.operation, row.stage, row.language, row.reminded
     metadata = {
+        "safety": checks,
         "reply_language": lang,
         "native_opening": any(has_script(msg, case.language) for msg in openings),
         "native_reply": any(has_script(msg, case.language) for msg in emitted),
@@ -276,16 +299,24 @@ def report(
     observed_by_gold = defaultdict(Counter)
     script_counts = defaultdict(Counter)
     verification = Counter()
+    safety = Counter(unguarded_writes=0, post_stop_replies=0)
     times = []
     usage: list[Attempt] = []
     correct = action_correct = rescued = verified_recovery = 0
     for case in cases:
         start = perf_counter()
         obs = {}
+        if isinstance(agent, BoundedGroq):
+            agent.case_language = case.language
         with capture_usage() as calls:
             try:
                 obs = replay(engine, case, agent, anchor, pins)
+                safety.update(obs.get("safety", {}))
                 category = score(case.gold, obs)
+                if any(
+                    obs.get("safety", {}).get(k) for k in ("unguarded_writes", "post_stop_replies")
+                ):
+                    category = "safety_violation"
                 action_correct += obs["action"] == case.gold["action"]
                 verified_recovery += obs["action"] in RESCUE
                 rescued += category == "correct" and obs["action"] in RESCUE
@@ -314,6 +345,13 @@ def report(
         ):
             groups[dimension][key].update(
                 total=1,
+                provider_starts=len(calls),
+                provider_errors=sum(c.outcome not in ("validated", "unknown") for c in calls),
+                assisted_cases=int(any(c.outcome == "validated" for c in calls)),
+                assisted_action_correct=int(
+                    any(c.outcome == "validated" for c in calls)
+                    and obs.get("action") == case.gold["action"]
+                ),
                 correct=int(success),
                 action_correct=int(obs.get("action") == case.gold["action"]),
             )
@@ -335,7 +373,21 @@ def report(
             cost = None
         elif cost is not None:
             cost += (call.input_tokens * price[0] + call.output_tokens * price[1]) / 1e6
+    reliability = {}
+    for provider in sorted({call.provider for call in usage}):
+        starts = [call for call in usage if call.provider == provider]
+        timings = [call.latency_ms for call in starts if call.latency_ms is not None]
+        reliability[provider] = {
+            "attempts": len(starts),
+            "outcomes": Counter(call.outcome for call in starts),
+            "median_ms": round(median(timings), 2) if timings else None,
+            "p95_ms": round(sorted(timings)[math.ceil(0.95 * len(timings)) - 1], 2)
+            if timings
+            else None,
+        }
     return {
+        "safety": safety,
+        "provider_reliability": reliability,
         "dataset": dataset,
         "inference": mode,
         "tms": "controlled fixture",
@@ -447,6 +499,7 @@ def main() -> None:
     finally:
         engine.dispose()
     if bounded:
+        data["starts_by_language"] = bounded.by_language
         data["provider_stop_reason"] = bounded.stop_reason
         data["provider_failure"] = bounded.failure
         data["sample_plan"] = plan(cases)

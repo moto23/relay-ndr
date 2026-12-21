@@ -9,6 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from relay_ndr.domain.chat import WORDS, Agent, Interpretation, Language
 from relay_ndr.integrations.inference_usage import attempt as start_attempt
+from relay_ndr.integrations.tms import retry_after
+
+MODEL = "openai/gpt-oss-20b"
+ROUTER_PRICES = (0.03, 0.14)
 
 
 class AgentSettings(BaseSettings):
@@ -39,9 +43,11 @@ class AgentUnavailable(Exception):
         category: Literal["quota", "timeout", "transient", "permanent"] = "permanent",
         status: int | None = None,
         code: str | None = None,
+        cooldown: float = 0,
     ):
         super().__init__(message)
         self.category = category
+        self.cooldown = cooldown
         self.status = status
         self.code = code
 
@@ -158,7 +164,7 @@ class GeminiAgent:
         raise AgentUnavailable(failure, category=failure)
 
 
-def _groq_error(response: httpx.Response) -> AgentUnavailable:
+def _classification_error(response: httpx.Response) -> AgentUnavailable:
     # Error messages and failed_generation can contain echoed user data.
     status = response.status_code
     code = None
@@ -179,20 +185,30 @@ def _groq_error(response: httpx.Response) -> AgentUnavailable:
     except (ValueError, AttributeError):
         pass
     category = "quota" if status == 429 else "transient" if status >= 500 else "permanent"
-    return AgentUnavailable("Groq rejected request", category=category, status=status, code=code)
+    return AgentUnavailable(
+        "Provider rejected request",
+        category=category,
+        status=status,
+        code=code,
+        cooldown=retry_after(response.headers.get("retry-after", "")),
+    )
 
 
-class GroqAgent:
-    def __init__(self, settings: AgentSettings, *, transport: httpx.BaseTransport | None = None):
-        self.settings = settings
-        self.transport = transport
+class StructuredAgent:
+    """Single HTTP request with strict validation for compatible chat APIs."""
+
+    provider: str
+    url: str
+    model: str
+    key: SecretStr | None
+    transport: httpx.BaseTransport | None
 
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation:
-        if self.settings.groq_api_key is None:
+        if self.key is None:
             raise AgentUnavailable("missing credential")
         prompt = classification_prompt(masked, stage, language)
         body = {
-            "model": self.settings.groq_model,
+            "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
             "max_completion_tokens": 256,
             "temperature": 0,
@@ -205,35 +221,79 @@ class GroqAgent:
                 },
             },
         }
-        if self.settings.groq_model == "openai/gpt-oss-20b":
+        if self.model == "openai/gpt-oss-20b":
             body["reasoning_effort"] = "low"
-        usage = start_attempt("groq", self.settings.groq_model)
+        if self.provider == "openrouter":
+            body["max_tokens"] = body.pop("max_completion_tokens")
+            body["provider"] = {
+                "only": ["deepinfra/bf16"],
+                "allow_fallbacks": False,
+                "require_parameters": True,
+                "data_collection": "deny",
+                "zdr": True,
+                "max_price": {"prompt": ROUTER_PRICES[0], "completion": ROUTER_PRICES[1]},
+            }
+        usage = start_attempt(self.provider, self.model)
+        start = time.monotonic()
+        try:
+            result = self._request(body, usage)
+            usage.outcome = "validated"
+            return result
+        except AgentUnavailable as exc:
+            usage.outcome = exc.category
+            raise
+        finally:
+            usage.latency_ms = (time.monotonic() - start) * 1000
+
+    def _request(self, body: dict, usage) -> Interpretation:
         try:
             with httpx.Client(
                 transport=self.transport, timeout=httpx.Timeout(8, connect=3), trust_env=False
             ) as client:
                 response = client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
+                    self.url,
                     json=body,
-                    headers={
-                        "Authorization": "Bearer " + self.settings.groq_api_key.get_secret_value()
-                    },
+                    headers={"Authorization": "Bearer " + self.key.get_secret_value()},
                 )
             if response.status_code != 200:
-                raise _groq_error(response)
+                raise _classification_error(response)
             data = response.json()
             metadata = data.get("usage") or {}
             usage.meter(metadata.get("prompt_tokens"), metadata.get("total_tokens"))
+            if self.provider == "openrouter" and (
+                data.get("model") != MODEL or data.get("provider") != "DeepInfra"
+            ):
+                raise AgentUnavailable("Unexpected inference route")
             choice = data["choices"][0]
             if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
                 raise AgentUnavailable("Incomplete classification", status=200, code="incomplete")
             return Interpretation.model_validate_json(choice["message"]["content"])
         except httpx.TimeoutException:
-            raise AgentUnavailable("Groq timeout", category="timeout") from None
+            raise AgentUnavailable("Provider timeout", category="timeout") from None
         except httpx.RequestError:
-            raise AgentUnavailable("Groq unavailable", category="transient") from None
+            raise AgentUnavailable("Provider unavailable", category="transient") from None
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             raise AgentUnavailable("Invalid classification", status=200, code="malformed") from None
+
+
+class GroqAgent(StructuredAgent):
+    provider = "groq"
+    url = "https://api.groq.com/openai/v1/chat/completions"
+
+    def __init__(self, settings: AgentSettings, *, transport: httpx.BaseTransport | None = None):
+        self.key = settings.groq_api_key
+        self.model = settings.groq_model
+        self.transport = transport
+
+
+class OpenRouterAgent(StructuredAgent):
+    provider = "openrouter"
+    url = "https://openrouter.ai/api/v1/chat/completions"
+    model = MODEL
+
+    def __init__(self, key: SecretStr, *, transport: httpx.BaseTransport | None = None):
+        self.key = key
+        self.transport = transport
 
 
 class FallbackAgent:

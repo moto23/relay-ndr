@@ -134,7 +134,10 @@ def test_cost_and_failure_denominators(monkeypatch):
     cases = load_cases(FIXTURE)[1][:2]
 
     def observe(engine, case, *args):
-        attempt("fixture", "model").meter(100, 120)
+        call = attempt("fixture", "model")
+        call.meter(100, 120)
+        call.latency_ms = 67
+        call.outcome = "validated"
         return {
             "action": "reattempt",
             "day_offset": 1,
@@ -149,6 +152,10 @@ def test_cost_and_failure_denominators(monkeypatch):
         )
 
     result = run({"fixture/model": [1, 2]})
+    assert result["provider_reliability"]["fixture"] == dict(
+        attempts=2, outcomes={"validated": 2}, median_ms=67, p95_ms=67
+    )
+    assert result["by_language"]["en"]["assisted_action_correct"] == 1
     assert result["accuracy"] == 0.5 and result["action_accuracy"] == 1
     assert result["failures"] == {"field_mismatch": 1}
     assert result["reported_input_tokens"] == 200 and result["reported_output_tokens"] == 40

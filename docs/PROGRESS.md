@@ -1,5 +1,16 @@
 # Implementation progress
 
+## Phase 7B.2 - Provider resilience and domain checks - 2026-12-21
+
+Added opt-in, route-restricted OpenRouter failover behind Groq, provider-specific admission and usage, masked domain checks and an adversarial fixture suite. [Deployment](DEPLOYMENT.md) describes the gates. [Evaluation](EVALUATION.md) separates live, controlled and offline evidence.
+
+- Alembic upgraded disposable PostgreSQL from 0006 to 0007, downgraded and upgraded again. A second database preserved a test 0006 reservation as Groq. `alembic check` found no schema drift.
+- With PostgreSQL enabled, `python -m pytest -q --tb=short -p no:cacheprovider` passed 152 tests on the fresh database. `ruff check .` and `ruff format --check .` passed. Coverage includes both providers failing mid-conversation, conflicting retries, manual confirmation, takeover, STOP, evaluator routing, worker dispatch and restart isolation.
+- `python -m evals.replay` passed 12/12, and the same command with `evals/adversarial.jsonl` passed 20/20. The post-fix offline v1.1 replay matched 300 actions and 285 exact outcomes with no unguarded writes across 209 confirmation checks. All 15 opt-outs were silent. Median workflow latency was 214 ms and p95 was 401 ms.
+- The approved 16-workflow sample needed three Groq starts. Two separate OpenRouter probes passed. The live Hinglish miss prompted a stricter date-cue check, verified offline only. No live TMS, customer contact or cloud deployment.
+- All four Compose overlays passed environment isolation checks. Built the local review stack on loopback port 18072, ran `python deploy/smoke.py review inputs/qa7b2-release.env` and observed zero starts for both providers via the evaluator CLI. Frontend matches `bf16dbc`. The smoke used disposable configuration.
+- Removed a populated credential from the working example file. It had appeared in terminal output. The baseline example did not contain it and Docker excludes env files. Key revocation and replacement by the account owner remain pending.
+
 ## Phase 7B.1 - Evaluator inference and unattended processing - 2026-12-21
 
 The evaluator previously inherited the general agent configuration outside Compose. The release overlays disabled inference, polling required a CLI invocation, and no lifespan job drove case deadlines or outstanding ledger operations. Added isolated Groq admission, aggregate accounting and decision provenance, dedicated operations polling, source-bound dispatch and evaluator maintenance. Timer ownership persists beyond the one-hour evaluator session. Reopening with the original tenant can reconcile a closed shipment by read-back. See [architecture](../ARCHITECTURE.md), [operator gates](DEPLOYMENT.md) and [post-fix plan](EVALUATION.md).

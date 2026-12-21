@@ -13,6 +13,9 @@ class Attempt:
     input_tokens: int | None = None
     output_tokens: int | None = None
 
+    outcome: str = "unknown"
+    latency_ms: float | None = None
+
     def meter(self, inputs: object, total: object) -> None:
         if type(inputs) is int and type(total) is int and 0 <= inputs <= total:
             self.input_tokens = inputs
@@ -30,6 +33,9 @@ def capture_usage() -> Iterator[list[Attempt]]:
         yield attempts
     finally:
         _active.reset(token)
+        parent = _active.get()
+        if parent is not None:
+            parent.extend(attempts)
 
 
 def attempt(provider: str, model: str) -> Attempt:

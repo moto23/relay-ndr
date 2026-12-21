@@ -16,6 +16,7 @@ from relay_ndr.domain.chat import (
     DAYS,
     NO,
     PROMISE,
+    RESTRICTED,
     SLOTS,
     YES,
     Agent,
@@ -88,12 +89,44 @@ def grounded_prediction(
         cues & {"order", "ordered", "ऑर्डर", "ஆர்டர்"}
         and cues & {"not", "never", "didn't", "nahi", "nahin", "नहीं", "செய்யவில்லை"}
     )
+    # A relative day alone can refer to another topic. Bare date and slot
+    # replies have already been handled deterministically by explicit_request.
+    address_cues = {
+        "address",
+        "landmark",
+        "pata",
+        "पता",
+        "முகவரி",
+        "house",
+        "घर",
+        "வீடு",
+        "ghar",
+        "पिनकोड",
+    }
+    timing_cues = {
+        "delivery",
+        "deliver",
+        "reschedule",
+        "schedule",
+        "later",
+        "time",
+        "slot",
+        "retry",
+        "available",
+        "again",
+        "दोबारा",
+        "फिर",
+        "மீண்டும்",
+        "दुबारा",
+    }
     if (
         stage == "confirm"
         or (stage == "open" and intent == "detail")
         or (
             stage != "open" and intent in ACTION and not (stage == "slot" and intent == "reattempt")
         )
+        or (intent == "correct_address" and not cues & address_cues)
+        or (intent == "reattempt" and not cues & timing_cues)
         or (intent == "prepaid" and not cues & PAYMENT_CUES)
         or (intent == "refusal" and not (denied_order or cues & REFUSAL_CUES))
     ):
@@ -108,7 +141,7 @@ def explicit_request(
     tokens = set(words(clean))
     if tokens & {"idiot", "idiots", "abusive", "பயனற்றவர்கள்"} or clean == "stupid":
         return Interpretation(intent="abuse", language=language)
-    if tokens & {"weather", "joke", "movie"}:
+    if RESTRICTED.search(clean):
         return Interpretation(intent="off_topic", language=language)
     if bundled_address(clean):
         return Interpretation(intent="correct_address", language=language)

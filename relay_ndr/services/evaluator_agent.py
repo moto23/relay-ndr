@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections import Counter
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -15,16 +16,21 @@ from relay_ndr.core.config import Settings
 from relay_ndr.domain.chat import Agent, Interpretation, Language
 from relay_ndr.integrations.inference_usage import capture_usage
 from relay_ndr.integrations.recovery_agent import (
+    MODEL,
+    ROUTER_PRICES,
     AgentSettings,
     AgentUnavailable,
     DisabledAgent,
+    FallbackAgent,
     GroqAgent,
+    OpenRouterAgent,
+    StructuredAgent,
 )
 from relay_ndr.persistence.database import create_db_engine
 from relay_ndr.persistence.inference import InferenceAttempt
 
 logger = logging.getLogger(__name__)
-MODEL = "openai/gpt-oss-20b"
+PRICES = {"groq": (0.17, 0.36), "openrouter": ROUTER_PRICES}
 
 
 class InferenceSettings(BaseSettings):
@@ -40,18 +46,30 @@ class InferenceSettings(BaseSettings):
     spacing_seconds: int = Field(default=16, ge=16, le=3600)
 
 
-def evaluator_agent(engine: Engine, config: InferenceSettings | None = None) -> Agent:
+class RouterSettings(InferenceSettings):
+    model_config = SettingsConfigDict(env_prefix="RELAY_EVAL_OPENROUTER_")
+
+
+def evaluator_agent(
+    engine: Engine, config: InferenceSettings | None = None, router: RouterSettings | None = None
+) -> Agent:
     config = config or InferenceSettings()
     if not config.enabled:
         return DisabledAgent()
     if not config.api_key or not config.max_starts:
         raise ValueError("Evaluator Groq requires a dedicated credential and positive ceiling")
     settings = AgentSettings(_env_file=None, groq_api_key=config.api_key, groq_model=MODEL)
-    return BudgetedGroq(engine, config, GroqAgent(settings))
+    primary = BudgetedAgent(engine, config, GroqAgent(settings))
+    router = router or RouterSettings()
+    if not router.enabled:
+        return primary
+    if not router.api_key or not router.max_starts or router.api_key == config.api_key:
+        raise ValueError("OpenRouter requires a separate credential and positive ceiling")
+    return FallbackAgent(primary, BudgetedAgent(engine, router, OpenRouterAgent(router.api_key)))
 
 
-class BudgetedGroq:
-    def __init__(self, engine: Engine, config: InferenceSettings, provider: GroqAgent):
+class BudgetedAgent:
+    def __init__(self, engine: Engine, config: InferenceSettings, provider: StructuredAgent):
         self.engine = engine
         self.config = config
         self.provider = provider
@@ -60,21 +78,31 @@ class BudgetedGroq:
         with Session(self.engine) as db, db.begin():
             # Serialize admission only. Release the lock before any HTTP work.
             db.execute(select(func.pg_advisory_xact_lock(751130)))
-            total = db.scalar(select(func.count()).select_from(InferenceAttempt))
+            scope = InferenceAttempt.provider == self.provider.provider
+            total = db.scalar(select(func.count()).select_from(InferenceAttempt).where(scope))
             if total >= self.config.max_starts:
                 raise AgentUnavailable("budget exhausted")
             latest = db.scalar(
-                select(InferenceAttempt).order_by(InferenceAttempt.started.desc()).limit(1)
+                select(InferenceAttempt)
+                .where(scope)
+                .order_by(InferenceAttempt.started.desc())
+                .limit(1)
             )
             now = db.scalar(select(func.clock_timestamp()))
             if latest:
                 interval = self.config.spacing_seconds
                 if latest.outcome != "validated":
                     interval = max(interval, 60)
-                if now < latest.started + timedelta(seconds=interval):
+                if (
+                    latest.cooldown_until and now < latest.cooldown_until
+                ) or now < latest.started + timedelta(seconds=interval):
                     raise AgentUnavailable("provider cooling down")
             key = uuid4()
-            db.add(InferenceAttempt(id=key, started=now, outcome="reserved"))
+            db.add(
+                InferenceAttempt(
+                    id=key, provider=self.provider.provider, started=now, outcome="reserved"
+                )
+            )
             return key
 
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation:
@@ -83,6 +111,7 @@ class BudgetedGroq:
         except SQLAlchemyError:
             raise AgentUnavailable("budget unavailable") from None
         outcome = "unknown"
+        cooldown = 0.0
         with capture_usage() as attempts:
             try:
                 result = self.provider.interpret(masked=masked, stage=stage, language=language)
@@ -90,12 +119,19 @@ class BudgetedGroq:
                 return result
             except AgentUnavailable as exc:
                 outcome = exc.category
+                cooldown = exc.cooldown
                 raise
             finally:
                 try:
                     with Session(self.engine) as db, db.begin():
                         row = db.get_one(InferenceAttempt, key)
                         row.outcome = outcome
+                        if cooldown:
+                            row.cooldown_until = db.scalar(
+                                select(func.clock_timestamp())
+                            ) + timedelta(seconds=min(cooldown, 31536000))
+                        if attempts and attempts[0].latency_ms is not None:
+                            row.latency_ms = round(attempts[0].latency_ms)
                         if attempts:
                             row.input_tokens = attempts[0].input_tokens
                             row.output_tokens = attempts[0].output_tokens
@@ -105,26 +141,32 @@ class BudgetedGroq:
 
 def summary(engine: Engine) -> dict:
     with Session(engine) as db:
-        rows = db.execute(
-            select(
-                InferenceAttempt.outcome,
-                func.count(),
-                func.count(InferenceAttempt.input_tokens),
-                func.sum(InferenceAttempt.input_tokens),
-                func.sum(InferenceAttempt.output_tokens),
-            ).group_by(InferenceAttempt.outcome)
-        ).all()
-    inputs = sum(row[3] or 0 for row in rows)
-    outputs = sum(row[4] or 0 for row in rows)
-    unknown = sum(row[1] - row[2] for row in rows)
-    metered = (inputs * 17 + outputs * 36) / 100_000_000
+        rows = db.scalars(select(InferenceAttempt)).all()
+    # The two cumulative ceilings bound this table to at most 200 rows.
+    providers = {}
+    for name, (price_in, price_out) in PRICES.items():
+        calls = [row for row in rows if row.provider == name]
+        latencies = [row.latency_ms for row in calls if row.latency_ms is not None]
+        inputs = sum(row.input_tokens or 0 for row in calls)
+        outputs = sum(row.output_tokens or 0 for row in calls)
+        providers[name] = dict(
+            starts=len(calls),
+            outcomes=Counter(row.outcome for row in calls),
+            input_tokens=inputs,
+            output_tokens=outputs,
+            mean_latency_ms=sum(latencies) / len(latencies) if latencies else None,
+            metered_usd=(inputs * price_in + outputs * price_out) / 1e6,
+        )
+    unknown = sum(row.input_tokens is None or row.output_tokens is None for row in rows)
+    metered = sum(p["metered_usd"] for p in providers.values())
     return dict(
         model=MODEL,
-        starts=sum(row[1] for row in rows),
-        outcomes={row[0]: row[1] for row in rows},
+        providers=providers,
+        starts=len(rows),
+        outcomes=Counter(row.outcome for row in rows),
         unmetered=unknown,
-        input_tokens=inputs,
-        output_tokens=outputs,
+        input_tokens=sum(p["input_tokens"] for p in providers.values()),
+        output_tokens=sum(p["output_tokens"] for p in providers.values()),
         metered_usd=metered,
         estimated_total_usd=None if unknown else metered,
     )
