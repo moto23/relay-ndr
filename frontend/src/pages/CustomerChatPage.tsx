@@ -1,4 +1,5 @@
 import { ChatChooser } from "../components/ChatChooser";
+import { VoiceControls } from "../components/VoiceControls";
 import {
   useCallback,
   useEffect,
@@ -56,6 +57,10 @@ const MAX_MESSAGE_LENGTH = 2000;
 
 export function CustomerChatPage() {
   const { caseId: routeCaseId } = useParams<{ caseId: string }>();
+  return <CustomerChatSession key={routeCaseId ?? ""} routeCaseId={routeCaseId} />;
+}
+
+function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const reducedMotion = useReducedMotion();
@@ -189,13 +194,13 @@ export function CustomerChatPage() {
         message.key,
         message.text,
       );
-      setPending((prev) => prev.filter((item) => item.key !== message.key));
       if (identity) {
         void queryClient.invalidateQueries({ queryKey: ["case", routeCaseId] });
         void queryClient.invalidateQueries({ queryKey: ["cases"] });
         void queryClient.invalidateQueries({ queryKey: ["metrics"] });
       }
       await chatQuery.refetch();
+      setPending((prev) => prev.filter((item) => item.key !== message.key));
       if (result.messages.length === 0) {
         setNoReplyNotice(
           result.status === "stopped"
@@ -666,6 +671,18 @@ export function CustomerChatPage() {
 
         {/* Composer */}
         <footer className="border-t border-border-subtle bg-rail px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          {chatData && !chatQuery.isError && !isStopped && !isSending && (
+            <VoiceControls
+              key={status}
+              reply={status !== "human" && chatData.history.at(-1)?.role === "assistant"
+                ? chatData.history.at(-1)?.text : undefined}
+              appendDraft={text => {
+                setDraft(current => current ? `${current} ${text}` : text);
+                textareaRef.current?.focus();
+                requestAnimationFrame(autoResizeTextarea);
+              }}
+            />
+          )}
           <form onSubmit={handleComposerSubmit} className="flex items-end gap-2.5">
             <div className="min-w-0 flex-1">
               <label htmlFor="chat-composer" className="sr-only">
@@ -695,7 +712,7 @@ export function CustomerChatPage() {
             <Button
               type="submit"
               variant="primary"
-              disabled={!draft.trim() || isStopped || isSending || chatQuery.isError}
+              disabled={!draft.trim() || draft.trim().length > MAX_MESSAGE_LENGTH || isStopped || isSending || chatQuery.isError}
               aria-label="Send message"
               className="h-11 w-11 shrink-0 rounded-full p-0"
             >

@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.3
+
+Codex reviewed the prior OpenRouter rejection offline, implemented the browser voice controls and ran the checks in PROGRESS.md. Automated Chromium tests used synthetic transcripts, fixture replies and simulated permission failures. Human microphone, speaker, accessibility and multilingual accuracy review remain pending.
+
 ## Phase 7B.2 targeted live verification
 
 With explicit authorization, Codex ran two external masked classifications against the shared workflow. Local fixture setup initially stopped before inference and was corrected. Groq returned a validated result. A fixture Groq 503 exercised the real OpenRouter fallback, whose response failed validation. Codex stopped at that error. Only the direct Groq conversation completed duplicate confirmation and fixture read-back. See PROGRESS.md for usage and measured outcomes.

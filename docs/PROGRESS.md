@@ -1,5 +1,19 @@
 # Implementation progress
 
+## Phase 7B.3 · Multilingual voice-assisted recovery
+
+From 7279261, customer chat can append final dictation to an editable draft. The reviewed text uses the existing authenticated, idempotent message endpoint. Microphone use requires a separate action after the processing disclosure. Reply playback requires a click and an installed local voice. Hinglish uses the Hindi locale. Language availability, script and mixed-language accuracy depend on the browser and device.
+
+| Local check | Result |
+| --- | --- |
+| `alembic upgrade head` and `pytest -q --tb=short -p no:cacheprovider` | 152 passed on disposable PostgreSQL 17, including guardrails, provider failover, STOP, takeover, tenant isolation and evaluator contracts. |
+| `ruff check .` and `ruff format --check .` | Passed. |
+| `python -m evals.replay` and `python -m evals.replay evals/adversarial.jsonl` | 12/12 and 20/20 action matches, zero reported failures. The initial replay lacked test database settings and stopped before execution. |
+| Frontend `npm run typecheck`, `npm run lint`, `npm run build` | Passed using installed dependencies. The sandbox blocked esbuild path resolution on the first build. |
+| `node frontend/tests/voice-chat.cjs` | Production bundle in headless Edge at 1440×900 and 390×844, with intercepted HTTP and synthetic browser speech APIs. Verified four locale selections, explicit start, listening and processing states, duplicate and late result handling, editable drafts, no POST on recognition, authorized send, local playback selection, typed fallback, human review and STOP. To reproduce, make Playwright available to Node and set CHROMIUM_EXECUTABLE when using installed Edge. |
+
+The prior OpenRouter run recorded a permanent rejection and 256 output tokens. Route, completion and schema validation are separate checks. The recorded evidence does not identify the failed check or establish an adapter defect. No adapter change or external retry. Physical microphone, speaker output, native-speaker accuracy and live provider behavior remain unverified. Outbound calling requires a separately authorized telephony integration. No deployment or paid operation.
+
 ## Phase 7B.2 targeted live verification
 
 Used two external requests with masked synthetic Hinglish input, at least 16 seconds apart, no retries and a 256-token completion limit. Both conversations used disposable PostgreSQL and fixture TMS. The direct Groq classification validated (294 input / 100 output tokens, 1,219 ms). The workflow redirected the unrelated day question, kept the case open without a proposal and ignored a standalone confirmation. After a clear slot request, duplicate confirmation and repeated ledger processing produced one ledger row, one fixture write and verified read-back.

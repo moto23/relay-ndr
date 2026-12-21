@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## Phase 7B.3 customer speech boundary
+
+Keep dictation in browser memory until the customer edits and sends the draft. RelayNDR has no audio endpoint or recording store. Disclose that the browser can send audio to its own service before each microphone session. Use installed local synthesis voices for explicitly requested playback. Locale selection configures the browser only. The existing chat endpoint owns message authentication, language policy, classification and recovery decisions.
+
 ## Phase 6A frontend boundary
 
 - Frontend roles are installation-local bearer identities scoped to one deployment source. Operators issue revocable random case tokens and record customer confirmation for manual actions. Scope live deployments to trusted access until individual identity is available.

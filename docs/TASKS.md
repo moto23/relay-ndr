@@ -15,4 +15,4 @@
 
 ## P2 · Optional extensions
 
-- Assess native Hindi/Tamil script quality and optional voice with consent and language coverage.
+- Validate browser microphone quality and installed voice coverage with consenting English, Hindi, Hinglish and Tamil speakers. Before any outbound telephony pilot, obtain separate approval and define caller verification, consent, STOP, human transfer, cost and latency acceptance criteria.
