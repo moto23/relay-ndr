@@ -103,6 +103,7 @@ class ConversationService:
                     source=source,
                     ndr_id=ndr_id,
                     contact_ref=contact_ref,
+                    opened_at=self.clock(),
                     reason=reason,
                     policy=policy.model_dump(mode="json"),
                     language=lang,
@@ -204,7 +205,9 @@ class ConversationService:
             db.add(ChatTurn(chat_id=chat_id, delivery_id=uuid5(chat_id, "reminder"), outbound=msg))
             return [msg]
 
-    def receive(self, chat_id: UUID, delivery_id: UUID, text: str) -> list[str]:
+    def receive(
+        self, chat_id: UUID, delivery_id: UUID, text: str, *, access_digest: str | None = None
+    ) -> list[str]:
         if not 0 < len(text.strip()) <= 2000:
             raise ValueError("Expected a nonempty customer turn up to 2000 characters")
         stop = wants_stop(text)
@@ -242,6 +245,8 @@ class ConversationService:
                 result = None
         with Session(self.engine) as db, db.begin():
             row, contact = self._locked(db, chat_id)
+            if access_digest is not None and row.customer_digest != access_digest:
+                raise PermissionError("Customer access changed")
             prior = db.scalar(
                 select(ChatTurn).where(
                     ChatTurn.chat_id == chat_id, ChatTurn.delivery_id == delivery_id
@@ -290,7 +295,7 @@ class ConversationService:
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
             elif result is None and clean not in YES | NO:
-                row.stage = "handoff"
+                row.stage = "provider_unavailable"
                 msg = say("handoff", row.language)
             else:
                 msg = self._collect(row, policy, result, text)
@@ -316,6 +321,10 @@ class ConversationService:
     def _today(self) -> date:
         return self.clock().astimezone(ZoneInfo("Asia/Kolkata")).date()
 
+    @staticmethod
+    def allows(policy: BrandPolicy, reason: str, action: str) -> bool:
+        return action in policy.actions and (action != "prepaid" or reason == "COD_NOT_READY")
+
     def _collect(
         self, row: Conversation, policy: BrandPolicy, result: Interpretation | None, text: str
     ) -> str:
@@ -326,9 +335,7 @@ class ConversationService:
         action = ACTION.get(intent)
         draft = dict(row.draft)
         if action:
-            if action not in policy.actions or (
-                action == "prepaid" and row.reason != "COD_NOT_READY"
-            ):
+            if not self.allows(policy, row.reason, action):
                 row.stage, row.draft = "open", {}
                 return say("help", lang)
             if draft.get("action") != action:
@@ -392,7 +399,7 @@ class ConversationService:
     ) -> str:
         draft = row.draft
         action = draft["action"]
-        if action not in policy.actions:
+        if not self.allows(policy, row.reason, action):
             row.stage = "handoff"
             return say("handoff", row.language)
         if action == "reattempt":

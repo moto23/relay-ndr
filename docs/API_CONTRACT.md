@@ -1,5 +1,9 @@
 # API contract
 
+## Frontend API
+
+See [Antigravity handoff](FRONTEND_HANDOFF.md) and the generated [OpenAPI contract](frontend-openapi.json). This API uses distinct operations and shipment-scoped customer bearer credentials. It exposes no evaluator keys.
+
 ## Internal write recovery service
 
 `relay_ndr.services.writeback.submit` records a confirmed command for an existing source and NDR event. Reuse the same intent UUID on every caller retry. Supported internal commands are re-attempt with date and slot, address correction by protected reference, prepaid, return-to-origin, and opt-out. Upstream code owns authorization, customer confirmation and business eligibility.

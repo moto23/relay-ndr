@@ -37,6 +37,9 @@ class Conversation(Base):
     answered: Mapped[bool]
     reminded: Mapped[bool]
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    taken_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    customer_digest: Mapped[str | None]
     operation: Mapped[UUID | None]
 
 

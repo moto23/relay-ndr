@@ -1,0 +1,50 @@
+"""Operator actions share the conversation locks and command submission rules."""
+
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from relay_ndr.domain.chat import BrandPolicy, valid_day
+from relay_ndr.domain.recovery import ChangeDisposition, Reattempt
+from relay_ndr.persistence.ledger import LedgerEntry
+from relay_ndr.services.conversations import ACTIVE, ConversationService
+from relay_ndr.services.writeback import submit_in_session
+
+
+def takeover(service: ConversationService, case_id: UUID) -> None:
+    with Session(service.engine) as db, db.begin():
+        row, contact = service._locked(db, case_id)
+        if contact.stopped or row.operation is not None:
+            raise ValueError("Case cannot be taken over")
+        if row.stage == "human":
+            return
+        if row.stage not in ACTIVE | {"handoff", "provider_unavailable"}:
+            raise ValueError("Case cannot be taken over")
+        row.stage = "human"
+        row.taken_over_at = service.clock()
+        row.deadline = None
+        row.draft = {}
+        row.version += 1
+
+
+def resolve(
+    service: ConversationService, case_id: UUID, key: UUID, command: Reattempt | ChangeDisposition
+) -> UUID:
+    with Session(service.engine) as db, db.begin():
+        row, contact = service._locked(db, case_id)
+        if contact.stopped or row.taken_over_at is None:
+            raise ValueError("Manual resolution unavailable")
+        prior = db.get(LedgerEntry, key)
+        if row.operation == key and prior and prior.command == command.model_dump(mode="json"):
+            return key
+        policy = BrandPolicy.model_validate(row.policy)
+        if row.stage != "human" or not service.allows(policy, row.reason, command.kind):
+            raise ValueError("Manual action prohibited")
+        if isinstance(command, Reattempt) and not valid_day(
+            command.day.isoformat(), service._today()
+        ):
+            raise ValueError("Invalid delivery day")
+        submit_in_session(db, key, row.source, row.ndr_id, command)
+        row.stage, row.operation = "submitted", key
+        row.version += 1
+        return key

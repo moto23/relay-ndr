@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 6A · 2026-12-21 workspace date
+
+Codex implemented and tested the private frontend API, schema export and handoff. It used a disposable PostgreSQL database and controlled workflow fixtures. The one authorized live Groq request contained synthetic masked input and returned a validated classification. See [progress](PROGRESS.md).
+
 ## Phase 5 · 2026-12-21 workspace date
 
 Codex verified the ignored local credential by presence and in-memory equality with the resolved Compose API setting. It submitted one authorized synthetic Gemini request and received HTTP 402. It made no further live inference requests. Codex implemented the harness, usage accounting, fallback and defensive tests, and ran synthetic replay with fixture inference and fixture TMS evidence. The official release asset remained unavailable. See [evaluation](EVALUATION.md) and [progress](PROGRESS.md).

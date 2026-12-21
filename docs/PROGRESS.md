@@ -1,5 +1,13 @@
 # Implementation progress
 
+## Phase 6A · 2026-12-21 workspace date
+
+Added the operations and customer API, configurable source-scoped roles, rotating customer tokens, takeover and ledger-backed manual resolution. Demo uses a dedicated PostgreSQL schema, a local fixture classifier and no evaluator or TMS dispatcher. Antigravity can use the [handoff](FRONTEND_HANDOFF.md) and generated OpenAPI.
+
+- PostgreSQL-enabled Pytest passed all 64 tests. The frontend flow verified authorization, combined filters, customer token rotation, takeover, idempotent manual submission, metrics derived from fixture verification, and isolation.
+- Alembic upgraded to `0005_frontend_access`, verified no drift, downgraded and re-upgraded. Ruff lint and formatting passed.
+- One authorized Groq request returned HTTP 200 and produced a schema-valid `detail/en` classification. That classification demonstrates connectivity and schema parsing only. No retry or Gemini request was sent.
+
 ## Phase 5 · 2026-12-21 workspace date
 
 Verified key loading from the ignored repository-root `.env` and checked the resolved Compose API environment in memory. The one authorized synthetic Gemini generation attempt returned HTTP 402. The smoke run ended after that response, with zero validated classifications and no reported usage. Groq was exercised only with HTTP fixtures.

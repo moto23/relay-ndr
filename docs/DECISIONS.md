@@ -1,5 +1,10 @@
 # Engineering decisions
 
+## Phase 6A frontend boundary
+
+- Frontend roles are installation-local bearer identities scoped to one deployment source. Operators issue revocable random case tokens and record customer confirmation for manual actions. Scope live deployments to trusted access until individual identity is available.
+- Demo lives in a separate schema with fixture classification and no dispatcher. Evaluator routes are disabled in demo. Dashboard metrics count conversation-backed cases and use verified recovery outcomes as a rescue proxy. See [handoff](FRONTEND_HANDOFF.md) for metric and endpoint definitions.
+
 ## Phase 5 evaluation and fallback
 
 - Default to offline replay. Score observed transitions, private structured fields and fixture-verified writes against the supplied gold only after replay. Use a temporary PostgreSQL schema to preserve application data. See [evaluation](EVALUATION.md) for provenance, score definitions and cost denominators.
