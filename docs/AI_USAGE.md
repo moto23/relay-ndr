@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.2 targeted live verification
+
+With explicit authorization, Codex ran two external masked classifications against the shared workflow. Local fixture setup initially stopped before inference and was corrected. Groq returned a validated result. A fixture Groq 503 exercised the real OpenRouter fallback, whose response failed validation. Codex stopped at that error. Only the direct Groq conversation completed duplicate confirmation and fixture read-back. See PROGRESS.md for usage and measured outcomes.
+
 ## Phase 7B.2 credential remediation
 
 Codex verified local credential presence and example placeholders, scanned working files, Git objects, the index diff and built frontend assets with content-free reporting, and prepared the bounded live verification plan in PROGRESS.md. The owner reported revocation. Remote credential validity and the proposed two-call verification await authorization. No inference was performed during this audit.

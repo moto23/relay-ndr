@@ -1,5 +1,11 @@
 # Implementation progress
 
+## Phase 7B.2 targeted live verification
+
+Used two external requests with masked synthetic Hinglish input, at least 16 seconds apart, no retries and a 256-token completion limit. Both conversations used disposable PostgreSQL and fixture TMS. The direct Groq classification validated (294 input / 100 output tokens, 1,219 ms). The workflow redirected the unrelated day question, kept the case open without a proposal and ignored a standalone confirmation. After a clear slot request, duplicate confirmation and repeated ledger processing produced one ledger row, one fixture write and verified read-back.
+
+In the second conversation a local Groq 503 triggered one external OpenRouter call pinned to DeepInfra BF16 with zero-retention routing. It reported 187 input / 256 output tokens in 3,375 ms. The adapter rejected the response as permanent. The workflow redirected and retained an open case with no proposal. The stop-on-error rule ended the run before the second recovery sequence. Finish reason and provider error code were not captured, so reaching the token cap does not establish truncation. Routing and safe degradation passed. A usable fallback classification on this turn remains unverified. Combined estimated token cost was US$0.00012743 at the recorded rates. Authorization exhausted.
+
 ## Phase 7B.2 credential remediation
 
 The owner reported revoking the exposed OpenRouter credential. A local check confirmed a populated, correctly formatted replacement in the ignored, untracked root environment file. All credential fields in the tracked example are empty. Nonsecret configuration defaults are populated.
