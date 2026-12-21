@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, Language
+from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import TERMINAL, State, WriteAdapter
 from relay_ndr.persistence.chat import Conversation
 from relay_ndr.services.conversations import ConversationService, RetryTurn
@@ -83,7 +84,7 @@ class EvaluationRuntime:
             raise HTTPException(409, "Turn rejected") from None
         with Session(self.service.engine) as db:
             row = db.get_one(Conversation, binding.chat_id)
-            operation, stage = row.operation, row.stage
+            operation, stage, language = row.operation, row.stage, row.language
         if stage == "optout_pending":
             raise HTTPException(503, "Opt-out pending reconciliation")
         if operation is not None:
@@ -91,7 +92,11 @@ class EvaluationRuntime:
             while monotonic() < deadline:
                 state = advance(self.service.engine, operation, binding.writer)
                 if state is State.VERIFIED:
-                    messages += self.service.verified_update(binding.chat_id)
+                    notice = self.service.verified_update(binding.chat_id)
+                    # A repeated confirmation gets the same verified response.
+                    if not notice and stage == "verified" and messages == [say("queued", language)]:
+                        notice = [say("verified", language)]
+                    messages += notice
                     break
                 if state in TERMINAL:
                     raise HTTPException(409, "Write requires review")

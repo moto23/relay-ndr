@@ -1,5 +1,10 @@
 # Engineering decisions
 
+## Phase 5 evaluation and fallback
+
+- Default to offline replay. Score observed transitions, private structured fields and fixture-verified writes against the supplied gold only after replay. Use a temporary PostgreSQL schema to preserve application data. See [evaluation](EVALUATION.md) for provenance, score definitions and cost denominators.
+- Share a maximum two-attempt budget across providers when Groq fallback is enabled. Forward only the existing masked classifier request. Preserve unknown metering as unknown cost. Billable model calls require separate authorization.
+
 ## Phase 4 controlled conversations
 
 - A single model classifies masked turns. Only fixed vocabulary, a stage and a language hint reach the provider. Raw history, customer identifiers, address values and evaluator credentials stay inside trusted application boundaries. Template rendering and operational rehydration happen locally. Callers must protect transcript and address storage and restrict access. Retention policy is pending.

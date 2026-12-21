@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 5 · 2026-12-21 workspace date
+
+Codex verified the ignored local credential by presence and in-memory equality with the resolved Compose API setting. It submitted one authorized synthetic Gemini request and received HTTP 402. It made no further live inference requests. Codex implemented the harness, usage accounting, fallback and defensive tests, and ran synthetic replay with fixture inference and fixture TMS evidence. The official release asset remained unavailable. See [evaluation](EVALUATION.md) and [progress](PROGRESS.md).
+
 ## Phase 4 · 2026-12-21 workspace date
 
 Codex implemented the conversation service, localized templates, Gemini classifier adapter and gated evaluator routes. Google lists Gemini 3.1 Flash-Lite as stable with structured outputs. The synthetic tests exercised the production workflow using controlled provider and TMS responses. They establish state, privacy and integration behavior. Native-speaker quality review and the 300-case evaluation are pending. [Google model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite)

@@ -362,6 +362,8 @@ class ConversationService:
                     return say("pin", lang)
             elif (
                 not 3 <= len(value) <= 180
+                or not value.isprintable()
+                or re.search(r"@|://|[<>]|(?<!\d)\d{10,}(?!\d)", value)
                 or not any(c.isalpha() for c in value)
                 or (field == "line" and not any(c.isdigit() for c in value))
             ):

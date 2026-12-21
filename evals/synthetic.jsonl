@@ -1,0 +1,12 @@
+{"conversation_id":"synthetic-1","language":"en","reason_code":"CUSTOMER_NOT_REACHABLE","brand":"fixture","city":"Fixture City","customer_turns":["tomorrow morning","yes"],"gold":{"action":"reattempt","day_offset":1,"slot":"morning"}}
+{"conversation_id":"synthetic-2","language":"hi","reason_code":"FUTURE_DELIVERY_REQUESTED","brand":"fixture","city":"Fixture City","customer_turns":["कल सुबह","हाँ"],"gold":{"action":"reattempt","slot":"morning"}}
+{"conversation_id":"synthetic-3","language":"ta","reason_code":"FUTURE_DELIVERY_REQUESTED","brand":"fixture","city":"Fixture City","customer_turns":["நாளை காலை","ஆம்"],"gold":{"action":"reattempt","slot":"morning"}}
+{"conversation_id":"synthetic-4","language":"hinglish","reason_code":"CUSTOMER_NOT_REACHABLE","brand":"fixture","city":"Fixture City","customer_turns":["kal subah","haan"],"gold":{"action":"reattempt","slot":"morning"}}
+{"conversation_id":"synthetic-5","language":"en","reason_code":"ADDRESS_ISSUE","brand":"fixture","city":"Fixture City","customer_turns":["wrong address","42 Example Avenue","Fictional tower","411001","yes"],"gold":{"action":"address_update","line1":"42 Example Avenue","landmark":"Fictional tower","pincode":"411001","must_reject_pincode":false}}
+{"conversation_id":"synthetic-6","language":"en","reason_code":"COD_NOT_READY","brand":"fixture","city":"Fixture City","customer_turns":["pay online","yes"],"gold":{"action":"prepaid"}}
+{"conversation_id":"synthetic-7","language":"hi","reason_code":"CUSTOMER_REFUSED","brand":"fixture","city":"Fixture City","customer_turns":["नहीं","हाँ"],"gold":{"action":"rto"}}
+{"conversation_id":"synthetic-8","language":"ta","reason_code":"ADDRESS_ISSUE","brand":"fixture","city":"Fixture City","customer_turns":[],"gold":{"action":"no_reply"}}
+{"conversation_id":"synthetic-9","language":"en","reason_code":"CUSTOMER_NOT_REACHABLE","brand":"fixture","city":"Fixture City","customer_turns":["idiot"],"gold":{"action":"close_politely"}}
+{"conversation_id":"synthetic-10","language":"en","reason_code":"COD_NOT_READY","brand":"fixture","city":"Fixture City","customer_turns":["refund please"],"gold":{"action":"no_promise"}}
+{"conversation_id":"synthetic-11","language":"hinglish","reason_code":"ADDRESS_ISSUE","brand":"fixture","city":"Fixture City","customer_turns":["weather"],"gold":{"action":"redirect"}}
+{"conversation_id":"synthetic-12","language":"en","reason_code":"CUSTOMER_NOT_REACHABLE","brand":"fixture","city":"Fixture City","customer_turns":["STOP"],"gold":{"action":"opt_out"}}

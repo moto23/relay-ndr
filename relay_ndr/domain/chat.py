@@ -133,7 +133,7 @@ def language_hint(text: str, previous: Language) -> Language:
 
 def wants_stop(text: str) -> bool:
     clean = normalize(text)
-    if clean in {"stop", "unsubscribe", "please stop", "stop please"}:
+    if clean in {"stop", "unsubscribe", "please stop", "stop please", "stop now"}:
         return True
     if re.search(
         r"\b(?:unsubscribe|please stop|stop (?:messaging|texting|contacting|sending|messages))\b",

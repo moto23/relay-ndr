@@ -1,5 +1,19 @@
 # Implementation progress
 
+## Phase 5 · 2026-12-21 workspace date
+
+Verified key loading from the ignored repository-root `.env` and checked the resolved Compose API environment in memory. The one authorized synthetic Gemini generation attempt returned HTTP 402. The smoke run ended after that response, with zero validated classifications and no reported usage. Groq was exercised only with HTTP fixtures.
+
+| Executed check | Result |
+| --- | --- |
+| Synthetic workflow replay | 12/12 exact matches across four languages and five reasons. Six gold-correct fixture recoveries. Final local replay latency was 274.29 ms median and 453.76 ms p95 per case. Zero provider attempts during replay. |
+| Official pilot | Release asset download returned 404. Zero of the 300 official conversations evaluated. |
+| PostgreSQL-enabled Pytest | 62 passed. Covered provider fallback, usage/cost accounting, prompt and address safety, opt-out, and HTTP replay after ambiguous writes. |
+| Default Pytest | 29 passed, 33 database-dependent cases skipped. |
+| Ruff, migrations and Compose | Lint and format passed. PostgreSQL migration head `0004_chat` matched metadata. Compose configuration validated. The disposable verification database was removed. |
+
+The evaluator now returns the verified response on repeated successful confirmations with the same delivery key. Conflicting reuse returns 409. The replay runner emits aggregate metrics and isolates dataset transcripts from application data. See [evaluation instructions and limitations](EVALUATION.md).
+
 ## Phase 4 · 2026-12-21 workspace date
 
 Implemented persistent multilingual conversations, reason-specific openings, structured collection, brand restrictions, explicit confirmation, deduplicated reminders, local opt-out and transactional ledger submission. All five observed seed reason codes have openings in English, Hindi, Hinglish and Tamil. Future customer channels and the gated evaluator use the same service.
