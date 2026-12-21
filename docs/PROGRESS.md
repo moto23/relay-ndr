@@ -1,5 +1,16 @@
 # Implementation progress
 
+## Phase 3 · 2026-12-21 workspace date
+
+Added the credential policy, confirmed recovery commands, PostgreSQL operation ledger, per-shipment timeline and worker recovery interface. The documented TMS URL was retried once and remained inaccessible. This milestone used a controlled adapter. No tenant, billable operation, live TMS call with credentials, or hosted CI run was required.
+
+| Executed check | Result |
+| --- | --- |
+| PostgreSQL-enabled Pytest | 27 passed on local PostgreSQL 17, including the 18 previous tests and 9 new cases. All new remote effects used a fixture. |
+| Concurrency and recovery | Verified duplicate submission and dispatch protection, stale-worker fencing, restart after lost response, rollback of a failed local audit transaction after remote success, bounded retries, partial effects and escalation. |
+| Alembic | Upgraded to `0003_write_ledger`, verified head and schema drift, downgraded to `0002_ndr_identity`, re-upgraded and checked drift again. |
+| Ruff | Lint and formatting checks passed. |
+
 ## Phase 2 · 2026-12-21 workspace date
 
 Added the async HTTPX read transport, shared rolling-window request budget, bounded retries, adapter-driven page ingestion and offline pilot JSONL import. Revision `0002_ndr_identity` stores source, event ID and AWB. The live adapter and incremental checkpoints await the wire contract.

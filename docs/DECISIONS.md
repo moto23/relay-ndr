@@ -1,5 +1,12 @@
 # Engineering decisions
 
+## Phase 3 write recovery
+
+- The caller supplies a stable UUID for one confirmed intent. The service binds it to an ingested event and a typed command. Changed payloads require a distinct intent. Only one unresolved write may exist per source and AWB. Address corrections carry an immutable protected-record reference. The protected address store is future work.
+- Claim a write under a row lock and commit its audit event before calling the adapter. Every completion must match its claim token. An expired 60-second claim permits verification only. This covers interruption anywhere between claim and recorded completion.
+- Only explicit evidence of retryable non-application permits a repeat write using the same key. Writes and verification each have a three-attempt budget with persisted two- and four-second retry delays. Permanent rejection closes the operation. An acknowledgement, lost response or unclassified write exception requires independent verification.
+- Verification must establish the full effect for the specific source, shipment and intent. Partial or inconclusive evidence, or exhausted verification attempts, escalate and keep the shipment blocked. Operator resolution and the live evidence mapping require a later contract. A future adapter must apply the per-credential traffic budget to dispatch and verification.
+
 ## Phase 2 read integration
 
 - A single polling process must own each credential and share one `ReadBudget` across its clients. Every GET attempt consumes the rolling 30/minute budget. Multiple independent processes would need coordination before sharing a key.

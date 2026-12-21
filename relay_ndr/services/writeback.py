@@ -1,0 +1,199 @@
+"""Drive one durable transition at a time. Adapter I/O happens between transactions."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+
+from sqlalchemy import Engine, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from relay_ndr.domain.recovery import (
+    TERMINAL,
+    Evidence,
+    Operation,
+    RecoveryCommand,
+    State,
+    WriteAdapter,
+    WriteOutcome,
+    commands,
+)
+from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
+from relay_ndr.persistence.ndr import NdrEvent
+
+MAX_ATTEMPTS = 3
+LEASE = timedelta(seconds=60)
+
+
+def _now(db: Session) -> datetime:
+    return db.execute(select(func.clock_timestamp())).scalar_one()
+
+
+def _transition(db: Session, row: LedgerEntry, state: State, reason: str) -> None:
+    row.state = state
+    db.add(AuditEvent(operation_key=row.key, state=state, reason=reason))
+
+
+def submit(engine: Engine, key: UUID, source: str, ndr_id: str, command: RecoveryCommand) -> State:
+    """Caller reuses the UUID of this confirmed intent across delivery attempts."""
+    payload = commands.dump_python(commands.validate_python(command), mode="json")
+    with Session(engine) as db, db.begin():
+        event = db.get(NdrEvent, (source, ndr_id))
+        if event is None:
+            raise ValueError("Unknown source event")
+        created = db.scalar(
+            insert(LedgerEntry)
+            .values(
+                key=key,
+                source=source,
+                ndr_id=ndr_id,
+                awb=event.awb,
+                command=payload,
+                state=State.QUEUED,
+                writes=0,
+                checks=0,
+                eligible_at=_now(db),
+            )
+            .on_conflict_do_nothing()
+            .returning(LedgerEntry.key)
+        )
+        row = db.get(LedgerEntry, key)
+        if row is None:
+            raise ValueError("Shipment already has an unresolved operation")
+        if (row.source, row.ndr_id, row.command) != (source, ndr_id, payload):
+            raise ValueError("Operation key already belongs to another intent")
+        if created is not None:
+            _transition(db, row, State.QUEUED, "intent_recorded")
+        return State(row.state)
+
+
+@dataclass(frozen=True)
+class Claim:
+    operation: Operation
+    token: UUID
+    state: State
+
+
+def _claim(engine: Engine, key: UUID) -> Claim | State:
+    with Session(engine) as db, db.begin():
+        row = db.get(LedgerEntry, key, with_for_update=True)
+        if row is None:
+            raise ValueError("Unknown operation")
+        now = _now(db)
+        state = State(row.state)
+        if state in TERMINAL or row.eligible_at > now:
+            return state
+        token = uuid4()
+        if state in (State.QUEUED, State.RETRY_WRITE):
+            row.writes += 1
+            state, reason = State.SENDING, "dispatch_claimed"
+        else:
+            if row.checks >= MAX_ATTEMPTS:
+                _transition(db, row, State.ESCALATED, "verification_exhausted")
+                row.claim = None
+                return State.ESCALATED
+            row.checks += 1
+            reason = (
+                "expired_claim_check"
+                if state in (State.SENDING, State.VERIFYING)
+                else "readback_claimed"
+            )
+            state = State.VERIFYING
+        row.eligible_at = now + LEASE
+        row.claim = token
+        _transition(db, row, state, reason)
+        operation = Operation(key, row.source, row.awb, commands.validate_python(row.command))
+        return Claim(operation, token, state)
+
+
+def _finish(engine: Engine, claim: Claim, outcome: WriteOutcome | Evidence) -> State:
+    with Session(engine) as db, db.begin():
+        row = db.get_one(LedgerEntry, claim.operation.key, with_for_update=True)
+        if row.claim != claim.token:
+            return State(row.state)
+        delay = 0
+        if outcome is WriteOutcome.RETRYABLE_NOT_APPLIED:
+            state = State.RETRY_WRITE if row.writes < MAX_ATTEMPTS else State.REJECTED
+            delay = 2**row.writes
+        elif outcome is WriteOutcome.DEFINITELY_REJECTED:
+            state = State.REJECTED
+        elif outcome in (WriteOutcome.ACKNOWLEDGED, WriteOutcome.UNKNOWN):
+            state = State.CHECK
+        elif outcome is Evidence.VERIFIED:
+            state = State.VERIFIED
+        elif outcome is Evidence.UNAVAILABLE and row.checks < MAX_ATTEMPTS:
+            state = State.CHECK
+            delay = 2**row.checks
+        else:
+            state = State.ESCALATED
+        row.eligible_at = _now(db) + timedelta(seconds=delay)
+        row.claim = None
+        _transition(db, row, state, outcome.value)
+        return state
+
+
+def advance(engine: Engine, key: UUID, adapter: WriteAdapter) -> State:
+    """Perform at most one external action. Loss of this worker leaves a recoverable claim."""
+    claim = _claim(engine, key)
+    if isinstance(claim, State):
+        return claim
+    if claim.state is State.SENDING:
+        try:
+            result = adapter.apply(claim.operation)
+        except Exception:
+            result = WriteOutcome.UNKNOWN
+        outcome = result if isinstance(result, WriteOutcome) else WriteOutcome.UNKNOWN
+    else:
+        try:
+            evidence = adapter.verify(claim.operation)
+        except Exception:
+            evidence = Evidence.UNAVAILABLE
+        outcome = evidence if isinstance(evidence, Evidence) else Evidence.INCONCLUSIVE
+    return _finish(engine, claim, outcome)
+
+
+def due_operations(engine: Engine, limit: int = 100) -> list[UUID]:
+    """Discover work after restart. Competing consumers still claim each candidate under lock."""
+    if limit < 1:
+        raise ValueError("Positive batch size required")
+    with Session(engine) as db:
+        return list(
+            db.scalars(
+                select(LedgerEntry.key)
+                .where(
+                    LedgerEntry.state.not_in(TERMINAL),
+                    LedgerEntry.eligible_at <= func.clock_timestamp(),
+                )
+                .order_by(LedgerEntry.eligible_at, LedgerEntry.key)
+                .limit(limit)
+            )
+        )
+
+
+@dataclass(frozen=True)
+class TimelineEvent:
+    key: UUID
+    at: datetime
+    action: str
+    state: State
+    reason: str
+
+
+def timeline(engine: Engine, source: str, awb: str) -> list[TimelineEvent]:
+    with Session(engine) as db:
+        rows = db.execute(
+            select(AuditEvent, LedgerEntry.command)
+            .join(LedgerEntry, LedgerEntry.key == AuditEvent.operation_key)
+            .where(LedgerEntry.source == source, LedgerEntry.awb == awb)
+            .order_by(AuditEvent.id)
+        )
+        return [
+            TimelineEvent(
+                event.operation_key,
+                event.occurred_at,
+                cmd["kind"],
+                State(event.state),
+                event.reason,
+            )
+            for event, cmd in rows
+        ]

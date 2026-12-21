@@ -1,5 +1,13 @@
 # API contract
 
+## Internal write recovery service
+
+`relay_ndr.services.writeback.submit` records a confirmed command for an existing source and NDR event. Reuse the same intent UUID on every caller retry. Supported internal commands are re-attempt with date and slot, address correction by protected reference, prepaid, return-to-origin, and opt-out. Upstream code owns authorization, customer confirmation and business eligibility.
+
+After submission or restart, a worker can call `due_operations(engine)` and then `advance(engine, key, adapter)` for each candidate. Each advance performs at most one adapter call. The adapter receives the source alias, AWB, intent UUID and command. It must distinguish definite non-application from ambiguity, and provide operation-specific read-back evidence. A separate `timeline(engine, source, awb)` query returns ordered operation keys, timestamps, action types, states and reason codes.
+
+These are internal Python interfaces. The remote write routes, payloads, authentication, deduplication lifetime and verification guarantees remain pending authoritative documentation.
+
 ## Outbound TMS reads
 
 The pilot kickoff specifies a paginated feed with 50 records per page and 30 requests per minute per key. Seed events contain string `ndr_id` and `awb` fields. The transport accepts a caller-supplied HTTPS base URL, relative GET path, query parameters and secret header configuration. Header authentication is a transport capability. The actual sandbox credential placement and format are pending.

@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 3 · 2026-12-21 workspace date
+
+Codex added the credential policy, implemented the internal write ledger and fixture adapter tests, and ran the PostgreSQL, migration and Ruff checks recorded in [progress](PROGRESS.md). The single documentation retry returned an access error. Adapter outcomes and lease/retry settings are local design choices. The tests establish local recovery behavior only. Sandbox verification and human review remain pending.
+
 ## Phase 2 · 2026-12-21 workspace date
 
 Codex checked the pilot archive digest and inspected the README, kickoff, event field names and distinct event ID count. It implemented the generic GET transport, ingestion service, migration, local seed importer and synthetic tests. HTTP fixture header names, parameters and envelopes exist only to exercise adapter behavior. The official TMS docs remained unreachable. Codex ran the [recorded verification](PROGRESS.md) locally using real PostgreSQL and reviewed the milestone changes. No live tenant or customer conversation was used.
