@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.2 credential remediation
+
+Codex verified local credential presence and example placeholders, scanned working files, Git objects, the index diff and built frontend assets with content-free reporting, and prepared the bounded live verification plan in PROGRESS.md. The owner reported revocation. Remote credential validity and the proposed two-call verification await authorization. No inference was performed during this audit.
+
 ## Phase 7B.2 - 2026-12-21
 
 Codex reviewed the shared policy and inference paths and official provider documentation, implemented optional failover, wrote synthetic attack cases and verified the [local checks](PROGRESS.md). With explicit authorization, Codex ran the hybrid Groq sample (three starts under an eight-start cap) and two direct OpenRouter probes. No retries or live writes. The provider outputs were used for intent and language only. Codex narrowed the date guard after a live mismatch and verified the correction offline. [Evaluation](EVALUATION.md) records measured usage and limitations. Native-speaker review and a live test of the final correction have not occurred.

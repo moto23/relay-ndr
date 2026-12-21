@@ -1,5 +1,15 @@
 # Implementation progress
 
+## Phase 7B.2 credential remediation
+
+The owner reported revoking the exposed OpenRouter credential. A local check confirmed a populated, correctly formatted replacement in the ignored, untracked root environment file. All credential fields in the tracked example are empty. Nonsecret configuration defaults are populated.
+
+Scanned 144 tracked working files, the initially empty staged diff, and all six files in frontend/dist. Git object enumeration covered all 382 blobs and 19 commits available in the non-shallow local repository, including objects outside branch history. Checks compared current configured secret values of at least eight bytes and recognized provider, GitHub, AWS and private-key signatures. Zero matches. The previous terminal exposure is documented separately. These checks cannot rule out arbitrary historical credentials with unknown formats. Validation used local reads only.
+
+### Proposed targeted verification, pending fresh authorization
+
+Use two independent synthetic Hinglish conversations on disposable PostgreSQL and fixture TMS. In each, ask an unrelated question containing a relative day. Assert a delivery redirect, open stage, empty proposal and zero ledger effects even after a subsequent yes. Then send a clear delivery slot and confirm twice with the same delivery ID. Expect one fixture-verified re-attempt. First exercise live Groq alone. In the second conversation inject a Groq 503 locally and exercise the real pinned OpenRouter fallback. Count the injected failure separately. Use at most one external classification per conversation, two total, model openai/gpt-oss-20b, 256 completion tokens each, masked synthetic inputs, no retries, at least 16 seconds between starts, stop on the first external error. Require DeepInfra BF16, zero retention and existing price ceilings on OpenRouter. Record intent, language, stage, operation count, latency and usage only. At 1,500 estimated input tokens per call the combined estimate is under US$0.0005. Authorization to execute is outstanding.
+
 ## Phase 7B.2 - Provider resilience and domain checks - 2026-12-21
 
 Added opt-in, route-restricted OpenRouter failover behind Groq, provider-specific admission and usage, masked domain checks and an adversarial fixture suite. [Deployment](DEPLOYMENT.md) describes the gates. [Evaluation](EVALUATION.md) separates live, controlled and offline evidence.
