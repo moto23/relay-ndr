@@ -1,9 +1,12 @@
 name: relay-evaluator
 services:
   api:
+    networks: [egress]
     environment:
       RELAY_FRONTEND_MODE: disabled
       RELAY_EVAL_ENABLED: "true"
   web:
     volumes:
       - ./deploy/evaluator.conf:/etc/nginx/routes.conf:ro
+networks:
+  egress: {}

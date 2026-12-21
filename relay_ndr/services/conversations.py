@@ -11,8 +11,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import (
+    DAYS,
     NO,
     PROMISE,
+    SLOTS,
     YES,
     Agent,
     BrandPolicy,
@@ -52,6 +54,45 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def explicit_request(clean: str, stage: str, language: Language) -> Interpretation | None:
+    """Handle explicit selections locally. Leave free-form interpretation to the agent."""
+    if clean in {"pay online", "prepaid", "switch to prepaid", "online payment", "ऑनलाइन", "ஆன்லைன்"}:
+        return Interpretation(intent="prepaid", language=language)
+    if clean in {
+        "i refuse delivery",
+        "i never ordered this",
+        "refuse",
+        "return to sender",
+        "maine order nahi kiya",
+        "मैंने ऑर्डर नहीं किया",
+        "நான் ஆர்டர் செய்யவில்லை",
+    }:
+        return Interpretation(intent="refusal", language=language)
+    if clean in {
+        "change address",
+        "correct address",
+        "wrong address",
+        "address",
+        "pata galat",
+        "पता बदलें",
+        "முகவரி மாற்ற",
+    }:
+        return Interpretation(intent="correct_address", language=language)
+    if clean in {"idiot", "stupid", "abusive"}:
+        return Interpretation(intent="abuse", language=language)
+    if stage in {"line", "landmark", "pin"}:
+        return Interpretation(intent="detail", language=language)
+    days = {term for terms in DAYS.values() for term in terms}
+    slots = {term for terms in SLOTS.values() for term in terms}
+    if (
+        clean in days | slots
+        or any(clean == f"{day} {slot}" for day in days for slot in slots)
+        or (re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?: (?:morning|afternoon|evening))?", clean))
+    ):
+        return Interpretation(intent="reattempt", language=language)
+    return None
+
+
 class RetryTurn(Exception):
     """Another turn committed while the agent was processing. Replay this delivery ID."""
 
@@ -65,11 +106,13 @@ class ConversationService:
         reminder_delay: timedelta,
         handoff_delay: timedelta,
         serviceable: Callable[[str], bool | None] | None = None,
+        explicit_turns: bool = False,
         clock: Callable[[], datetime] = _utcnow,
     ) -> None:
         if min(reminder_delay, handoff_delay) <= timedelta(0):
             raise ValueError("Expected positive delays")
         self.engine = engine
+        self.explicit_turns = explicit_turns
         self.agent = configured_agent() if agent is None else agent
         self.clock = clock
         self.reminder_delay = reminder_delay
@@ -206,7 +249,13 @@ class ConversationService:
             return [msg]
 
     def receive(
-        self, chat_id: UUID, delivery_id: UUID, text: str, *, access_digest: str | None = None
+        self,
+        chat_id: UUID,
+        delivery_id: UUID,
+        text: str,
+        *,
+        access_digest: str | None = None,
+        serviceable_lookup: Callable[[str], bool] | None = None,
     ) -> list[str]:
         if not 0 < len(text.strip()) <= 2000:
             raise ValueError("Expected a nonempty customer turn up to 2000 characters")
@@ -224,23 +273,21 @@ class ConversationService:
             )
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
+        lookup = serviceable_lookup or self.serviceable
         serviceable = False
-        if (
-            pin
-            and stage == "confirm"
-            and clean in YES
-            and not (already or stopped)
-            and self.serviceable
-        ):
+        if pin and stage == "confirm" and clean in YES and not (already or stopped) and lookup:
             try:
-                serviceable = self.serviceable(pin) is True
+                serviceable = lookup(pin) is True
             except Exception:
                 serviceable = False
         result = None
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
             try:
-                result = self.agent.interpret(masked=mask(text), stage=stage, language=lang)
+                if self.explicit_turns:
+                    result = explicit_request(clean, stage, lang)
+                if result is None:
+                    result = self.agent.interpret(masked=mask(text), stage=stage, language=lang)
             except AgentUnavailable:
                 result = None
         with Session(self.engine) as db, db.begin():

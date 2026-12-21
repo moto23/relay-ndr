@@ -1,0 +1,256 @@
+"""Synthetic wire fixtures. No remote access or model calls."""
+
+import asyncio
+import json
+import os
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import delete, select
+
+from relay_ndr.api import evaluation
+from relay_ndr.core.config import Settings
+from relay_ndr.domain.recovery import Operation, Reattempt, WriteOutcome
+from relay_ndr.integrations.dellivery import IST, Dellivery, Shipment, shared_budget
+from relay_ndr.integrations.tms import TmsReadError
+from relay_ndr.main import create_app
+from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
+from relay_ndr.persistence.database import create_db_engine
+from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
+from relay_ndr.persistence.ndr import NdrEvent
+from relay_ndr.services.dellivery import ShipmentWriter, ingest_open
+
+
+class Sandbox:
+    def __init__(self):
+        self.key = SecretStr(uuid4().hex)
+        self.client = Dellivery(self.key, transport=httpx.MockTransport(self.handle))
+        self.shipment = dict(
+            awb="parcel",
+            status="NDR",
+            payment_mode="COD",
+            next_attempt=None,
+            opted_out=False,
+            timeline=[],
+            address=dict(city="Test City", line1="1 Street", pincode="411001"),
+        )
+        self.requests = []
+        self.writes = []
+        self.reason = "FUTURE_DELIVERY_REQUESTED"
+        self.available = True
+        self.lost = False
+        self.partial = False
+        self.reject_once = False
+
+    def handle(self, request):
+        assert request.headers["Authorization"] == "Bearer " + self.key.get_secret_value()
+        path = request.url.path
+        self.requests.append(path)
+        if path == "/v1/ndr":
+            page = int(request.url.params.get("page", 1))
+            single = "awb" in request.url.params
+            event = dict(
+                awb="parcel" if page == 1 else "another",
+                ndr_id=f"event-{page}",
+                reason_code=self.reason,
+                brand="Test",
+                attempted_at="2026-12-21T01:00:00Z",
+                customer=dict(phone="synthetic-phone", preferred_language=None),
+            )
+            return httpx.Response(
+                200,
+                json=dict(
+                    data=[event],
+                    page=page,
+                    per_page=1 if single else 50,
+                    total=1 if single else 2,
+                    next_page=None if single or page == 2 else 2,
+                ),
+            )
+        if path.startswith("/v1/pincodes/"):
+            return httpx.Response(
+                200, json=dict(pincode="411001", valid=True, serviceable=self.available)
+            )
+        if request.method == "GET":
+            assert path == "/v1/shipments/parcel"
+            return httpx.Response(200, json=self.shipment)
+        body = json.loads(request.content)
+        self.writes.append((request.headers["Idempotency-Key"], path, body))
+        if self.reject_once:
+            self.reject_once = False
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        if path.endswith("/reattempt"):
+            event = "REATTEMPT_SCHEDULED"
+            self.shipment.update(
+                status=event,
+                next_attempt=dict(
+                    date=body["date"], slot="evening" if self.partial else body["slot"]
+                ),
+            )
+        elif path.endswith("/address"):
+            event = "ADDRESS_UPDATED"
+            self.shipment.update(address=body)
+        elif path.endswith("/payment-mode"):
+            event = "PAYMENT_LINK_SENT"
+            self.shipment.update(payment_mode="PREPAID_PENDING")
+        elif path.endswith("/opt-out"):
+            event = "CUSTOMER_OPTED_OUT"
+            self.shipment.update(opted_out=True)
+        else:
+            assert path.endswith("/rto")
+            event = "RTO_CONFIRMED"
+            self.shipment.update(status=event)
+        self.shipment["timeline"].append({"event": event})
+        if self.lost:
+            raise httpx.ReadTimeout("synthetic lost acknowledgement")
+        return httpx.Response(200, json=self.shipment)
+
+
+@pytest.fixture
+def tenants():
+    if os.getenv("RELAY_TEST_POSTGRES", "").lower() != "true":
+        pytest.skip("requires PostgreSQL")
+    engine = create_db_engine(Settings())
+    a, b = Sandbox(), Sandbox()
+    yield engine, a, b
+    sources = [a.client.source, b.client.source]
+    chats = select(Conversation.id).where(Conversation.source.in_(sources))
+    keys = select(LedgerEntry.key).where(LedgerEntry.source.in_(sources))
+    with engine.begin() as db:
+        db.execute(delete(AuditEvent).where(AuditEvent.operation_key.in_(keys)))
+        for model in (ChatTurn, AddressSnapshot):
+            db.execute(delete(model).where(model.chat_id.in_(chats)))
+        for model in (Conversation, Contact, LedgerEntry, NdrEvent):
+            db.execute(delete(model).where(model.source.in_(sources)))
+    engine.dispose()
+
+
+def test_tenant_scoped_pages(tenants):
+    engine, a, b = tenants
+    for tenant in (a, b):
+        assert asyncio.run(ingest_open(engine, tenant.client)) == 2
+        assert asyncio.run(ingest_open(engine, tenant.client)) == 0
+    assert a.client.source != b.client.source
+    assert shared_budget(a.client.source) is shared_budget(Dellivery(a.key).source)
+    assert shared_budget(a.client.source) is not shared_budget(b.client.source)
+
+
+def test_identity_serviceability_and_auth_fail_closed():
+    a = Sandbox()
+    assert not asyncio.run(a.client.serviceable("411002"))
+    with pytest.raises(TmsReadError):
+        asyncio.run(a.client.event("wrong"))
+    with pytest.raises(ValueError):
+        asyncio.run(a.client.shipment("../other"))
+
+    def deny(req):
+        return httpx.Response(401, json={"error": {"message": "private"}})
+
+    client = Dellivery(a.key, transport=httpx.MockTransport(deny))
+    with pytest.raises(TmsReadError) as caught:
+        asyncio.run(client.event("parcel"))
+    assert caught.value.status == 401 and "private" not in str(caught.value)
+
+
+def test_dispatch_policy_and_scope():
+    a = Sandbox()
+    writer = ShipmentWriter(None, a.client, Shipment.model_validate(a.shipment))
+    today = datetime.now(IST).date()
+    sunday = today + timedelta(days=6 - today.weekday())
+    for day in (today - timedelta(days=1), today + timedelta(days=4), sunday):
+        cmd = Reattempt(kind="reattempt", day=day, slot="morning")
+        op = Operation(uuid4(), a.client.source, "parcel", cmd)
+        assert writer.apply(op) == WriteOutcome.DEFINITELY_REJECTED
+    with pytest.raises(ValueError):
+        writer.apply(Operation(uuid4(), "wrong", "parcel", cmd))
+    assert not a.writes
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "action",
+    ["lost", "partial", "throttle", "address", "unsupported", "prepaid", "refusal", "stop"],
+)
+async def test_real_router_with_controlled_wire(tenants, monkeypatch, action, caplog):
+    engine, a, b = tenants
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    monkeypatch.setenv("RELAY_AGENT_PROVIDER", "disabled")
+    monkeypatch.setenv("RELAY_FRONTEND_MODE", "disabled")
+    monkeypatch.setenv("RELAY_TMS_API_KEY", "unrelated-global-key")
+    clients = {tenant.key.get_secret_value(): tenant.client for tenant in (a, b)}
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: clients[key.get_secret_value()])
+    a.lost = action == "lost"
+    a.partial = action == "partial"
+    a.reject_once = action == "throttle"
+    a.available = action != "unsupported"
+    a.reason = "COD_NOT_READY" if action == "prepaid" else "ADDRESS_ISSUE"
+    day = datetime.now(IST).date() + timedelta(days=1)
+    if day.weekday() == 6:
+        day += timedelta(days=1)
+    address = ["correct address", "42 Fiction Street", "Test Park", "411001"]
+    turns = {
+        "prepaid": ["pay online"],
+        "refusal": ["i refuse delivery"],
+        "address": address,
+        "unsupported": address,
+        "stop": [],
+    }.get(action, [f"{day} morning"])
+    root = "/api/eval/conversations"
+    app = create_app()
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture") as http,
+    ):
+
+        async def start(tenant):
+            opened = await http.post(
+                root, json={"awb": "parcel", "tms_api_key": tenant.key.get_secret_value()}
+            )
+            assert opened.status_code == 200 and set(opened.json()) == {
+                "conversation_id",
+                "messages",
+            }
+            return root + "/" + opened.json()["conversation_id"] + "/messages"
+
+        path = await start(a)
+        assert path != await start(b)
+        for turn in turns:
+            result = await http.post(path, json={"text": turn})
+            assert result.status_code == 200 and not a.writes
+        headers = {"Idempotency-Key": str(uuid4())}
+        body = {"text": "STOP" if action == "stop" else "yes"}
+        result = await http.post(path, json=body, headers=headers)
+        again = await http.post(path, json=body, headers=headers)
+        assert (result.status_code, result.json()) == (again.status_code, again.json())
+        assert not b.writes
+        assert a.key.get_secret_value() not in caplog.text + result.text
+        assert "42 Fiction Street" not in caplog.text
+        if action == "unsupported":
+            assert result.status_code == 200 and not a.writes
+            return
+        assert len(a.writes) == (2 if action == "throttle" else 1)
+        assert len(set(k for k, _, _ in a.writes)) == 1
+        key, path, body = a.writes[-1]
+        with engine.connect() as db:
+            state = db.scalar(select(LedgerEntry.state).where(LedgerEntry.key == UUID(key)))
+        if action == "partial":
+            assert result.status_code == 409 and state == "escalated"
+            return
+        assert state == "verified" and result.status_code == 200
+        assert set(result.json()) == {"messages"}
+        if action == "stop":
+            assert result.json()["messages"] == [] and path.endswith("/opt-out")
+        elif action == "address":
+            assert body == dict(
+                line1="42 Fiction Street", landmark="Test Park", city="Test City", pincode="411001"
+            )
+            assert a.requests.index("/v1/pincodes/411001") < a.requests.index(path)
+        elif action == "prepaid":
+            assert body == {"mode": "prepaid"}
+        elif action == "refusal":
+            assert path.endswith("/rto")
+        else:
+            assert path.endswith("/reattempt") and body["date"] == str(day)

@@ -1,4 +1,4 @@
-"""Async GET transport. The verified feed adapter must supply authentication and decoding."""
+"""Shared TMS transport for retryable reads and single-attempt ledger writes."""
 
 from __future__ import annotations
 
@@ -10,18 +10,23 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from logging import WARNING, getLogger
+from threading import Lock
 from types import TracebackType
 
 import httpx
 from pydantic import JsonValue, SecretStr
 
+from relay_ndr.domain.recovery import WriteOutcome
+
 
 class TmsReadError(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class ReadBudget:
-    """Share one instance across all reads and retries for a credential in one loop."""
+    """Share one instance across all requests for a credential across worker threads."""
 
     def __init__(
         self,
@@ -32,15 +37,22 @@ class ReadBudget:
         self._clock = clock
         self._sleep = sleep
         self._starts: deque[float] = deque()
-        self._lock = asyncio.Lock()
+        self._lock = Lock()
         self._resume_at = 0.0
 
     def defer(self, seconds: float) -> None:
-        self._resume_at = max(self._resume_at, self._clock() + seconds)
+        with self._lock:
+            self._resume_at = max(self._resume_at, self._clock() + seconds)
 
-    async def acquire(self) -> None:
+    def idle(self) -> bool:
+        with self._lock:
+            now = self._clock()
+            return self._resume_at <= now and (not self._starts or self._starts[-1] <= now - 60)
+
+    async def acquire(self, *, max_wait: float | None = None) -> None:
+        start = self._clock()
         while True:
-            async with self._lock:
+            with self._lock:
                 now = self._clock()
                 while self._starts and self._starts[0] <= now - 60:
                     self._starts.popleft()
@@ -49,6 +61,8 @@ class ReadBudget:
                     raise TmsReadError("TMS requested an extended cooldown")
                 if len(self._starts) >= 30:
                     available = max(available, self._starts[0] + 60)
+                if max_wait is not None and max(now, available) - start > max_wait:
+                    raise TmsReadError("TMS budget exhausted")
                 if available <= now:
                     self._starts.append(now)
                     return
@@ -107,6 +121,11 @@ class TmsReadClient:
         await self._client.aclose()
 
     async def get_json(self, path: str, params: Mapping[str, str] | None = None) -> JsonValue:
+        self._validate_path(path)
+        return await self._read(path, params)
+
+    @staticmethod
+    def _validate_path(path: str) -> None:
         relative = httpx.URL(path)
         if (
             not path
@@ -118,6 +137,29 @@ class TmsReadClient:
             or "#" in path
         ):
             raise ValueError("Expected a relative endpoint path")
+
+    async def post_once(self, path: str, body: dict, key: str) -> WriteOutcome:
+        self._validate_path(path)
+        try:
+            await self._budget.acquire(max_wait=3)
+        except TmsReadError:
+            return WriteOutcome.RETRYABLE_NOT_APPLIED
+        try:
+            response = await self._client.post(path, json=body, headers={"Idempotency-Key": key})
+        except httpx.RequestError:
+            return WriteOutcome.UNKNOWN
+        status = response.status_code
+        if status in (429, 503):
+            self._budget.defer(retry_after(response.headers.get("retry-after", "")))
+        if status == 429:
+            return WriteOutcome.RETRYABLE_NOT_APPLIED
+        if status in (400, 401, 403, 404, 422):
+            return WriteOutcome.DEFINITELY_REJECTED
+        if response.is_success:
+            return WriteOutcome.ACKNOWLEDGED
+        return WriteOutcome.UNKNOWN
+
+    async def _read(self, path: str, params: Mapping[str, str] | None) -> JsonValue:
         for attempt in range(4):
             await self._budget.acquire()
             try:
@@ -140,6 +182,6 @@ class TmsReadClient:
                     if delay > 30:
                         raise TmsReadError(f"TMS read deferred (HTTP {status})")
                 if status not in (408, 429, 500, 502, 503, 504) or attempt == 3:
-                    raise TmsReadError(f"TMS read failed (HTTP {status})")
+                    raise TmsReadError(f"TMS read failed (HTTP {status})", status)
             await self._sleep(random.uniform(0.25, 0.5) * 2**attempt)
         raise AssertionError("unreachable")

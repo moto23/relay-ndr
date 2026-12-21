@@ -1,22 +1,29 @@
-"""Opt-in evaluator routes. An authorized TMS resolver must be supplied by the deployment."""
+"""Opt-in evaluator routes. The session owns the credential-bound adapter."""
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from threading import Lock
 from time import monotonic, sleep
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, Language
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import TERMINAL, State, WriteAdapter
+from relay_ndr.integrations.dellivery import Dellivery
+from relay_ndr.integrations.tms import TmsReadError
 from relay_ndr.persistence.chat import Conversation
-from relay_ndr.services.conversations import ConversationService, RetryTurn
+from relay_ndr.persistence.ndr import store_page
+from relay_ndr.services.conversations import REASONS, ConversationService, RetryTurn
+from relay_ndr.services.dellivery import ShipmentWriter, pilot_policy
 from relay_ndr.services.writeback import advance
 
 
@@ -34,6 +41,7 @@ class EvaluationShipment:
     language: Language
     policy: BrandPolicy
     writer: WriteAdapter
+    serviceable: Callable[[str], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +49,7 @@ class Binding:
     chat_id: UUID
     writer: WriteAdapter
     expires: float
+    serviceable: Callable[[str], bool] | None
 
 
 class EvaluationRuntime:
@@ -67,7 +76,9 @@ class EvaluationRuntime:
                 shipment.policy,
             )
             session_id = uuid4()
-            self.sessions[session_id] = Binding(chat_id, shipment.writer, monotonic() + 3600)
+            self.sessions[session_id] = Binding(
+                chat_id, shipment.writer, monotonic() + 3600, shipment.serviceable
+            )
         return session_id, msg
 
     def reply(self, session_id: UUID, delivery_id: UUID, text: str) -> list[str]:
@@ -77,7 +88,9 @@ class EvaluationRuntime:
                 self.sessions.pop(session_id, None)
                 raise HTTPException(404, "Evaluation session unavailable")
         try:
-            messages = self.service.receive(binding.chat_id, delivery_id, text)
+            messages = self.service.receive(
+                binding.chat_id, delivery_id, text, serviceable_lookup=binding.serviceable
+            )
         except RetryTurn:
             raise HTTPException(409, "Retry the turn") from None
         except ValueError:
@@ -100,11 +113,49 @@ class EvaluationRuntime:
                     break
                 if state in TERMINAL:
                     raise HTTPException(409, "Write requires review")
-                if state != State.CHECK:
-                    sleep(0.25)
+                sleep(0.1)
             else:
                 raise HTTPException(503, "Verification pending")
         return messages
+
+
+def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
+    service = ConversationService(
+        engine,
+        reminder_delay=timedelta(minutes=30),
+        handoff_delay=timedelta(minutes=30),
+        explicit_turns=True,
+    )
+
+    def resolve(awb: str, key: SecretStr) -> EvaluationShipment:
+        try:
+            client = Dellivery(key)
+            event = asyncio.run(client.event(awb))
+            shipment = asyncio.run(client.shipment(awb))
+        except TmsReadError as exc:
+            code = exc.status if exc.status in (401, 403, 404, 429) else 503
+            raise HTTPException(code, "TMS shipment unavailable") from None
+        except ValueError:
+            raise HTTPException(422, "Invalid TMS request") from None
+        if event.reason_code not in REASONS or shipment.opted_out or shipment.status != "NDR":
+            raise HTTPException(409, "Shipment unavailable for outreach")
+        try:
+            store_page(engine, client.source, [event])
+        except ValueError:
+            raise HTTPException(409, "Shipment identity changed") from None
+        writer = ShipmentWriter(engine, client, shipment)
+        return EvaluationShipment(
+            client.source,
+            event.ndr_id,
+            client.contact(event),
+            event.reason_code,
+            event.customer.preferred_language or "en",
+            pilot_policy(event.brand),
+            writer,
+            writer.serviceable,
+        )
+
+    return EvaluationRuntime(service, resolve)
 
 
 class OpenRequest(BaseModel):
@@ -124,24 +175,28 @@ class Opened(Replies):
     conversation_id: UUID
 
 
-def evaluation_router(runtime: EvaluationRuntime | None) -> APIRouter:
+def evaluation_router() -> APIRouter:
     router = APIRouter(prefix="/api/eval/conversations")
 
-    def configured() -> EvaluationRuntime:
+    def configured(request: Request) -> EvaluationRuntime:
+        runtime = getattr(request.app.state, "evaluation", None)
         if runtime is None:
             raise HTTPException(503, "Authorized evaluation adapter unavailable")
         return runtime
 
     @router.post("")
-    def start(body: OpenRequest) -> Opened:
-        identity, messages = configured().open(body.awb, body.tms_api_key)
+    def start(body: OpenRequest, request: Request) -> Opened:
+        identity, messages = configured(request).open(body.awb, body.tms_api_key)
         return Opened(conversation_id=identity, messages=[Message(text=m) for m in messages])
 
     @router.post("/{id}/messages")
     def reply(
-        id: UUID, body: Message, idempotency_key: Annotated[UUID | None, Header()] = None
+        id: UUID,
+        body: Message,
+        request: Request,
+        idempotency_key: Annotated[UUID | None, Header()] = None,
     ) -> Replies:
-        messages = configured().reply(id, idempotency_key or uuid4(), body.text)
+        messages = configured(request).reply(id, idempotency_key or uuid4(), body.text)
         return Replies(messages=[Message(text=m) for m in messages])
 
     return router

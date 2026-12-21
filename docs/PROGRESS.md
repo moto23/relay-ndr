@@ -1,5 +1,19 @@
 # Implementation progress
 
+## TMS-1 · 2026-12-21 workspace date
+
+Bound the [official v1 contract](API_CONTRACT.md) to the existing transport, ingestion, conversation and ledger services. The supplied v1.1 ZIP contained the brief, kickoff, 2,000 events and 300 evaluation records. Inspected schemas only for the evaluation data. Created one authorized isolated tenant and stored its key in ignored local configuration. The evaluator container had inference disabled and no global TMS key.
+
+| Check | Result |
+| --- | --- |
+| Live reads | Bearer auth succeeded. A deliberately invalid key returned 401. Observed one natural HTTP 500 on a shipment read. Two 50-row pages via `python -m relay_ndr.services.poll_tms --pages 2` inserted 100 identities, then zero on replay. The AWB lookup returned one event for an existing identifier and empty data for a missing identifier. |
+| Live writes | Initial wire probes exercised all five actions. Repeating a re-attempt POST with its original key returned 200 twice and the timeline had one scheduled event. A separate five-case run through the Compose evaluator used live tenant AWBs, the shared workflow and real read-back. Each operation reached verified with one ledger dispatch and one check. Repeating each final delivery returned the same response. STOP produced no outbound message. Verified prepaid link dispatch only. |
+| HTTP and isolation | Both exact evaluator envelopes passed over loopback. Demo denied both routes. A rebuilt evaluator briefly returned 502 immediately after API replacement, then passed smoke, invalid-key rejection and a new real opening and proposal. Allow proxy DNS refresh and check readiness before admitting traffic. The original review instance passed read-only smoke. |
+| Controlled faults | HTTPX fixtures exercised lost successful acknowledgement without a second scheduling write, wrong slot escalation, 429 stable-key retry, negative serviceability and isolation of identical shipment IDs across two credentials. No second tenant was created. |
+| Regression | Restored support for injected evaluators outside application lifespan after two initial failures. A repeated frontend test reused a consumed fixture in a disposable database. Final fresh PostgreSQL run passed 82 tests with `RELAY_TEST_POSTGRES=true` and `pytest -q`. Alembic upgrade, current head 0005_frontend_access and drift checks passed. Ruff lint/format, npm lint/typecheck/build and isolated Compose release smoke passed. Desktop and mobile Chrome exercised the demo with zero console or network failures. |
+
+The sandbox verifies current state and timeline events. Deduplication retention, concurrent page changes, and cross-city corrections remain open. One worker owns each key budget. The provisional pilot policy uses warm tone and English for absent language preferences. The full gold replay and live inference were outside this phase.
+
 ## Phase 7A · 2026-12-21 workspace date
 
 Prepared [single-host Compose deployment](DEPLOYMENT.md) with pinned builds, same-origin Nginx, TLS overlay, persistent PostgreSQL, migration gating, separate demo and evaluator projects and a loopback smoke script. Removed a local credential from the uncommitted example before staging. The private development env was unchanged.

@@ -10,15 +10,28 @@ See [Antigravity handoff](FRONTEND_HANDOFF.md) and the generated [OpenAPI contra
 
 After submission or restart, a worker can call `due_operations(engine)` and then `advance(engine, key, adapter)` for each candidate. Each advance performs at most one adapter call. The adapter receives the source alias, AWB, intent UUID and command. It must distinguish definite non-application from ambiguity, and provide operation-specific read-back evidence. A separate `timeline(engine, source, awb)` query returns ordered operation keys, timestamps, action types, states and reason codes.
 
-These are internal Python interfaces. The remote write routes, payloads, authentication, deduplication lifetime and verification guarantees remain pending authoritative documentation.
+## Official Dellivery TMS v1
 
-## Outbound TMS reads
+[Sandbox documentation](https://d2fx6o52qv8n2b.cloudfront.net/) and the supplied v1.1 pack define the routes below. Field projections and verification conditions reflect the isolated tenant checks. The host is fixed in `relay_ndr/integrations/dellivery.py` so inbound requests cannot redirect credentials. Tenant registration is a one-time administrative `POST /v1/sandbox/tenants` with `name`, returning `tenant_id`, `api_key` and `ndr_events`. Reuse the existing tenant. Authenticated requests use `Authorization: Bearer <key>`.
 
-The pilot kickoff specifies a paginated feed with 50 records per page and 30 requests per minute per key. Seed events contain string `ndr_id` and `awb` fields. The transport accepts a caller-supplied HTTPS base URL, relative GET path, query parameters and secret header configuration. Header authentication is a transport capability. The actual sandbox credential placement and format are pending.
+| GET route | Contract used |
+| --- | --- |
+| `/v1/ndr?status=open&page=1&per_page=50` | Status open or closed. Page numbering starts at one. Envelope has data, page, per_page, total and next_page (null at end). Consume live ndr_id, awb, brand, reason_code, attempted_at and customer.phone/preferred_language. Validate the offset-aware attempt time. Persist only source, ndr_id and awb in the feed table. |
+| `/v1/ndr?awb=...` | Require exactly one matching event. A missing AWB returned 200 and empty data. Never infer live IDs from seed rows. |
+| `/v1/shipments/{awb}` | Check awb, status, payment_mode, address, next_attempt, opted_out and timeline events. The observed timeline carries at, event and detail. |
+| `/v1/pincodes/{pincode}` | Require matching pincode and both valid and serviceable true. Check at confirmation and before dispatch. |
 
-Generic retry policy allows four total attempts for network/timeouts, remote protocol failures, and HTTP 408, 429, 500, 502, 503 or 504. Backoff uses exponential jitter. Valid Retry-After values on 429/503 defer the shared budget. A delay above 30 seconds returns a deferred error to the caller. Authentication failures, redirects and invalid JSON terminate the read.
+All writes use `POST /v1/shipments/{awb}/{action}` with the ledger UUID as `Idempotency-Key`. Observed 200 acknowledgements contain awb, status, next_attempt, address, payment_mode, payment_link and opted_out. Verification requires a fresh GET including the corresponding timeline event.
 
-`ingest_feed` consumes an adapter that returns validated identities and an opaque continuation or end-of-feed. Only the test adapter defines a wire envelope. The official route, request parameters, response envelope, sorting, continuation/end semantics, and error payloads remain unverified. Phase 2 adds no inbound HTTP routes.
+| Action | Body | Required read-back |
+| --- | --- | --- |
+| reattempt | date (ISO), slot, note | REATTEMPT_SCHEDULED status and event, exact next_attempt date and slot. Today through +3 days IST inclusive, excluding Sunday. Morning, afternoon or evening in lowercase. |
+| address | line1, landmark, city, pincode | ADDRESS_UPDATED plus all four values. Keep the shipment city and use the protected confirmed address snapshot. |
+| payment-mode | mode = prepaid | PREPAID_PENDING and PAYMENT_LINK_SENT. Payment settlement is outside this evidence. |
+| rto | reason | RTO_CONFIRMED status and event |
+| opt-out | empty object | opted_out true and CUSTOMER_OPTED_OUT. Suppress local replies immediately. |
+
+Use one worker per key. A shared rolling 30 starts per minute includes reads, writes and retries in the process. Connect timeout is 3 s, other HTTP phases 10 s. GET retries transient failures up to four attempts with exponential jitter. HTTP 429 and 503 honor Retry-After. Interactive reads have an 11 s overall limit and POST has a 15 s limit. A natural 500 returned an error object with code and message. Upstream text stays private. A 429 or preflight failure before sending allows bounded ledger retry. Lost responses and POST 5xx trigger reconciliation. Inconclusive evidence escalates. The observed deduplication result covers immediate reuse. Retention, simultaneous writes by external clients and pagination consistency during mutation remain unspecified.
 
 ## Implemented health endpoints
 
@@ -60,7 +73,7 @@ Response
 {"messages":[{"text":"..."}]}
 ```
 
-Set `RELAY_EVAL_ENABLED=true` before constructing the app to register the routes. With the flag off they return 404. Enabled routes require an injected `EvaluationRuntime` with an authorized AWB/key resolver and write adapter. The default deployment has neither and returns 503 when enabled. The resolver must bind the credential to the correct source and ingested event. Restrict evaluator access at deployment.
+Set `RELAY_EVAL_ENABLED=true` before constructing the app to register the routes. With the flag off they return 404. Enabled routes construct a sandbox runtime during lifespan. Demo always hides both routes. Each opening uses only the submitted key. The key fingerprint scopes the source and a keyed digest maps phone to an opaque contact. The session retains the writer and serviceability lookup in memory. An absent shipment yields 404, an opted-out or ineligible shipment 409, and an unavailable upstream 503. The current pilot default is warm tone, four languages, English for missing preference and the four recovery actions subject to domain checks. Prepaid requires COD_NOT_READY and COD. Explicit selections can proceed locally. Other free text uses the configured masked classifier with handoff on unavailability. Restrict evaluator access at deployment.
 
 Opening returns an opaque, process-local session capability valid for one hour. Session bindings are memory-only. A process restart requires reopening. Message POST accepts an optional UUID `Idempotency-Key` header for retries. A successful confirmed write response requires operation-specific ledger verification. Rejected or escalated writes return 409 and unverified work past the synchronous wait returns 503. The customer's local STOP suppression takes effect immediately.
 

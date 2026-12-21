@@ -1,6 +1,6 @@
 # Single-host release runbook
 
-**Scope** · A private synthetic reviewer demo and a separately gated evaluator transport. Neither configuration can dispatch TMS writes or run paid inference. A working live pilot requires a verified TMS resolver and writer. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
+**Scope** · A private synthetic reviewer demo and a separately gated sandbox evaluator. The evaluator can change authorized sandbox shipments. Both overlays disable model inference. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
 
 ## Prepare a release
 
@@ -50,9 +50,13 @@ Give each review group its own synthetic instance. Share the URL and least-privi
 
 ## Evaluator and provider gates
 
-For a separate instance set `mode=evaluator`, `project=relay-evaluator` and `envfile=/secure/relay/evaluator.env`, then run the same release sequence. Use another port. The proxy exposes health checks and only the two existing evaluator [POST contracts](API_CONTRACT.md). Demo returns 404 for both. Evaluator enables the real routes, hides the SPA and frontend API, and returns **503** on valid requests until an authorized adapter is injected. The smoke script checks that unbound state with dummy inputs. Never route real submissions here yet. Keep one API worker because evaluator bindings expire after one hour and are lost on restart. Drain sessions before planned restarts.
+For a separate instance set `mode=evaluator`, `project=relay-evaluator` and `envfile=/secure/relay/evaluator.env`, then use the release sequence above with another port. The evaluator overlay enables `RELAY_EVAL_ENABLED`, hides the SPA and frontend API, and grants API egress. Permit HTTPS to [the official host](https://d2fx6o52qv8n2b.cloudfront.net/) and restrict inbound access to authorized evaluators. Use TLS beyond loopback. The proxy serves health and the two [POST contracts](API_CONTRACT.md). Demo returns 404 for both. The smoke script sends empty objects and expects 422 in evaluator mode, so release checks need no tenant.
 
-Both modes disable external model calls, omit provider keys and isolate API egress. The demo classifier is local. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Permanent failures and exhausted budgets hand off. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
+Each opening must supply its own authorized key and current tenant AWB. Valid submissions can write sandbox state. The evaluator never falls back to the operator's key. Keep one worker because session bindings and per-key request budgets are process-local. Bindings expire after an hour. Drain sessions before restart. Reopening requires the tenant credential and eligible shipment. Inspect unresolved ledger entries with the same tenant before resuming any pending operation.
+
+For local polling, put the authorized operator key in `RELAY_TMS_API_KEY` in the ignored development env. Use a separately migrated host database. Run `python -m relay_ndr.services.poll_tms --pages 2` for a bounded check. Omitting the limit traverses all open pages. Only one process should use a given key at a time. Allow a minute between independent runs with the same key to avoid overlapping rolling windows. Reuse a tenant and poll from page one to capture changes.
+
+Both overlays disable model calls and omit provider keys. Demo uses a local classifier. The sandbox evaluator handles explicit selections and structured fields locally, then uses the shared configured classifier for other free text. With inference disabled those turns go to the desk. Future live enablement requires reviewed network access, approval, upstream quotas and cost limits. The existing agent caps input at 80 masked words and 2,048 bytes, output at 256 tokens per attempt, and attempts at one by default or two total including optional fallback. HTTP timeouts are 3 seconds for connect and 8 seconds for other phases. Quota, transient and timeout failures can use the configured fallback. Permanent failures and exhausted budgets hand off. Keep Gemini billing disabled. Per-turn limits do not cap aggregate spend.
 
 ## Health, backups and recovery
 

@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## TMS-1 · 2026-12-21 workspace date
+
+Codex inspected the organizer's new documentation and the supplied v1.1 archive, created one authorized tenant, implemented and tested the adapters, and verified local HTTP and browser behavior. The live smoke used explicit selections with inference disabled. Gold labels were excluded from agent inputs. Lost response and cross-tenant scenarios used controlled HTTP fixtures. No billable model request or 300-case replay ran. Independent human review remains pending. See [verification evidence](PROGRESS.md).
+
 ## Phase 7A · 2026-12-21 workspace date
 
 Codex reviewed deployment inputs and removed a credential from the pending example without printing it or changing the ignored local configuration. It prepared the release images, proxy, Compose modes, role validation, smoke checks and [runbook](DEPLOYMENT.md). It exercised Docker Desktop, local Chrome, PostgreSQL, a disposable TLS certificate, injected migration failure, backup recovery and synthetic read traffic. [Progress](PROGRESS.md) records test results and measurement limits. No live inference, TMS requests or hosting changes occurred. Independent human review and hosted validation remain pending.

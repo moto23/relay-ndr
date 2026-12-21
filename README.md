@@ -1,14 +1,14 @@
 # RelayNDR
 
-RelayNDR is a multilingual delivery recovery application for India AI Open Round 2. The React console and customer chat use FastAPI, PostgreSQL and a controlled command ledger. The **synthetic reviewer demo** has been tested on a local single-host stack. Live TMS dispatch and authorized evaluator resolution remain pending. See [requirements](docs/REQUIREMENTS.md) and [executed checks](docs/PROGRESS.md).
+RelayNDR is a multilingual delivery recovery application for India AI Open Round 2. The React console and customer chat use FastAPI, PostgreSQL and a controlled command ledger. The **synthetic reviewer demo** has been tested on a local single-host stack. The gated evaluator is bound to the official Dellivery sandbox. See [sandbox setup](docs/DEPLOYMENT.md#evaluator-and-provider-gates). See [requirements](docs/REQUIREMENTS.md) and [executed checks](docs/PROGRESS.md).
 
 ## Single-host release
 
-Follow [the deployment runbook](docs/DEPLOYMENT.md) for isolated demo and evaluator Compose projects, private credentials, HTTPS, release checks and recovery. Use `compose.production.yaml` with exactly one mode overlay. Both configurations disable paid inference and expose only the reverse proxy. The evaluator routes respond with 503 until an authorized TMS adapter is supplied.
+Follow [the deployment runbook](docs/DEPLOYMENT.md) for isolated demo and evaluator Compose projects, private credentials, HTTPS, release checks and recovery. Use `compose.production.yaml` with exactly one mode overlay. Both configurations disable paid inference and expose only the reverse proxy. The evaluator uses the tenant credential supplied with each conversation.
 
 ## Develop with Docker Compose
 
-Phase 2 adds a local pilot seed importer and a fixture-tested TMS read transport. With the database migrated and the backend installed on the host, run `python -m relay_ndr.services.import_seed inputs/ndr_events.jsonl --source pilot-v1`. Reuse the same non-secret source alias on replay. Only event and shipment IDs are stored. Live polling awaits the [TMS contract](docs/API_CONTRACT.md).
+Phase 2 adds a local pilot seed importer and a fixture-tested TMS read transport. With the database migrated and the backend installed on the host, run `python -m relay_ndr.services.import_seed inputs/ndr_events.jsonl --source pilot-v1`. Reuse the same non-secret source alias on replay. Only event and shipment IDs are stored. See the [TMS contract](docs/API_CONTRACT.md) for live polling.
 
 Use Python 3.12 for host development and Docker with Compose for local PostgreSQL. Copy `.env.example` to `.env` and set `RELAY_DB_PASSWORD` to a nonempty, local-only value. Keep private pilot materials under the ignored `inputs/` directory if you obtain a copy.
 

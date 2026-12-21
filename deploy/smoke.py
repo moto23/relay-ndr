@@ -1,4 +1,4 @@
-"""Read-only release checks for the loopback demo or unbound evaluator."""
+"""Read-only release checks for the loopback demo or gated evaluator."""
 
 import argparse
 import ssl
@@ -56,11 +56,11 @@ def main() -> None:
                 check("/api/frontend/cases?limit=1", 200, token=token)
         else:
             check("/", 404)
-        # No real credential or adapter. A success response would be a release failure.
+        # Malformed envelopes must be rejected locally before any external request.
         path = "/api/eval/conversations"
-        expected = 404 if demo else 503
-        check(path, expected, body={"awb": "SYNTHETIC", "tms_api_key": "invalid"})
-        check(f"{path}/{uuid4()}/messages", expected, body={"text": "hello"})
+        expected = 404 if demo else 422
+        check(path, expected, body={})
+        check(f"{path}/{uuid4()}/messages", expected, body={})
     print(f"{args.mode} release checks passed")
 
 
