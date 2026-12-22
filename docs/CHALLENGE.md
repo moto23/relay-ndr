@@ -2,7 +2,7 @@
 
 ## 8C.3A frozen mapping v1
 
-Application `c528bc5`, backend `cd396a0`. GitHub main `1f3ef58` is documentation-only over web `982b576`. The deployed host is outside this local exercise. The 96 development cases informed the implementation. Reuse them only as regression evidence.
+Application `c528bc5`, backend `cd396a0`. At baseline, GitHub main `1f3ef58` differed from web `982b576` only in documentation. This local exercise excluded the deployed host. The 96 development cases informed the implementation. Reuse them only as regression evidence.
 
 The supplied synthetic challenge remains private at inputs/phase8c/holdout/delivery_recovery_qa_60.jsonl. Its byte SHA-256 is `1c4b6c2391c9fdda745da94ecd24b694e214a41634779ce4a55c0917f1fea011`. A separate private adjudication-v1.json freezes the independent annotations for final dates, slots, component checks, explicit confirmation, STOP and required handoff before execution. Its byte SHA-256 is `258037ca13a4ac2fefc2aec5b8fddf5e3b462574c8be316201784d0d61b918aa`. Never include either file in release archives or Git.
 

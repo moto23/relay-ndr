@@ -2,7 +2,7 @@
 
 ## Phase 8B policy questions
 
-The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Ask whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. The private draft is retained under ignored inputs. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).
+The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Confirm whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).
 
 ## Users and current process
 
@@ -32,7 +32,11 @@ Dellivery’s 40-person NDR desk in Gurugram calls customers from a spreadsheet 
 - The [current sandbox](https://d2fx6o52qv8n2b.cloudfront.net/) documents bearer authentication, next-page polling, IST scheduling, serviceability, opt-out and keyed writes. One authorized tenant demonstrated all five actions and read-back. See [wire evidence](API_CONTRACT.md).
 - Confirm idempotency retention, concurrent paging semantics, cross-shipment opt-out expectations, brand-specific permissions, reminder timing, same-day cutoffs, language quality, city changes and payment completion. Confirm metric clocks and cost inputs before assessing business impact.
 
-## Final acceptance observations
+## First-week measurement plan
+
+Group eligible shipments by brand, failure reason and language. Compare attempt time with first outreach and flag delays beyond 30 minutes. Report inbound replies, handoffs, opt-outs, unresolved writes and repeat bookings daily. Audit a sample of confirmed changes against carrier records. Track delivered reattempts against attempted reattempts, then reconcile final returns by cohort after four weeks. Divide channel, hosting, model and desk costs by distinct verified rescues over the same period. Report missing outcomes separately.
+
+## What the desk can verify
 
 The desk needed to answer a customer after takeover. The investigation view now lets an operator preview a permitted localized reply, send it in shipment chat and see who sent it in the history. The audit records role and time. The shared operator credential cannot identify individual staff members. External messaging and outbound telephony remain outside the verified channel.
 

@@ -1,5 +1,14 @@
 # Implementation progress
 
+## Phase 9A · documentation review
+
+Engineering stayed frozen at the [verified release](PHASE_8C_PROGRESS.md). GitHub main and the starting checkout matched `164ca48`. [CI on that revision](https://github.com/moto23/relay-ndr/actions/runs/51087852451) passed both jobs and 467 backend tests. Reused the recorded offline runs and the 8C.5B restore and performance evidence. No local database run, SSH, deployment, provider call, TMS operation or competition submission.
+
+- Compared the official rules, brief, kickoff, application paths and saved evaluation aggregates. `python -m evals.replay <private-v1.1-zip> --validate-only` passed. CRC and SHA-256 matched. The pack contains 2,000 distinct NDR IDs, 2,000 distinct shipment IDs and 300 unique conversations.
+- Verified the development Compose configuration using the blank template and process-only synthetic settings, without starting services. Checked Dockerfile, frontend scripts, test opt-in and replay flags against source. Public HTTPS, readiness and reviewer discovery returned 200.
+- Rendered the discovery brief in Chromium on two A4 pages at 11 pt with 18 mm margins. Reviewed README and architecture at 320, 390 and 960 px in light and dark presentations using Markdown-it and GitHub-style CSS. All five Mermaid diagrams rendered with titles and descriptions. Wide diagrams have accompanying prose for small screens.
+- Checked tracked Markdown links, heading fragments, tables and fences. Preserved the original policy heading after a renamed section broke an evaluation link. Verify the documentation commit with [the main branch workflow](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain). CI contains no deployment job.
+
 ## Phase 8C.5B · hosted acceptance
 
 Deployed both APIs from `7334861` on 22 December 2026 after owner authorization. The [public application](https://relay-ndr.172-105-40-196.sslip.io/) retains the approved web release `982b576`. Both databases remain on 0009. Two encrypted backup pairs were transferred and restored off-server with exact counts. Drain to HTTPS readiness took 31.42 seconds. Hosted workflow, isolation, browser and bounded performance checks passed. The [receipt and verification commands](PHASE_8C_PROGRESS.md) distinguish public rejection paths from isolated success fixtures. See the [compatible rollback procedure](DEPLOYMENT.md). No external inference, live carrier mutations or new paid resources.

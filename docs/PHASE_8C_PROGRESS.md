@@ -31,7 +31,7 @@ Stopped ingress and drained both APIs before the encrypted pre-switch pair `2026
 
 ### Handoff
 
-Production acceptance passed. See the [rollback procedure](DEPLOYMENT.md). Code after 7334861 through this receipt differs only in documentation. Resolve the receipt and its exact hosted CI run with the commands below. Both jobs must pass and GitHub main must match the receipt before marking synchronization complete.
+Production acceptance and synchronization completed at `164ca48`. [Release CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) passed both jobs with 467 backend tests in 32.67 seconds. After CI, all 52 application files on each API matched GitHub main and all five services were healthy. The commits after `7334861` through this receipt changed documentation only. See the [rollback procedure](DEPLOYMENT.md). The commands below locate the historical receipt even after later documentation commits.
 
 ```sh
 receipt=$(git log -1 --format=%H --fixed-strings --grep='docs(release): record Phase 8C.5B hosted acceptance')
@@ -39,7 +39,7 @@ git ls-remote origin refs/heads/main
 gh run list --repo moto23/relay-ndr --commit "$receipt" --json headSha,status,conclusion,url
 ```
 
-Stop at 8C.5B. The organizer questions about STOP and Sunday, ambiguous consent, delayed delivery IDs without a proposal reference and uncertain carrier responses remain as described below. In-memory evaluator capabilities must reopen after restart. Keep inference off. No new sandbox authorization or submission is implied.
+The engineering freeze began at 8C.5B. The organizer questions about STOP and Sunday, ambiguous consent, delayed delivery IDs without a proposal reference and uncertain carrier responses remain as described below. In-memory evaluator capabilities must reopen after restart. Keep inference off. No new sandbox authorization or submission is implied.
 
 ## 8C.0 · Baseline frozen
 

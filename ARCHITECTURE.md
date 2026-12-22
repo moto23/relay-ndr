@@ -1,47 +1,163 @@
 # RelayNDR architecture
 
-## Single-host deployment
+A customer can change their mind while a carrier request is waiting. Two questions therefore need different evidence. **May we send this command now?** depends on current consent and policy. **Did the carrier apply it?** depends on read-back. The conversation, write ledger and audit trail preserve those answers separately.
 
-The [release stack](docs/DEPLOYMENT.md) serves the compiled React application from unprivileged Nginx. Browsers use same-origin paths. Nginx publishes only loopback HTTP by default or a configured TLS socket. It routes explicitly allowed paths to one non-root Uvicorn process. The proxy and database use separate private networks. The API joins both. The evaluator and dedicated operations overlays grant outbound network access to their respective APIs. Only PostgreSQL mounts durable application storage.
+[Review the product](README.md#two-minute-review) · [Wire contracts](docs/API_CONTRACT.md) · [Runbook](docs/DEPLOYMENT.md) · [Decision history](docs/DECISIONS.md)
 
-PostgreSQL initializes a non-superuser database owner. A separate Alembic job upgrades the public schema after database health succeeds. Compose starts FastAPI only after a successful migration and waits for a real database query before starting the proxy. Demo startup additionally creates and seeds its isolated schema idempotently. Health probes do not prove upstream availability. The host remains a single failure domain.
+## One host, two application boundaries
 
-| Project | Exposed workflow | Isolation |
+The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS and applies rate limits. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.
+
+```mermaid
+flowchart TD
+    accTitle: Public ingress and private data networks
+    accDescr: HTTPS enters through two proxies. The reviewer and evaluator have separate private networks and databases. Only the evaluator has a carrier route.
+    U["Browser or judge"] -->|HTTPS| N["Host Nginx"]
+    N -->|Loopback 8080| W["Web Nginx and React"]
+    subgraph Review["Synthetic review"]
+        R["Reviewer API"] --> P[("Reviewer PostgreSQL")]
+    end
+    subgraph Eval["Credential-bound evaluation"]
+        E["Evaluator API"] --> Q[("Evaluator PostgreSQL")]
+    end
+    W -->|Frontend| R
+    W -->|Evaluator POSTs| E
+    E -->|Authorized session| T["Dellivery sandbox"]
+```
+
+Only the web service publishes a host port. Separate proxy networks connect web to each API. Database networks are internal. Database owners are distinct from database administrators. A migration job per database runs Alembic before serving traffic. Both public schemas are at `0009_workflow_decision`. Only the reviewer also has `relay_frontend_demo`. Readiness queries PostgreSQL. Carrier and model availability require separate evidence.
+
+| Boundary | What crosses it | What stays inside |
 | --- | --- | --- |
-| Demo | SPA, operations and customer API, health | Dedicated volume and synthetic schema, scoped bearer credentials, deterministic classifier, no dispatcher |
-| Evaluator | Two evaluator POST paths and health | Separate project and volume, no frontend tokens or demo runtime. A tenant-bound adapter verifies each write against the sandbox. Session bindings are process-local. |
-| Private operations | Authenticated operations and case-scoped chat | Single configured source, independent storage and explicit permission to dispatch confirmed commands |
+| [HTTP](relay_ndr/api) | Validated envelopes, scoped access, public errors | Session bindings and authorization checks |
+| [Domain](relay_ndr/domain) | Typed proposals, policy and language values | Consent, date, field and suppression rules |
+| [Services](relay_ndr/services) | Workflow transitions, claims and adapter calls | Transaction ordering, recovery and scheduling |
+| [Persistence](relay_ndr/persistence) | SQLAlchemy rows and queries | Private transcripts, confirmed snapshots, audit events and reservation history |
+| [Integrations](relay_ndr/integrations) | Limited carrier payloads or masked classification input | HTTP behavior, response validation and evidence matching |
 
-## Package boundaries
+[Core settings](relay_ndr/core/config.py) supply database configuration. The [application lifespan](relay_ndr/main.py) constructs only enabled workflows. Access logging is disabled in the supplied deployment paths. SQL parameters are hidden. Private database contents and backups still need access controls and a retention policy.
 
-| Package | Responsibility |
+## Conversation memory and consent
+
+The [conversation service](relay_ndr/services/conversations.py) stores an ordered history, language, failure reason, brand snapshot, version, draft, deadline and operation reference. Contact suppression applies within the source. A retry with the same delivery UUID and content can reuse the recorded result, subject to current suppression and proposal validity. Conflicting content is rejected.
+
+```mermaid
+stateDiagram-v2
+    accTitle: Customer recovery and desk ownership
+    accDescr: A summarized proposal requires fresh consent. Corrections return to collection. Human takeover prevents automation and contact suppression overrides all reply paths.
+    [*] --> Open
+    Open --> Collect: missing fields
+    Collect --> Confirm: complete summary
+    Open --> Confirm: complete request
+    Confirm --> Collect: correction
+    Confirm --> Open: expired or disputed
+    Confirm --> Submitted: fresh consent
+    Submitted --> Verified: matched evidence
+    Open --> Desk: handoff
+    Desk --> Human: takeover
+    Open --> Human: takeover
+    Human --> Submitted: attested resolution
+    Open --> Closed: polite close
+    Open --> Suppressed: STOP
+    Confirm --> Suppressed: STOP
+    Human --> Suppressed: STOP
+```
+
+This is a simplified view. Collection covers slot, house line, landmark and PIN. Desk work includes provider unavailability. Suppression is a contact flag checked across stages, including retries, reminders and human replies. Wrong recipients receive no shipment disclosure or automatic cancellation. An explicit opt-out also needs carrier synchronization. If another operation blocks it, reconciliation precedes the pending opt-out.
+
+1. **Interpret locally.** Detect communication scope, prohibited promises, language, negation and corrections. Collect fields from trusted shipment context and the customer. Relative dates use Asia/Kolkata. Slots run from today through day three, excluding Sundays. An alternative needs fresh consent.
+2. **Classify only eligible ambiguity.** An optional model call occurs outside the database lock. It returns a constrained intent and language. Local evidence must support the suggestion. Address data, dates and permission come from trusted workflow code.
+3. **Commit against current state.** Lock contact and conversation, check versions and recheck the customer capability. A changed version invalidates stale approval. A draft may retain useful fields while losing its authority. A proposal expires at 30 minutes, including the exact boundary. A new delivery ID carries no reference to the proposal a sender saw.
+4. **Record the decision.** Validate the brand action list, failure reason, date and serviceability as applicable. Store confirmation and the command together. An address command references a protected snapshot. The timeline distinguishes classifier provenance from the independent write audit.
+
+The [operator path](relay_ndr/services/operator.py) requires takeover before a controlled reply or manual resolution. The operator attests confirmation for a resolution. Sending a reply cannot approve a change. A shared operator role cannot identify an individual employee.
+
+## A lost write response
+
+The [ledger](relay_ndr/services/writeback.py) deduplicates by source and intent and holds a stable operation key. A worker commits its claim before calling an adapter. A 60-second lease lets another worker recover after a crash. An expired send claim enters verification.
+
+```mermaid
+sequenceDiagram
+    accTitle: Reconciling a missing carrier acknowledgement
+    accDescr: After a timeout the worker queries the shipment before deciding whether the operation succeeded or needs review.
+    participant W as Worker
+    participant L as Ledger
+    participant T as Carrier
+    W->>L: Claim confirmed operation
+    W->>T: Preflight and keyed POST
+    T--xW: Response lost
+    W->>L: Mark for read-back
+    W->>T: Read shipment and timeline
+    T-->>W: Current evidence
+    alt Matching change
+        W->>L: Verified
+    else Read unavailable
+        W->>L: Delay bounded recheck
+    else Inconclusive or partial
+        W->>L: Escalate for review
+    end
+```
+
+Both acknowledged and unknown writes require evidence. A proven transient non-application can retry with the same key. The worker bounds writes and checks at three attempts each. A definitive rejection ends the write. An inconclusive read needs investigation. Before reporting success, the conversation service checks suppression again.
+
+| Command | Required [carrier evidence](relay_ndr/integrations/dellivery.py) on the same shipment |
 | --- | --- |
-| `api` | HTTP validation, response mapping, health routes and error handling |
-| `core` | Environment settings and shared safety policies |
-| `domain` | Shipment, conversation and brand rules |
-| `services` | Workflow transitions, reminder scheduling and reconciliation |
-| `integrations` | TMS, messaging and configurable model provider adapters |
-| `persistence` | SQLAlchemy engines, durable shipment, conversation and ledger state |
+| Reattempt | Scheduled status, requested date and slot, scheduling event |
+| Address | Matching confirmed address and update event |
+| Prepaid | Pending prepaid mode and payment-link event |
+| Return | Confirmed return status and event |
+| Opt-out | Suppression flag and opt-out event |
 
-## Recovery flow and remaining integrations
+The [shipment writer](relay_ndr/services/dellivery.py) checks the current shipment, prevents duplicate scheduling and rechecks date or PIN eligibility. A matching existing outcome takes the verification path. The reviewer uses a separate [simulation](relay_ndr/services/reviewer.py) that checks its own applied operation. It supplies no carrier evidence.
 
-Phase 4 adds a shared conversation service for channel and evaluator callers. PostgreSQL holds contact suppression, ordered private turns, the current proposal and confirmed address references. One masked-turn classifier suggests an intent and language outside the transaction. The service checks the conversation version, applies brand and confirmation rules under a contact lock, then commits the turn and Phase 3 intent together. Evaluator sessions use this same service and wait for ledger verification through a supplied TMS adapter.
+## Modes, credentials and background work
 
-Phase 2 implements a transport and paginated ingestion service with one database transaction per page. The seed importer uses the same persistence operation. Revision `0002_ndr_identity` adds source-scoped event identities. The official adapter follows next_page and scopes events, contact suppression and ledger entries to the current tenant credential. A keyed contact digest avoids storing the upstream phone.
+```mermaid
+flowchart TD
+    accTitle: Three ways into the shared workflow
+    accDescr: Reviewer sessions use a simulated writer. Evaluator sessions bind a tenant writer in memory. Private polling needs a different deployment and an explicit write flag.
+    R["Reviewer bearer"] --> S["Isolated synthetic cases"]
+    S --> F["Simulated writer"]
+    E["Evaluator opening"] --> B["Tenant binding in memory"]
+    B --> V["Synchronous verification"]
+    P["Separate private deployment"] --> I["Poll and prepare"]
+    I --> G{"Writes enabled?"}
+    G -->|Yes| D["Source-bound dispatch"]
+    G -->|No| H["No dispatch"]
+```
 
-1. Poll the paginated TMS feed within its per-key budget. Persist new identities and deduplicate page replays. Durable cursors await an ordering guarantee. A webhook can later reduce latency while polling covers missed events.
-2. Resolve brand policy, obtain chat eligibility and send outreach. Pass masked context to a configurable model provider for language and outcome extraction. A deterministic workflow validates proposed actions, obtains confirmation and controls outbound messages. STOP and takeover suppress automation.
-3. Persist the confirmed intent and a stable idempotency key before attempting a TMS mutation. Reconcile ambiguous responses against verified upstream capabilities and append the result to the shipment timeline.
-4. Read the conversation, shipment timeline and metrics from application state in the operations console. Evaluation calls enter the same workflow through a gated API and complete relevant write-backs synchronously.
+- **Reviewer.** Admission reserves a fresh source under a database lock. Each 45-minute session has a separate operator capability and rotating case-scoped customer access. Caps are ten starts per minute, 60 active sessions and 90 mutations per session. HTTP 429 indicates a limit or temporary pressure. Respect `Retry-After` when present. Expired sessions are cleaned up. Public review cannot dispatch to the carrier.
+- **Evaluator.** [Two POST routes](docs/API_CONTRACT.md#evaluator-endpoints) use tenant-scoped identities and an opaque one-hour session. The supplied credential stays in memory. A confirmed turn waits up to a 12-second verification loop. Unverified work can return 503. Restart requires reopening, even though evidence survives. A same-tenant reopen can reconcile an outstanding send. Unbound work waits for a valid binding.
+- **Private operations.** A separate live-mode process requires a configured source and matching credential. It is disabled on the public stack. [Polling](relay_ndr/services/automation.py) follows pagination every five minutes, subject to a 30-request-per-minute key budget. A page transaction deduplicates event identities. The preparation cycle selects up to four missing conversations every 30 seconds. A rotating selection cursor makes no upstream ordering guarantee. Dispatch requires a separate write flag.
 
-## Runtime automation
+Every ten seconds the enabled maintenance loops can select up to 100 deadlines and 25 pending operations. Intervals follow completion of the previous cycle. The evaluator uses a 30-minute reminder delay and another 30 minutes to handoff. A recorded opening or reminder does not prove external message delivery. The demo includes seeded examples of these states.
 
-One Uvicorn process per project owns the periodic tasks and the per-key TMS limiter. Private operations polls open event identities every five minutes and prepares up to four missing conversations per 30-second cycle. It checks current NDR identity, status and suppression before recording an opening. The cursor only rotates candidate selection. PostgreSQL uniqueness and contact locks make replay safe. API chat exposes recorded turns. External messaging and voice require a consent-aware channel adapter.
+## Optional model boundary
 
-Every ten seconds the scheduler selects up to 100 deadlines and 25 pending operations. Contact and chat locks guard the single reminder and subsequent handoff. Evaluator timer ownership is stored separately from the expiring in-memory session. Outbound writes require a current evaluator binding or the explicitly enabled operations writer matching the configured source. Operations reconstructs shipment bindings from the trusted credential. Ledger claims commit before HTTP, and expired send leases enter verification. STOP suppresses pending unsent work. Ambiguous sends still require reconciliation. A same-tenant evaluator reopening can read back an outstanding send even after the shipment closes. Unbound evaluator work waits for credentials. All intervals are delays after a cycle finishes.
+Production runs with external inference disabled. The [evaluator harness](relay_ndr/services/evaluator_agent.py) has its own opt-ins, independent of general agent settings. Local masking retains allowlisted delivery vocabulary and replaces unfamiliar text. The model receives this reduced turn, stage and language. Masking loses nuance and cannot distinguish every name that is also a common word. Raw transcripts and addresses stay out of model prompts.
 
-The isolated evaluator uses local rules first. Explicitly enabled Groq can interpret masked ambiguity. A separately enabled OpenRouter route can handle one eligible upstream failure. Both use strict intent and language enums with the same masked turn. The evaluator permits at most two external starts per turn and pins the model and fallback host. The public workspace has no access to either credential.
+If approved and configured, Groq gets the first eligible ambiguous turn classification. A separately enabled OpenRouter route pinned to DeepInfra can handle quota, timeout or transient failure. Both use GPT-OSS-20B. Permanent errors stop fallback. PostgreSQL serializes provider reservations, spacing, cooldowns and a shared ceiling. A failed call or worker crash consumes its reservation. At most two provider starts are possible per turn.
 
-The conversation service applies STOP, prohibited-promise and restricted-request checks before collecting fields. A predicted action needs supporting vocabulary, a compatible stage and brand permission. Only trusted code builds the proposal and consumes an explicit customer confirmation. Operators must take over and attest confirmation. Workers dispatch ledger commands without reinterpreting text.
+Invalid, unsupported or late advice cannot authorize a write. The workflow can clarify or hand off when interpretation fails. Deterministic rules own STOP and authorization throughout. [AI development assistance](docs/AI_USAGE.md) is separate from both this optional path and scheduled automation.
 
-PostgreSQL serializes provider-specific cumulative budget reservations before HTTP. Failure or process loss consumes the reservation. Validation, policy and confirmation remain in the shared workflow. See [deployment](docs/DEPLOYMENT.md) for the gates and [evaluation](docs/EVALUATION.md) for cost accounting.
+## Decision matrix
+
+| Choice | Reason | Alternative | Accepted cost |
+| --- | --- | --- | --- |
+| Modular monolith | Share policy and transactions | Independent services | Deploy modules together |
+| PostgreSQL memory | Recover drafts and audit decisions | In-process state | Locks, migrations and retention |
+| Explicit authorization | Bound expensive effects | Model tool execution | More clarification turns |
+| Optional classification | Cover uncertain wording | Model on every turn | Rules need language testing |
+| Vocabulary masking | Minimize disclosure | Full transcript prompts | Lost context |
+| Polling with deduplication | Cover missed webhooks | Webhook alone | Latency and request budget |
+| Ledger and read-back | Handle lost responses | Blind POST retries | Extra reads and escalation |
+| Single host | Fit existing capacity | Replicated deployment | Shared outage risk |
+| Browser speech | Editable draft and local playback | Outbound calling | Device support and recognition privacy |
+
+## Three failures worth examining
+
+**STOP during a rate-limit wait.** A payment request passed preflight before STOP arrived. The worker could still POST after receiving its permit. [The correction](relay_ndr/services/dellivery.py) rechecks source, operation, claim, lease, stage and suppression after the wait. Controlled interleaving tests cover the race. A small check-to-send gap remains and an in-flight POST cannot be recalled.
+
+**A high pilot score hid weak generalization.** The [independent challenge](docs/CHALLENGE.md) matched 12/60 actions with 52 clarifications and 11 flagged cases. Missing context, language recognition and consent handling contributed. Reusable field corrections and scoped safety rules brought replay to 58/60 with zero final flags. Two ambiguous consent cases remain. The original baseline is the only first exposure.
+
+**Slow reviewer admission.** A fresh session used about 375 SQL executions, including 154 inserts. Instrumentation identified repeated setup for twenty contacts. [Batching five groups of opening rows](relay_ndr/services/reviewer.py) retained unique sources and normal subsequent transitions. Local ten-start p95 fell from 5,671 to 2,588 ms without raising caps. The [measurement record](docs/PHASE_8C_PROGRESS.md) separates these local bursts from staggered hosted probes.

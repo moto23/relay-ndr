@@ -2,7 +2,7 @@
 
 ## Frontend API
 
-See [Antigravity handoff](FRONTEND_HANDOFF.md) and the generated [OpenAPI contract](frontend-openapi.json). This API uses distinct operations and shipment-scoped customer bearer credentials. It exposes no evaluator keys.
+See [reviewer and frontend guide](FRONTEND_HANDOFF.md) and the generated [OpenAPI contract](frontend-openapi.json). This API uses distinct operations and shipment-scoped customer bearer credentials. It exposes no evaluator keys. On the hosted review stack the proxy sends the frontend prefix to the reviewer API and the two exact evaluator routes to the separate evaluator API. A direct reviewer availability GET on the evaluator returns 200 with `enabled` false. A reviewer start with the required header there returns 404.
 
 ## Internal write recovery service
 
@@ -79,6 +79,6 @@ Opening returns an opaque, process-local session capability valid for one hour. 
 
 ## Shared conversation service
 
-`ConversationService.start` consumes a stable source, existing NDR event ID, opaque customer UUID, failure reason, preferred language and validated brand policy. Reuse the source/customer mapping across shipments for opt-out enforcement. `receive` accepts a stable delivery UUID and customer text. Identical delivery retries reuse the recorded response. Conflicting reuse is rejected. Channel adapters must deduplicate delivery and check suppression before transmitting. `history` returns private chronological turns to trusted callers only.
+`ConversationService.start` consumes a stable source, existing NDR event ID, opaque customer UUID, failure reason, preferred language and validated brand policy. Reuse the source/customer mapping across shipments for opt-out enforcement. `receive` accepts a stable delivery UUID and customer text. Identical delivery retries reuse the recorded response. Conflicting reuse is rejected. Channel adapters must deduplicate delivery and check suppression before transmitting. `history` returns private chronological turns to trusted callers only. Customer proposals expire after 30 minutes, independently of reviewer and evaluator session lifetimes. A correction requires fresh consent. A new delivery UUID cannot tell the server which earlier summary the sender saw.
 
 The caller sets both reminder and handoff delays. Poll `due()` and call `tick(id)` to record at most one reminder, then hand off if silence continues. Use `retry_optout(id)` for an opt-out blocked by an existing operation. `verified_update(id)` emits a success notice only after the Phase 3 ledger verifies the change. The evaluator and opt-in operations scheduler record due reminders and handoffs in PostgreSQL. The evaluator POST contracts provide request-driven replies. External message delivery remains pending.

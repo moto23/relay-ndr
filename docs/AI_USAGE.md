@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 9A · repository documentation
+
+Prasad Nathe is the individual participant. Codex assisted with writing, diagramming and cross-checking the brief, implementation, stored reports, CI and reviewer journey. Impeccable guidance informed reading order, terminology and accessibility. No application changes or runtime inference were needed. The participant still owns the final explanation and human review. Historical experiments below have their own scopes and approvals.
+
 ## Phase 8C.5B · hosted verification
 
 The owner authorized deployment, controlled hosted verification and subsequent GitHub synchronization. Codex assisted with release comparison, operational commands, restore checks, synthetic probes and the deployment receipt. Automated checks found two mistaken probe expectations about slot selection and reviewer discovery. Existing contracts resolved both. No runtime changes were made. The provider gates remained disabled. Hosted testing used synthetic reviewer cases and an isolated evaluator response fixture. No external inference requests, live TMS mutations or new human language-quality assessment occurred.

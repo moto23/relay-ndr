@@ -1,51 +1,145 @@
-# RelayNDR
+<p align="center">
+  <img src="frontend/src/brandmark.svg" width="76" height="76" alt="RelayNDR brand mark">
+</p>
+<h1 align="center">RelayNDR</h1>
+<p align="center"><strong>From a failed delivery to a verified recovery.</strong></p>
+<p align="center">Dellivery NDR Rescue · India AI Open Round 2 · Prasad Nathe</p>
 
-RelayNDR is a multilingual delivery recovery application for India AI Open Round 2. The React console and customer chat use FastAPI, PostgreSQL and a controlled command ledger. The synthetic reviewer and separate Dellivery evaluator have been exercised on a local single-host stack.
+<p align="center">
+  <a href="https://relay-ndr.172-105-40-196.sslip.io/"><img alt="Open the RelayNDR live demo" src="https://img.shields.io/badge/Live_demo-Explore_platform-287d72?labelColor=142f2d"></a>
+  <a href="https://github.com/moto23/relay-ndr/actions/workflows/ci.yml"><img alt="Backend and frontend CI on main" src="https://github.com/moto23/relay-ndr/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
 
-For a reviewer-enabled instance, choose **Explore platform**, then **Customer chat** and a shipment. **Voice assistance** adds an editable draft. Send it manually. The browser may forward audio to a speech provider. Playback uses an installed local voice. Outbound calls and external messaging are pending. [Reviewer onboarding](docs/FRONTEND_HANDOFF.md#reviewer-onboarding)
+[Try it](#two-minute-review) · [Architecture](#inside-the-recovery-agent) · [Evidence](#what-the-tests-measure) · [Run locally](#run-locally) · [Engineering notes](#engineering-notes)
 
-See [feature status](docs/REQUIREMENTS.md), [evaluation evidence](docs/EVALUATION.md), [AI assistance](docs/AI_USAGE.md) and [release checks](docs/PROGRESS.md). Both hosted CI jobs passed on `bd31ccf`. The [local release verification](docs/PROGRESS.md#final-local-release-verification) used the deterministic evaluator with external inference off. Public deployment is pending.
+A courier reaches the door. The customer has no cash. Can the desk switch the order to online payment before the parcel starts its return journey?
 
-## Single-host release
+RelayNDR takes a non-delivery report (NDR), asks the customer what would help, and checks the requested change against the transport management system (TMS). The desk can follow the conversation, take over, and see exactly what the carrier confirmed.
 
-Follow [the deployment runbook](docs/DEPLOYMENT.md) for credentials, HTTPS, release checks and recovery. Use `compose.production.yaml` with exactly one mode overlay. Review combines isolated synthetic and evaluator services behind one proxy. Demo, evaluator and private automation can also run separately. Inference defaults to disabled. The evaluator uses the tenant credential supplied with each conversation.
+The [client brief and kickoff](docs/discovery.md) describe a 40-person desk reaching about 35% of customers by phone. About 18% of cash-on-delivery shipments fail on the first attempt. The first chat is due within 30 minutes. The four-week pilot aims to bring returns below 24% from 31%, exceed 70% reattempt success and resolve cases in under two hours at the median. Those targets need field data.
 
-## Develop with Docker Compose
+## Two-minute review
 
-For optional offline ingestion, with the database migrated and the backend installed on the host, run `python -m relay_ndr.services.import_seed inputs/ndr_events.jsonl --source pilot-v1`. Reuse the same non-secret source alias on replay. Only event and shipment IDs are stored. See the [TMS contract](docs/API_CONTRACT.md) for live polling.
+**[Open RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) → Explore platform.** No credentials required. You get 20 isolated synthetic shipments for 45 minutes. Use fictional details. The workspace persists your actions and simulates the carrier. Reloading clears browser access.
 
-Use Python 3.12 for host development and Docker with Compose for local PostgreSQL. Copy `.env.example` to `.env` and set `RELAY_DB_PASSWORD` to a nonempty, local-only value. Keep private pilot materials under the ignored `inputs/` directory if you obtain a copy.
+1. **Find a case.** In **Overview**, note the rescued share. In **Cases**, filter by language or reason. Open **Workspace** and select **Shipment 01**.
+2. **Switch perspectives.** Choose **Open customer chat**. Select **Draft a request to pay online**, review it and send. The request is still a proposal. Reply `yes` to confirm.
+3. **Check the evidence.** Use the back arrow to return to the investigation. Under **Resolve & Log**, follow the request, customer confirmation and verified change. In a fresh session the rescued count moves from two to three out of twenty.
+4. **Try a boundary.** On another open case, take over as an operator. Send `STOP` from customer chat. The thread stays silent and operator reply options disappear.
 
-```sh
-docker compose up -d --build --wait
-docker compose exec api alembic upgrade head
-curl -fsS http://127.0.0.1:8000/health/live
-curl -fsS http://127.0.0.1:8000/health/ready
+<details>
+<summary><strong>Follow a Hindi recovery in Shipment 06</strong></summary>
+
+The [seeded conversation](relay_ndr/services/reviewer.py) runs through the shared workflow. The customer asks for online payment with “ऑनलाइन भुगतान”. RelayNDR summarizes the switch in Hindi and asks for confirmation. “हाँ” authorizes that proposal. The reviewer adapter applies the command and verifies the same operation before the timeline shows success.
+
+The [carrier adapter](relay_ndr/integrations/dellivery.py) requires both `PREPAID_PENDING` and a `PAYMENT_LINK_SENT` event for the matching shipment. That establishes a link request. Payment settlement and successful delivery remain separate outcomes.
+
+</details>
+
+## Inside the recovery agent
+
+```mermaid
+flowchart TD
+    accTitle: How a request reaches verification
+    accDescr: Two isolated APIs use the same workflow code. Each saves decisions in its own database and verifies through its own adapter.
+    R["Reviewer chat and desk"] --> A["Reviewer API"]
+    E["Evaluator requests"] --> B["Evaluator API"]
+    A --> C["Policy and consent"]
+    B --> D["Policy and consent"]
+    C --> F[("Reviewer ledger")]
+    D --> G[("Evaluator ledger")]
+    F <--> H["Simulated carrier"]
+    G <--> I["Dellivery sandbox"]
 ```
 
-Compose binds the API and database to loopback. Set `RELAY_API_PORT` or `RELAY_DB_PORT` in `.env` if a local port is occupied. `docker compose down` stops the stack and retains local PostgreSQL data.
+The two columns show separate runtime instances of the same workflow. The React console and customer chat use a Python 3.12 FastAPI modular monolith. Both deployments share [conversation logic](relay_ndr/services/conversations.py). Each runs with its own PostgreSQL 17 database. A separate private automation mode supports polling and scheduled work.
 
-For the local React application use the [demo login instructions](docs/FRONTEND_HANDOFF.md#local-synthetic-test-login) and recreate the API after setting tokens. In `frontend/` run `npm ci`, then `npm run dev`. Verify with `npm run lint`, `npm run typecheck` and `npm run build`. Never include private credentials in frontend env files.
+**Production inference is disabled.** Local rules handle English, Hindi, Hinglish and Tamil. They distinguish “stop calling me” from “stop the return”, retain useful address fields and ask for missing details. A proposal expires after 30 minutes. Disputing an address withdraws permission to apply it, even if the next message says yes.
 
-## Develop and test on the host
+An optional evaluator classifier can suggest intent and language from masked text. Deterministic code checks the original request, brand permissions, serviceability, date window and current consent. Only that code can construct a protected command. [AI-assisted development](docs/AI_USAGE.md) and runtime classification have separate evidence.
 
-Create and activate a virtual environment with Python 3.12. On Windows use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`. If the launcher cannot find 3.12, invoke its `python.exe` directly. On Unix use `python3.12 -m venv .venv` and `source .venv/bin/activate`.
+### When the carrier times out
+
+The expensive mistake is scheduling a courier twice. RelayNDR records an operation key before the write. If the reply disappears, the worker reads the shipment back. Matching fields and timeline evidence can close the operation. Uncertain results go to review. Only a proven non-application permits a bounded write retry.
+
+STOP immediately suppresses further replies. Human takeover pauses automation. With no response, the scheduled workflow records one reminder before handoff. A browser can dictate an editable draft and play replies using a local voice. Speech recognition may send audio to the browser provider. Outbound calls and external message delivery remain outside the demo.
+
+## What the tests measure
+
+The private v1.1 pack contains **2,000 unique NDR events** and **300 gold conversations**. The offline evaluator uses a fixed India-time calendar, a simulated carrier and disabled inference. An action match checks the outcome category. Exact scoring also checks the expected structured fields and behavior.
+
+| Replay | Action | Exact or strict |
+| --- | ---: | ---: |
+| Official · Mon 5 Jan 2026 | 300/300 | 285/300 |
+| Official · Sat 10 Jan 2026 | 253/300 | 238/300 |
+| Development · used for tuning | 96/96 | 96/96 |
+| Independent synthetic · first run | 12/60 | 11/60 |
+| Same cases after fixes · regression | 58/60 | 58/60 |
+| Synthetic smoke | 12/12 | 12/12 |
+| Adversarial | 20/20 | 20/20 |
+
+Fifteen gold cases expect a STOP acknowledgement. RelayNDR suppresses it immediately. On Saturday, 47 requested dates also fell on Sunday. The workflow refuses those slots. The original labels remain intact.
+
+Monday produced **183 fixture-verified recoveries** across 97 reattempts, 55 address corrections and 31 prepaid requests. The independent challenge exposed substantial gaps beyond the pilot. Once those failures informed fixes, the second score measured regression coverage. Two consent-sensitive cases remain unresolved. See the [scoring protocol](docs/EVALUATION.md) and [challenge adjudication](docs/CHALLENGE.md).
+
+## Hosted release
+
+The [22 December 2026 deployment](docs/PHASE_8C_PROGRESS.md) retained the approved frontend and replaced both APIs on one Mumbai VPS with two vCPUs and 4 GB RAM. The [release CI run](https://github.com/moto23/relay-ndr/actions/runs/51087852451) passed 467 backend tests and the frontend checks.
+
+| Hosted observation | Result |
+| --- | --- |
+| Reviewer admission · two probes | 338 ms and 221 ms |
+| Metrics and cases · 20 reads each | p95 of 52.1 ms and 55.6 ms |
+| Encrypted off-server restores | 36 table counts matched before and after rollout |
+
+The probe measured a small staggered workload. The interval from drain to HTTPS readiness was 31.42 seconds. Both databases stayed on schema `0009_workflow_decision`. A single host remains a failure domain. Monitoring runs on that host. The [runbook](docs/DEPLOYMENT.md) covers certificate renewal, health checks, backups and rollback.
+
+## Run locally
+
+Use a fresh clone, Docker Compose v2 with `--wait` support and Node.js 24. From the repository root, copy `.env.example` to `.env` only if absent. Set a unique local `RELAY_DB_PASSWORD`, choose a free `RELAY_DB_PORT` such as `55432`, and set `RELAY_FRONTEND_MODE=demo` and `RELAY_FRONTEND_REVIEWER_ENABLED=true`. Leave provider keys empty and inference disabled.
 
 ```sh
+docker compose up -d --wait db
+docker compose build api
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up -d --wait api
+curl -fsS http://127.0.0.1:8000/health/ready
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [local Vite](http://localhost:5173) and choose **Explore platform**. Vite proxies the frontend API to port 8000.
+
+<details>
+<summary><strong>Run the PostgreSQL, replay and frontend checks</strong></summary>
+
+Use the disposable database you just migrated. In a second POSIX shell at the repository root, create a Python 3.12 virtual environment. Leave the API container in demo mode and reset the test shell to the CI defaults. The test flag enables PostgreSQL integration cases. Keep the private pilot archive outside Git.
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
 python -m pip install -e '.[dev]'
+export RELAY_FRONTEND_MODE=disabled RELAY_FRONTEND_REVIEWER_ENABLED=false
+export RELAY_TEST_POSTGRES=true
 ruff check .
 ruff format --check .
+alembic check
 pytest -q
+python -m evals.replay --offline-evaluator
+python -m evals.replay evals/adversarial.jsonl --offline-evaluator
+cd frontend
+npm run lint
+npm run typecheck
+npm run build
 ```
 
-The default test run skips PostgreSQL integration cases. To include them, start the development database with `docker compose up -d --wait db`, then set `RELAY_TEST_POSTGRES=true` in the shell (`$env:RELAY_TEST_POSTGRES = 'true'` in PowerShell). Run `alembic upgrade head`, `alembic check`, and `pytest -q`. To run the API on the host use `uvicorn relay_ndr.main:app --no-access-log`.
+On Windows use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`. Set the same three variables with PowerShell syntax such as `$env:RELAY_TEST_POSTGRES = "true"`. The [evaluation guide](docs/EVALUATION.md) covers private data prerequisites and inference cost assumptions.
 
-See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), and the [API contract](docs/API_CONTRACT.md) for recovery behavior and evaluator routes.
+</details>
 
-## Controlled conversations
+## Engineering notes
 
-After `alembic upgrade head`, import `ConversationService` from `relay_ndr.services.conversations`. Supply the engine, pilot-approved reminder and handoff delays, and an optional trusted pincode serviceability lookup. Unknown serviceability routes a confirmed address correction to the desk. Opening requires a `BrandPolicy` with a brand identifier, warm or formal tone, an ordered language list and an action allowlist. The service snapshots that policy per conversation. The [API contract](docs/API_CONTRACT.md) describes the service and gated evaluator routes.
-
-Reviewer sessions use a deterministic classifier. Evaluator inference requires dedicated Groq approval and a separate opt-in for pinned OpenRouter fallback. General agent credentials do not enable evaluator calls. Configure trusted brand policies, provider ceilings and the private automation boundary using the [deployment runbook](docs/DEPLOYMENT.md#evaluator-and-provider-gates).
-
-Run `python -m evals.replay` and `python -m evals.replay evals/adversarial.jsonl` against disposable PostgreSQL. The [evaluation guide](docs/EVALUATION.md) covers the supplied archive and separates offline, fixture and prior live evidence.
+- [Discovery](docs/discovery.md) · [Product requirements](docs/PRD.md) · [M1–M6, G1–G2 and bonus evidence](docs/REQUIREMENTS.md)
+- [Architecture and failure studies](ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [API contracts](docs/API_CONTRACT.md)
+- [Reviewer and console guide](docs/FRONTEND_HANDOFF.md) · [Verification history](docs/PROGRESS.md) · [India AI Open rules](https://acciojob.com/aiopen/rules)

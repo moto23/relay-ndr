@@ -1,5 +1,22 @@
 # Recovery evaluation
 
+## Reading the release results
+
+[Release CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) ran 467 backend tests. Pilot and challenge numbers below come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack. The [hosted receipt](PHASE_8C_PROGRESS.md) describes the synthetic browser and API checks.
+
+| Split | Scoring question | Evidence boundary |
+| --- | --- | --- |
+| 300 official | Did the outcome match, then did all scored fields and behavior match? | Reviewed gold with fixed calendar anchors |
+| 96 development | Were contextual actions and details preserved? | 96/96 after development on these examples |
+| 60 independent synthetic | Did the final action and stricter transition, consent and safety checks pass? | First run 12 actions and 11 strict. Repaired replay 58 each. |
+| 12 synthetic and 20 adversarial | Do known scenarios and restrictions still hold? | 12/12 and 20/20 exact on the candidate |
+
+In [the scorer](../evals/replay.py), action accuracy compares the outcome category. Exact accuracy also checks structured values, such as dates, slots and rejected PINs, and the applicable behavior checks. A correct category can fail exact scoring. Review confirmation checks and post-STOP replies separately. For the challenge, a valid final action can still mask a forbidden earlier operation. The [frozen protocol](CHALLENGE.md) checks the observed ledger, fixture calls and communication from the STOP turn onward. Gold fields, reference answers and forbidden actions are evaluator inputs only.
+
+The release reports show 209 confirmation checks on Monday and 162 on Saturday. Both runs recorded 15 suppression checks and zero unguarded writes or post-STOP replies. Monday verified 97 reattempts, 55 address updates and 31 prepaid requests in the fixture. On Saturday the 47 Sunday restrictions reduced the count from 183 to 136. These are workflow outcomes. Actual deliveries require subsequent tracking.
+
+Use the [local setup](../README.md#run-locally) with disposable migrated PostgreSQL on a non-default loopback port. Run `python -m evals.context` for the public development split. For the official commands below substitute the actual local path to the unchanged v1.1 ZIP. The 60-case replay also requires private adjudication. Only the historical baseline application with its frozen harness can reproduce first exposure. Repeating it on the release measures regression.
+
 ## Phase 8C.5A
 
 The additional 40-case evaluation was removed from scope. Original independent results remain 12/60 actions and 11/60 strict. Both the local Batch 2 repeat and the candidate scored 58/60 on each measure. The [challenge tables and limits](CHALLENGE.md) still apply. [Phase evidence](PHASE_8C_PROGRESS.md) includes two safety defects outside the challenge, matching offline pilot results and a local reviewer performance comparison. Aggregate scores alone missed the two defects.

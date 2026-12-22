@@ -1,5 +1,9 @@
 # Prioritized backlog
 
+## Current boundary
+
+Engineering and hosted verification are complete through [Phase 8C.5B](PHASE_8C_PROGRESS.md). Phase 9A covers repository documentation and CI only. Keep the deployed stack unchanged. Remaining review items include the owner walkthrough, organizer clarification on STOP and Sunday, and availability through 31 January 2027. Review hosting continuation on 2 February. No automatic deletion. Earlier planning entries below preserve their original scope.
+
 ## Phase 8B acceptance boundary
 
 Visual approval, web rollout, both restore drills and [hosted verification](PROGRESS.md#phase-8b-hosted-verification) are complete. The single prepaid authorization has been used. Retain the rollback image and encrypted backups. Keep the organizer questions open pending an authoritative response. Require successful hosted CI on the pushed commit before submission.
