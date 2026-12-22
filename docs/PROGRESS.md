@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Phase 8C Batch 2 · local verification
+
+Started at c528bc5. The [checkpoint record with commands and admission measurements](PHASE_8C_PROGRESS.md) covers frozen baseline 8394fdc, conversation checkpoint de589b1 and reviewer checkpoint 09b754e. The [challenge comparison](CHALLENGE.md) went from 12/60 final actions and 11 strict to 58/60 on both after remediation. The first run exposed 11 control failures. The repaired replay flagged none, with two unresolved consent cases. Only the first run is independent. The 363 original and 76 new tests passed on disposable PostgreSQL. Official Monday and Saturday results were preserved. Ruff, schema checks and frontend lint, typecheck and production build passed. [AI usage](AI_USAGE.md) records fixture limits. No frontend edits, live inference, external carrier requests, deployment or push.
+
 ## Phase 8C Batch 1 · Local only
 
 [Checkpoint, commands and measured results](PHASE_8C_PROGRESS.md) cover the verified baseline `1f3ef58`, development freeze `2f34c5d`, safety checkpoint `22e639f` and recovery checkpoint `cd396a0`. The original 269 PostgreSQL tests and 94 additions passed. Ruff, migration drift and frontend lint, typecheck and build passed. The 96 generated development cases improved from 28 to 96 exact matches. Official replays, original synthetic cases and adversarial results were unchanged. No independent holdout was supplied. No deployment, inference, live carrier requests or push. Previous local visual reviews were cleaned up after checking the private manifest and retaining reproducible QA tooling.

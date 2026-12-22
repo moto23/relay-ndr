@@ -1,5 +1,33 @@
 # AI assistance and verification
 
+## Phase 8C Batch 2
+
+Codex checked the independently supplied synthetic challenge, prepared private adjudication notes before scoring, wrote the evaluation and admission harnesses, investigated failures and edited the backend and tests. Only the baseline preceded failure inspection. Owner and native-speaker review remain open. No live inference or carrier calls.
+
+The classifier receives a bounded vocabulary projection, stage and language. Names and unknown words become placeholders. High-risk spans bypass suggestions entirely. A control set of five short synthetic utterances retained the following allowlisted word counts before and after, with every synthetic name removed.
+
+| Language | Total | Before | After |
+| --- | ---: | ---: | ---: |
+| English | 5 | 2 | 2 |
+| Hindi | 4 | 3 | 3 |
+| Hinglish | 5 | 3 | 3 |
+| Tamil | 3 | 2 | 2 |
+| Romanized Tamil | 4 | 2 | 3 |
+
+These counts measure visible vocabulary, not understanding. Twelve sensitive examples stayed local and their messages did not appear in captured logs. Unknown spelling, words shared with names, speech transcripts and unlabelled locations need further privacy review. This is no assurance of universal de-identification.
+
+| Fixture | Evidence |
+| --- | --- |
+| A · Disabled | Deterministic challenge and official replays, no provider attempts |
+| B · Structured | A grounded suggestion may propose an action. A customer must approve it |
+| C · Invalid | Schema, truncation and refusal checks fail closed |
+| D · Unsupported | Grounding, brand and workflow gates can override a suggestion, including a false STOP |
+| E–F · Outages | Mock transports cover primary failure, restricted fallback and both unavailable |
+| G · Limits | Reservations persist across restart and shared exhaustion blocks further calls. Cooldowns remain enforced |
+| H · Stale | A delayed classifier cannot overwrite a newer correction or reply after suppression |
+
+Provenance distinguishes local rules, a local classifier, validated assistance and override. Attempts and decisions are operational evidence only. Existing Groq and OpenRouter controls remain opt-in with bounded provider configuration. Neither provider was evaluated live. Neither residual miss justifies sending more text or outsourcing consent. Reconsider only with a new independent, privacy-reviewed set of unresolved intents and explicit approval of a small budget and stop conditions.
+
 ## Phase 8C Batch 1
 
 Codex treated the external reviews as hypotheses. It authored and froze the 96 synthetic development examples before changing business logic, inspected aggregate pilot evidence locally, implemented shared rules, and ran local PostgreSQL, carrier fixture, API, offline replay and frontend checks. These examples include reported failures and development inputs seen by the implementer. No blind or native-speaker validation has occurred. The 51 original audit cases were unavailable. No live inference, TMS traffic or external deployment. Owner review of this batch remains open.

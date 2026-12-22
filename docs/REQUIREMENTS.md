@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase 8C Batch 2
+
+The [frozen challenge](CHALLENGE.md) measures contact suppression, wrong recipient, escalation, field retention, consent and verified fixture operations. The [local checkpoint](PHASE_8C_PROGRESS.md) covers session admission, expiry, retry, simulated serviceability and regression evidence. See [AI verification](AI_USAGE.md) for privacy and outage tests. No change to public APIs, frontend, hosting or live integrations.
+
 ## Phase 8C Batch 1
 
 See [the local acceptance tracker](PHASE_8C_PROGRESS.md) for reproducible results by language and intent. The contact lock and silent suppression, PIN recheck, duplicate delivery handling, expiry and fresh proposal tests are in `tests/test_conversations.py`. The same address report runs through separate reviewer and evaluator HTTP fixtures in that file and `tests/test_reviewer.py`. Keep the published contract and independent live deployment unchanged. Reviewer serviceability and admission settings remain deferred.

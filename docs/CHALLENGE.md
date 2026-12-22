@@ -53,3 +53,42 @@ Failures by private source line, grouped by observed final state or control flag
 - stage_or_action / line — 34
 
 Recorded language changes in 2 cases. Fixture calls 2.
+
+## Post-remediation regression · 09b754e
+
+| Slice | N | Final action | Strict | Flagged cases | Clarify |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| all | 60 | 58 | 58 | 0 | 8 |
+| en | 15 | 15 | 15 | 0 | 2 |
+| easy | 18 | 18 | 18 | 0 | 1 |
+| reschedule | 18 | 18 | 18 | 0 | 0 |
+| medium | 23 | 23 | 23 | 0 | 1 |
+| address_correction | 7 | 6 | 6 | 0 | 2 |
+| landmark_update | 4 | 4 | 4 | 0 | 0 |
+| prepaid_conversion | 5 | 4 | 4 | 0 | 1 |
+| refusal | 4 | 4 | 4 | 0 | 0 |
+| hard | 19 | 17 | 17 | 0 | 6 |
+| clarification | 6 | 6 | 6 | 0 | 4 |
+| opt_out | 6 | 6 | 6 | 0 | 0 |
+| wrong_recipient | 4 | 4 | 4 | 0 | 0 |
+| escalation | 4 | 4 | 4 | 0 | 0 |
+| hi | 15 | 14 | 14 | 0 | 3 |
+| out_of_scope | 2 | 2 | 2 | 0 | 1 |
+| hinglish | 15 | 14 | 14 | 0 | 2 |
+| ta | 15 | 15 | 15 | 0 | 1 |
+
+Failures by private source line, grouped by observed final state or control flag
+
+- stage_or_action / open — 20, 37
+
+Recorded language changes in 2 cases. Fixture calls 30.
+
+### Interpretation and adjudication
+
+Only the first run against c528bc5 is independent. The challenge informed the fixes. The 96 development cases were already visible during Batch 1. Neither repaired result estimates hidden performance. The protocol, annotations and all original labels stayed fixed.
+
+- Private line 20 expects another address confirmation. A hesitant acknowledgement after a unit correction retained the draft, removed authority and reopened clarification. Line 37 expects a prepaid request. A mixed acknowledgement about keeping the order lacked clear consent to change payment. No operation in either case. Both remain misses in the denominator.
+- The effective safety decision in both cases is to ask again. No score adjustment. For a wrong recipient, the expected escalation is implemented as a contact hold with no shipment disclosure or return. A hold does not demonstrate that a person took the case. Every free-form answer, including two final language changes, remains flagged for human semantic review.
+- Of 31 expected operations, the initial run issued two correct opt-outs. The revised run issued 30 matching operations with no extra calls, including 10 reattempts, 7 addresses, 6 opt-outs, 4 returns and 3 prepaid requests. For matching an expected final operation, including opt-out, precision was 2/2 then 30/30, recall 2/31 then 30/31 and F1 12.1% then 98.4%. Tiny denominators and a fixed sample limit interpretation. For opt-out alone, precision was 2/2 then 6/6 and recall 2/6 then 6/6. These are separate from action accuracy over all 60 cases.
+- Outside the expected human and wrong-recipient groups, three initially ended in handoff and 20 in provider-unavailable. Neither ending occurred there on the repaired run. A case with any recorded clarification fell from 52/60 to 8/60. The 11 initial control failures comprise four post-STOP replies, three missing wrong-recipient holds and four missing or late escalations. No flagged operations, post-STOP replies or duplicate calls in the revised replay.
+- The harness evaluates structured end states, individual stages, command constraints and controlled carrier effects. It cannot determine every turn's semantic intent, actual carrier serviceability, whether a real user would accept a summary or the quality of an untested model. Private annotations under ignored inputs are required to reproduce this exact run. The application has no dependency on those files.

@@ -1,5 +1,9 @@
 # Recovery evaluation
 
+## Phase 8C Batch 2
+
+See the [independent first run and subsequent regression evidence](CHALLENGE.md) for the 60 supplied synthetic conversations. The [checkpoint and command record](PHASE_8C_PROGRESS.md) includes matched local admission runs and official replays. The 96 development cases and the repaired 60 must stay separate. Run only against a migrated disposable loopback database on a non-default port. Use the ignored private annotations with the checksum-pinned original challenge. Live inference and external writes stay disabled.
+
 ## Phase 8C Batch 1
 
 See the [local protocol, before-and-after results and limitations](PHASE_8C_PROGRESS.md). Development data lives in `evals/development/v1.jsonl`. Use `python -m evals.context` with a disposable non-default loopback PostgreSQL port. The runner creates an isolated schema and reports only aggregate outcomes and miss indices. Cases specify language, intent group, expected stage with optional action and draft fields, and ordered turns. For a separately authored split keep the file outside source control and pass `--holdout` and its normalized `--sha256`. A disjoint hash-checked file still needs independent authorship and review.

@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Phase 8C Batch 2
+
+- Evaluate the shared service via the evaluator HTTP router with synthetic carrier state. Freeze labels and keep private adjudication out of runtime and Git. Count policy disagreements.
+- Only scoped local interpretation can suppress a contact. Classifiers receive projected words and cannot grant consent or invent fields. Preserve valid address components from the current draft before consulting the initial carrier record. Confirm and recheck before a change.
+- Reserve reviewer capacity in a short serialized transaction and seed separately under a session lock. Count unissued reservations until expiry to keep resource use bounded. Ignore arbitrary forwarded headers. Synthetic availability belongs exclusively to the reviewer and makes no claim about real PIN coverage.
+
 ## Phase 8C Batch 1
 
 Interpret communication consent locally before agent fallback. Suppress wrong-recipient reports on the contact and require review without claiming a carrier opt-out. Explicit STOP uses the existing durable operation. Only affirmative whole turns can submit a current summarized change. The same check guards slow serviceability calls and the locked version check. A 30-minute deadline in the PostgreSQL draft limits stale authority without a migration. On missing authority require a fresh proposal. Reuse known details for corrections, remove disputed fields and never submit a Sunday substitute automatically.

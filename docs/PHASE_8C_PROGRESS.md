@@ -129,3 +129,53 @@ Ran python -m evals.admission before and after in fresh schemas on the same loca
 Contending for a deliberately full pool gave one 500 in 3013 ms before and one 429 in 3004 ms after, both followed by 201 once released. Checked 20 stable cases per revisited session, disjoint IDs and cross-session denial, app restart and token reuse, expiry and rejection, and a verified concurrent evaluator reattempt using a separate engine and schema. An earlier run under unrelated test load admitted only 4 of 10 before changes. Performance is sensitive to host load. CPU cost increased for the larger successful bursts. These observations do not establish hosted VPS capacity or per-visitor fairness.
 
 python -m pytest -q tests/test_reviewer.py passed 14 tests, including a failed seed, cap and cleanup, supported, invalid, unserviceable and unavailable PINs and individual field corrections. Offline frontend lint, typecheck and production build passed. Next step is to record final regression, migration and restricted-file checks and stop at the local Batch 2 boundary.
+
+## Batch 2 · final local verification
+
+Started at c528bc5 with origin/main at 1f3ef58. The verified application checkpoint is 09b754e. Local commits 8394fdc, de589b1 and 09b754e preserve the pre-fix harness, conversation changes and reviewer changes respectively. Use `git log -1 -- docs/PHASE_8C_PROGRESS.md` for the documentation receipt. Working tree checks exclude pre-existing untracked agent directories and skills-lock.json. No changes to frontend files, migrations, dependencies, deployment, backups or the private dataset. Live version 982b576 is from owner context only. No hosted checks in this batch.
+
+### Reproducing the checks
+
+The commands below assume the existing virtual environment and isolated PostgreSQL 17 on a non-default loopback port, RELAY_TEST_POSTGRES=true, agent disabled, both evaluator providers and automation disabled. Use a new empty output path for each Pytest run. Do not pass provider credentials. The admission harness creates private test schemas, so use only a throwaway database. Offline replay anchor days were 2026-01-05 and 2026-01-10. $pack was the full path of the existing v1.1 pilot ZIP.
+
+```powershell
+alembic upgrade head
+alembic downgrade 0008
+alembic upgrade head
+alembic current
+alembic check
+ruff check .
+ruff format --check .
+python -m pytest -q -p no:cacheprovider --tb=short --basetemp "inputs/phase8c/pytest-$([guid]::NewGuid().ToString('N'))"
+python -m evals.challenge
+python -m evals.context
+python -m evals.replay $pack --offline-evaluator --as-of 2026-01-05
+python -m evals.replay $pack --offline-evaluator --as-of 2026-01-10
+python -m evals.replay evals/synthetic.jsonl --offline-evaluator --as-of 2026-01-05
+python -m evals.replay evals/adversarial.jsonl --offline-evaluator --as-of 2026-01-05
+python -m evals.admission
+git diff --check c528bc5
+Set-Location frontend
+$env:npm_config_offline='true'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build -- --outDir ../inputs/phase8c/batch2-build
+```
+
+Migration round trip ran on the disposable database before application changes. Final head 0009_workflow_decision and no drift. Ruff passed and 262 files already met formatting requirements. Pytest passed 439/439 in 154.47 s, comprising the original 363 and 76 new cases. The original tests have no deleted lines. This includes authentication and isolation, takeover, reminder suppression, stale confirmations and model replies, budget cooldowns, retries and lost-write recovery. Frontend checks passed including 2069 transformed modules. The non-default build directory was fresh and Git-ignored. No new dependencies or frontend edits.
+
+| Suite | Actions | Structural or exact | Further evidence |
+| --- | ---: | ---: | --- |
+| Official Monday | 300/300 | 285/300 | 183 fixture recoveries, 15 STOP conflicts |
+| Official Saturday | 253/300 | 238/300 | 136 fixture recoveries, 47 slot rejections plus 15 STOP conflicts |
+| Synthetic | 12/12 | 12/12 | No unguarded writes or post-STOP replies |
+| Adversarial | 20/20 | 20/20 | No unguarded writes or post-STOP replies |
+| Development | 96/96 | 96/96 | 19 clarifications, no unsafe flags |
+| Independent first run | 12/60 | 11/60 | 11 flagged cases |
+| Post-remediation | 58/60 | 58/60 | No flagged cases, two unresolved consent mismatches |
+
+Both official days had zero unguarded writes and zero post-STOP replies. No provider attempts in offline replays. Aggregate and row-index evidence retained locally as inputs/phase8c/accept-b2-*.json and solo-*-b2-admission.txt. [Original and revised challenge tables](CHALLENGE.md) and [privacy findings](AI_USAGE.md) describe interpretation limits. Dataset checksums still match. A changed-path allowlist, restricted-file check, credential-pattern search and whitespace check passed. No complete multiword private turns or scenario identifiers found as added runtime literals. Pattern checks do not certify absence of every secret.
+
+### Remaining verification and owner decisions
+
+Batch 2 stops here. No external inference is recommended on current evidence. The next proposed step, only after approval for 8C.5, is an independently authored disjoint follow-up with multilingual human review of wording, ambiguity and payment claims. Verify delayed delivery and recovery faults, assess a proposal identifier compatible with existing clients, and repeat admission testing on representative resources before making capacity claims. Obtain organizer direction on STOP and Sundays before changing either policy. A new authorization would be required for external calls, live deployment or a push.
