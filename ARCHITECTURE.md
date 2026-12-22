@@ -37,6 +37,29 @@ Only the web service publishes a host port. Separate proxy networks connect web 
 
 [Core settings](relay_ndr/core/config.py) supply database configuration. The [application lifespan](relay_ndr/main.py) constructs only enabled workflows. Access logging is disabled in the supplied deployment paths. SQL parameters are hidden. Private database contents and backups still need access controls and a retention policy.
 
+## Database relationships
+
+The diagram shows the foreign keys in the [SQLAlchemy models](relay_ndr/persistence) and [migrations through 0009](migrations/versions). Each child belongs to one parent per relationship. An event can have several historical writes and at most one conversation.
+
+```mermaid
+erDiagram
+    accTitle: Recovery records and their foreign keys
+    accDescr: An event links to writes and an optional conversation. A contact can have multiple conversations. Each write has its own audit history.
+    ndr_event ||..o| conversation : identifies
+    chat_contact ||..o{ conversation : links
+    conversation ||..o{ chat_turn : records
+    chat_turn ||--o| operator_reply : "may carry"
+    conversation ||..o{ workflow_decision : logs
+    conversation ||..o{ confirmed_address : preserves
+    conversation ||--o| evaluation_chat : "may have"
+    ndr_event ||..o{ write_operation : has
+    write_operation ||..o{ write_audit : records
+```
+
+- **Identity.** Events use `(source, ndr_id)` and contacts use `(source, ref)`. Both conversation references include `source`. A unique `(chat_id, delivery_id)` prevents duplicate turns. Solid lines mark children whose foreign key is also their primary key.
+- **Write safety.** The service links `conversation.operation` to `write_operation.key` without a database foreign key. A [partial unique index](migrations/versions/0003_write_ledger.py) allows only one operation per `(source, awb)` outside `verified` and `rejected`. An escalated write still blocks a competing command.
+- **Independent records.** `eval_inference` stores provider reservations. The demo-only [reviewer_session](relay_ndr/services/reviewer.py) supplies a source derived from its UUID. Neither table has a conversation foreign key.
+
 ## Conversation memory and consent
 
 The [conversation service](relay_ndr/services/conversations.py) stores an ordered history, language, failure reason, brand snapshot, version, draft, deadline and operation reference. Contact suppression applies within the source. A retry with the same delivery UUID and content can reuse the recorded result, subject to current suppression and proposal validity. Conflicting content is rejected.
@@ -139,6 +162,16 @@ Production runs with external inference disabled. The [evaluator harness](relay_
 If approved and configured, Groq gets the first eligible ambiguous turn classification. A separately enabled OpenRouter route pinned to DeepInfra can handle quota, timeout or transient failure. Both use GPT-OSS-20B. Permanent errors stop fallback. PostgreSQL serializes provider reservations, spacing, cooldowns and a shared ceiling. A failed call or worker crash consumes its reservation. At most two provider starts are possible per turn.
 
 Invalid, unsupported or late advice cannot authorize a write. The workflow can clarify or hand off when interpretation fails. Deterministic rules own STOP and authorization throughout. [AI development assistance](docs/AI_USAGE.md) is separate from both this optional path and scheduled automation.
+
+## Security risks and mitigations
+
+| Risk | Control | Remaining exposure |
+| --- | --- | --- |
+| Cross-tenant access | Separate databases, source checks and case-scoped customer credentials | A stolen token can be used until expiry or invalidation. |
+| Sensitive data disclosure | Allowlisted model vocabulary, hidden SQL parameters and encrypted off-server backups | Authorized database readers can see transcripts and address snapshots. |
+| Forged or stale approval | Local policy checks, version checks and expiring proposals | A fresh delivery ID cannot identify the summary the customer saw. |
+| Duplicate writes or dispatch after STOP | Stable operation key, final suppression check and carrier read-back | A request already in flight may complete after STOP. |
+| Resource exhaustion | Proxy rate limits, admission caps and bounded session mutations | Visitors sharing an IP can compete for capacity. |
 
 ## Decision matrix
 

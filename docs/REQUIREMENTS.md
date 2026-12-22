@@ -4,6 +4,19 @@
 
 The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements to implementation and evidence. The points table uses the owner's scoring brief. No point award is inferred. Phase entries describe their own checkpoints. The [current release receipt](PHASE_8C_PROGRESS.md) takes precedence for deployment status.
 
+## Non-functional requirements
+
+The [hosted checks](PHASE_8C_PROGRESS.md#hosted-checks) and [local release drill](PHASE_8C_PROGRESS.md#local-release-drill-and-remaining-gates) cover different workloads. Measurements below describe those runs. No latency or uptime guarantee was established.
+
+| Requirement | Existing evidence |
+| --- | --- |
+| Responsive console | Hosted p95 was 52.1 ms for metrics and 55.6 ms for cases across 20 reads each, with no unexpected HTTP errors. |
+| Bounded admission | Of 12 [local concurrent starts](PHASE_8C_PROGRESS.md#phase-8c5a--reviewer-startup), ten succeeded and two returned 429 with a 60-second retry delay. |
+| Isolation and privacy | Hosted sessions had disjoint cases. Cross-session access failed and the evaluator rejected reviewer creation. See [security controls](../ARCHITECTURE.md#security-risks-and-mitigations). |
+| Write integrity | The [Monday replay](EVALUATION.md#final-official-replay-and-cost) recorded 209 confirmation checks and 15 suppression checks with zero unguarded writes or post-STOP replies. |
+| Recovery | A pending proposal survived a local restart. Both encrypted [backup pairs](PHASE_8C_PROGRESS.md#deployment-receipt) restored off-server with all 36 table counts matching. |
+| Operational visibility | All five hosted services passed health checks. [Monitoring](DEPLOYMENT.md#operating-the-host) runs on the same host and cannot independently report its loss. |
+
 ## Phase 8C.5B
 
 [Hosted acceptance](PHASE_8C_PROGRESS.md) verifies both release identities, dual backup restoration, isolation, multilingual reviewer workflows, consent invalidation, STOP, duplicate prevention and public HTTPS. [Rollback](DEPLOYMENT.md) preserves the 0009 databases and previous image tags. Successful evaluator envelopes used an isolated adapter in the deployed image. Live carrier behavior was outside this release check.
