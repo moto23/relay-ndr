@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase 8C.5A
+
+[Local release evidence](PHASE_8C_PROGRESS.md) covers interrupted dispatch, duplicate confirmations, expiry, consent ambiguity, takeover, privacy, pool limits and isolated restart. The [release procedure](DEPLOYMENT.md) requires version, backup, restore and health verification before switching. The unchanged 58/60 challenge result is regression evidence. There is no additional blind benchmark or new hosted evidence.
+
 ## Phase 8C Batch 2
 
 The [frozen challenge](CHALLENGE.md) measures contact suppression, wrong recipient, escalation, field retention, consent and verified fixture operations. The [local checkpoint](PHASE_8C_PROGRESS.md) covers session admission, expiry, retry, simulated serviceability and regression evidence. See [AI verification](AI_USAGE.md) for privacy and outage tests. No change to public APIs, frontend, hosting or live integrations.

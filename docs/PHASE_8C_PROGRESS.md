@@ -204,3 +204,37 @@ Local results from python -m evals.admission with one fresh-schema burst per row
 | 12 | 10 / 2 | 5062 / 5406 | 2610 / 2851 | 5.34 → 3.25 | 12 → 12 |
 
 After batching, 260 SQL executions included 59 inserts. Total p95 at ten fell by 54%. Two over-cap admissions returned 429 with Retry-After of 60 seconds. Saturation of all 15 pool slots gave 429 after 3009 ms, then 201 on release. Stable case IDs survived restart, crossed sessions were denied and expired sessions were purged. The 14 reviewer tests passed plus a new duplicate seed rollback and all-20 opening provenance check. Next step is final full-suite and local Compose acceptance.
+
+### Consolidated checks
+
+Starting release 3ee98c6 had 439/439 tests. Release candidate `733486169da4d2ee62356e17481b51e5982af608` includes safety checkpoint edeb155. Final local PostgreSQL run passed 467/467 in 121.00 s, comprising 439 existing tests and 28 additions, with zero skipped. No original assertions removed. Coverage includes competing delivery IDs, expiry and corrections during lookup, delayed classifiers and takeover, wrong recipient, payment conflicts, IST Sunday boundaries, loss of serviceability before dispatch, STOP before and after send, repeated transient failures, unknown write reconciliation, tenant and provider isolation, pool saturation and cleanup.
+
+| Existing suite | Before 5A | Candidate | Details |
+| --- | ---: | ---: | --- |
+| Official Monday action / exact | 300 / 285 | 300 / 285 | 300 cases, 183 fixture recoveries |
+| Official Saturday action / exact | 253 / 238 | 253 / 238 | 300 cases, 136 fixture recoveries |
+| Development action / strict | 96 / 96 | 96 / 96 | Informed implementation |
+| Challenge action / strict | 58 / 58 | 58 / 58 | Independent first run 12 / 11 out of 60 |
+| Synthetic exact | 12/12 | 12/12 | Fixture only |
+| Adversarial exact | 20/20 | 20/20 | Fixture only |
+
+No unguarded write or post-STOP reply detected by the final replay checks. No external inference or TMS requests. The 15 official STOP acknowledgement conflicts on both days and 47 Saturday Sunday-target refusals remain. Fixed labels and deterministic controls take priority. The existing challenge uses SHA-256 `1c4b6c2391c9fdda745da94ecd24b694e214a41634779ce4a55c0917f1fea011`. Candidate results still have eight cases with clarification, two flagged language changes, 30 matching fixture operations and no flagged controls. All 60 need human semantic review. See [challenge breakdown](CHALLENGE.md) and [AI assessment](AI_USAGE.md). No new independent benchmark or hidden-performance estimate.
+
+### Commands and local evidence
+
+Used the Batch 2 reproduction block above with the same test settings, random loopback PostgreSQL port and isolated schemas. Also ran `python -m evals.replay $pack --validate-only`, `python -m evals.admission` before and after, and `git diff --check 3ee98c6`. Reports are retained under ignored inputs/phase8c/5a-*. Ruff check and format check passed, 262 files. Alembic head was 0009_workflow_decision, with no drift. Frontend npm.cmd run lint, npm.cmd run typecheck and npm.cmd run build -- --outDir ../inputs/phase8c/rc5a-build passed offline with 2069 transformed modules. No tracked frontend differences from 982b576. No changes to migrations, Compose review configuration, Nginx routes or dependency lock since the recorded deployed API 811c280.
+
+### Local release drill and remaining gates
+
+Validated `docker compose -f compose.production.yaml -f compose.review.yaml config --quiet` with fresh process-only secrets and an explicit port-only env file, no local .env import. Both production Dockerfiles built from local cache at 7334861 with dependency proxies pointing at closed loopback. A first network-disabled cold install missed its cache. An intermediate drill used matching local dependencies and freshly compiled web assets. Final drill used the unchanged production Dockerfiles. Compared the 52 API application files to local source bytes. Pinned non-root runtime users, separated credentials, networks and volumes, bounded logging and restart policies remained intact. Only the temporary web loopback port was published. Test override selected local image tags and made evaluator egress internal. No public TLS, host firewall, production capacity or off-server encrypted backups were probed.
+
+With a unique disposable project, used `up -d --no-build --pull never --wait`, `nginx -t`, `alembic check` in each API and `python deploy/smoke.py review <port-only-file>`. Only malformed or unbound evaluator requests reached the local proxy. A stopped evaluator database produced evaluator liveness 200 and readiness 503 while reviewer readiness and authenticated reads continued. Restarted both APIs and web. The reviewer session and pending address proposal survived, confirmed to the simulated ledger, and subsequent STOP suppressed further replies. In-memory custom-format pg_dump and single-transaction pg_restore into new disposable databases matched 0009 and counts across 24 reviewer and 12 evaluator tables.
+
+The first rollback comparison reused the session variable for table counts. Corrected the local drill and repeated from fresh volumes. Restored both APIs to 811c280 from an allowlisted archive with the identical dependency lock and cached interpreter environment, then switched both back to 7334861. Smoke, version checks, Alembic checks, original case identity and STOP suppression passed on both revisions with the same volumes. Retired only the generated Compose projects, test volumes and dedicated regression database. No production restore or credential usage. Code review and local fixture results are bounded evidence.
+
+- P0 in the starting checkout — STOP during the permit wait and stale consent after a disputed address. Both fixed and covered. No outstanding reproduced release-blocking failure in the candidate.
+- P1 before a production switch — obtain owner approval, recheck the actual host and image versions, drain, restore fresh encrypted backup pairs, verify both APIs and public HTTPS. The previous code lacks the new protections. Keep traffic paused if reverting would allow an unsafe send.
+- P1 residual risks — a delayed new delivery ID lacks a proposal reference, committed outbound HTTP cannot be recalled, and ambiguous read-back may require manual reconciliation. In-memory evaluator sessions must reopen after restart. The two unresolved consent cases and all language quality flags require human judgement. Organizer guidance on STOP and Sunday remains open.
+- P2 — broader independent language measurement, per-visitor fairness beyond existing global limits and a separately approved inference experiment only if new evidence supports it.
+
+The final scope check used a path allowlist, credential-pattern scan, ignored dataset and secret checks, original test deletion guard, and whitespace check. Agent tooling was untouched. The application commit is recorded above. Resolve the documentation receipt with `git log -1 --format=%H -- docs/PHASE_8C_PROGRESS.md`. Next step is owner review of the [8C.5B procedure](DEPLOYMENT.md). No permission to deploy or push is inferred. Stop at local acceptance.

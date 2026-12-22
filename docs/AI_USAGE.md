@@ -1,5 +1,22 @@
 # AI assistance and verification
 
+## Phase 8C.5A · pre-release assessment
+
+Codex reviewed the bounded model adapters, masking, grounding, operator authorization, contact suppression and reconciliation. It reproduced two defects outside the challenge and implemented narrow fixes. No external inference was enabled. Tests with synthetic markers inspected both providers' actual serialized request bodies using MockTransport, checked the projected vocabulary and injected echoed error text. Names did not appear in captured operational logs or model content for these five cases. A separate Hindi marker included a protected name fragment, so bypassing both mock providers was the correct behavior.
+
+The existing five vocabulary probes still retain 13/21 words, including payment and delivery cues across English, Hindi, Hinglish and Tamil with a Romanized example. Projection loses unfamiliar descriptions and names. Suppression and consent use unmasked local scope and exact affirmative checks. Provider payloads carry a bounded projection, stage, language and classification instructions. Responses are schema-checked, subject to grounding and unable to supply the address or approval. The Groq and restricted OpenRouter fallback paths use durable accounting and cooldowns. Captured examples cannot rule out an allowlisted word also being a personal name. Messages and address snapshots remain sensitive PostgreSQL records. Operational errors use fixed categories, access logs are disabled and the SQL engine hides parameters.
+
+| Failure source | Plausible contribution from classification |
+| --- | --- |
+| Unfamiliar phrasing | A grounded model might distinguish natural refusal or a delivery preference when useful cues survive |
+| Masking | Missing context cannot be recovered reliably. Prefer local extraction and clarification |
+| Workflow state | Stale grants, missing address fields and STOP races require deterministic workflow checks |
+| Policy | Silent STOP and Sunday constraints apply to every path |
+| Consent ambiguity | The two outstanding challenge cases need explicit customer clarification |
+| Fixture assumptions | Synthetic PIN coverage and the assumed opening address do not establish real serviceability or label correctness |
+
+No controlled test measures live provider accuracy. No live experiment is justified for these two residual failures. Reconsider only for a measured class of linguistic errors with preserved cues, approved privacy review, explicit budget and independent consent to make the calls. Owner and multilingual human review remain outstanding.
+
 ## Phase 8C Batch 2
 
 Codex checked the independently supplied synthetic challenge, prepared private adjudication notes before scoring, wrote the evaluation and admission harnesses, investigated failures and edited the backend and tests. Only the baseline preceded failure inspection. Owner and native-speaker review remain open. No live inference or carrier calls.

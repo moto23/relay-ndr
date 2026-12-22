@@ -1,5 +1,9 @@
 # Recovery evaluation
 
+## Phase 8C.5A
+
+The additional 40-case evaluation was removed from scope. Original independent results remain 12/60 actions and 11/60 strict. Both the local Batch 2 repeat and the candidate scored 58/60 on each measure. The [challenge tables and limits](CHALLENGE.md) still apply. [Phase evidence](PHASE_8C_PROGRESS.md) includes two safety defects outside the challenge, matching offline pilot results and a local reviewer performance comparison. Aggregate scores alone missed the two defects.
+
 ## Phase 8C Batch 2
 
 See the [independent first run and subsequent regression evidence](CHALLENGE.md) for the 60 supplied synthetic conversations. The [checkpoint and command record](PHASE_8C_PROGRESS.md) includes matched local admission runs and official replays. The 96 development cases and the repaired 60 must stay separate. Run only against a migrated disposable loopback database on a non-default port. Use the ignored private annotations with the checksum-pinned original challenge. Live inference and external writes stay disabled.

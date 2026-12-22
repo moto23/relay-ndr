@@ -1,5 +1,13 @@
 # Engineering decisions
 
+## Phase 8C.5A · pre-dispatch suppression and fresh sessions
+
+Check local contact and active operation state after acquiring the final carrier permit. A STOP committed during preflight must prevent an unsent recovery. Do not keep a database lock over external I/O. Reconcile uncertain sends through the existing stable operation key. Unknown carrier outcomes may require manual review.
+
+Require a full-turn statement to retain a proposal, never extend its expiry by replay, and decline ambiguous payment or return assent. Keep corrections available after hesitation without retaining permission to write.
+
+Batch the twenty opening records per table only in a newly reserved synthetic reviewer session. Fail on collisions. Use the same opening data constructor and normal workflow for later actions. Keep resource caps and admission limits unchanged.
+
 ## Phase 8C Batch 2
 
 - Evaluate the shared service via the evaluator HTTP router with synthetic carrier state. Freeze labels and keep private adjudication out of runtime and Git. Count policy disagreements.

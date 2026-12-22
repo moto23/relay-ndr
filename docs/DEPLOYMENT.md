@@ -1,5 +1,17 @@
 # Single-host release runbook
 
+## Phase 8C.5A · local candidate and proposed 8C.5B procedure
+
+No production connection was made. Last recorded hosted versions are web 982b576 and APIs 811c280. Local candidate 7334861 leaves the frontend, dependency lock, deployed proxy configuration and schema 0009 unchanged. The existing web-only procedure below is historical. This release would replace both APIs and their matching migration images.
+
+1. Obtain owner approval for the exact backend rollout and operational checks. Verify the pinned host key, actual running tags, both schema revisions, capacity, certificate, monitor and backups. Preserve the same host, resources, domain, project, volumes and provider gates. Stop if the observed baseline differs until reconciled.
+2. Stage only tracked allowlisted build inputs. Retain the previous release and immutable image tags. Build both APIs and both migration images from the same verified revision. Inspect configuration without printing interpolated values. Confirm separate credentials and networks, no public internal ports, disabled inference and no automation key.
+3. Schedule a quiet window. Drain ingress, check for pending operations, active sessions and unresolved evidence. Evaluator capabilities are in memory and will require reopening. Quiesce web and both APIs while keeping the databases available. Create and transfer fresh encrypted backups of both databases. Require successful checksum and isolated restore of each before switching. Do not discard newer ledger state.
+4. Switch the release atomically. Run both existing migration jobs and require 0009_workflow_decision plus clean drift checks. Start both APIs, verify readiness separately, then start the unchanged web proxy. Verify public HTTPS, health, session isolation, a synthetic reviewer journey, STOP, and both evaluator routes with rejected local envelopes. No real evaluator key is required. Check error rates, resource use and timers before restoring normal traffic.
+5. If checks fail, drain traffic again and retain the failed release and logs without sensitive content. At unchanged 0009, restore both prior 811c280 API tags, matching configuration and migrators on the existing volumes. Keep the approved web. Recheck migrations, readiness, HTTPS and persisted state. Preserve suppression and reconcile outstanding operations. The old API lacks the new dispatch safeguards. Do not reopen writes where they could run unsafely. For actual data corruption or incompatible schema, stop and request recovery approval. Restore into isolated storage, reconcile post-backup changes and cut over only after verification. Never delete the live volumes or replay uncertain writes blindly.
+
+The local drill tests the repository Nginx paths. The outer host proxy, TLS renewal, public rate limits, encrypted backup keys and VPS capacity require separate authorized checks. Pushing, live TMS effects, external inference and submission require their own authorization.
+
 ## Phase 8B web rollout
 
 The [live application](https://relay-ndr.172-105-40-196.sslip.io/) serves web release `982b576` with the unchanged `811c280` APIs and schema 0009. See [hosted verification](PROGRESS.md#phase-8b-hosted-verification). Retain the restored pre-switch pair `20261222T120629Z` and post-switch pair `20261222T121236Z`. Only the latter includes the sandbox write ledger.

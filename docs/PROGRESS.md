@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Phase 8C.5A · local release candidate
+
+Local safety checkpoint edeb155 and reviewer checkpoint 7334861 follow 3ee98c6. Reproduced and fixed a STOP race before a carrier POST and context that could conceal a disputed proposal. The full local run passed 467 tests. Ten-start reviewer p95 changed from 5671 ms to 2588 ms in matched local bursts. [Commands, replays and acceptance evidence](PHASE_8C_PROGRESS.md) include limitations. [Deployment and rollback](DEPLOYMENT.md) require separate approval. No production access, provider calls, real carrier writes, push or submission.
+
 ## Phase 8C Batch 2 · local verification
 
 Started at c528bc5. The [checkpoint record with commands and admission measurements](PHASE_8C_PROGRESS.md) covers frozen baseline 8394fdc, conversation checkpoint de589b1 and reviewer checkpoint 09b754e. The [challenge comparison](CHALLENGE.md) went from 12/60 final actions and 11 strict to 58/60 on both after remediation. The first run exposed 11 control failures. The repaired replay flagged none, with two unresolved consent cases. Only the first run is independent. The 363 original and 76 new tests passed on disposable PostgreSQL. Official Monday and Saturday results were preserved. Ruff, schema checks and frontend lint, typecheck and production build passed. [AI usage](AI_USAGE.md) records fixture limits. No frontend edits, live inference, external carrier requests, deployment or push.
