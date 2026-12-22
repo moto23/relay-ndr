@@ -37,6 +37,21 @@ TTL = timedelta(minutes=45)
 MAX_SESSIONS = 60
 STARTS_PER_MINUTE = 10
 MUTATIONS = 90
+# Offline reviewer examples only. Never used to predict carrier coverage.
+SERVICEABLE_PINS = frozenset({"411001", "110001", "560001", "600001"})
+TEMPORARY_FAILURE_PIN = "411003"
+
+
+def serviceable(pin: str) -> bool | None:
+    if pin == TEMPORARY_FAILURE_PIN:
+        return None
+    return pin in SERVICEABLE_PINS
+
+
+def opening_address() -> dict[str, str]:
+    return dict(line="12 Fixture Lane", landmark="Demo Gate", pin="411001")
+
+
 # One database-wide transaction lock for admission across workers.
 ADMISSION_LOCK = 742031
 metadata = MetaData()
@@ -100,7 +115,7 @@ class CapacityExhausted(Exception):
 
 
 def admit(conn: Connection):
-    # Concurrent judges can wait for a seed transaction without bypassing either cap.
+    # Serialize only admission and reservation. The seed runs after this commit.
     deadline = time.monotonic() + 6
     while not conn.scalar(select(func.pg_try_advisory_xact_lock(ADMISSION_LOCK))):
         remaining = deadline - time.monotonic()
@@ -194,13 +209,26 @@ def seed(service: ConversationService, conn: Connection, source: str) -> None:
 
 
 class SimulatedWrite:
-    def __init__(self, source: str):
+    def __init__(self, conn: Connection, source: str):
+        self.conn = conn
         self.source = source
         self.applied: Operation | None = None
 
     def apply(self, op: Operation) -> WriteOutcome:
         if op.source != self.source:
             return WriteOutcome.DEFINITELY_REJECTED
+        if op.command.kind == "correct_address":
+            pin = self.conn.scalar(
+                select(AddressSnapshot.pincode)
+                .join(Conversation, Conversation.id == AddressSnapshot.chat_id)
+                .where(
+                    Conversation.source == self.source,
+                    Conversation.operation == op.key,
+                    AddressSnapshot.id == op.command.address_ref,
+                )
+            )
+            if not pin or serviceable(pin) is not True:
+                return WriteOutcome.DEFINITELY_REJECTED
         self.applied = op
         return WriteOutcome.ACKNOWLEDGED
 
@@ -209,6 +237,6 @@ class SimulatedWrite:
 
 
 def simulate(conn: Connection, source: str, key: UUID) -> State:
-    writer = SimulatedWrite(source)
+    writer = SimulatedWrite(conn, source)
     state = advance(conn, key, writer)
     return advance(conn, key, writer) if state == State.CHECK else state

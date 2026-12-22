@@ -108,3 +108,24 @@ With temporary local PostgreSQL 17 and inference off, python -m evals.challenge 
 Ruff passed. python -m pytest -q tests/test_evaluator_agent.py tests/test_recovery_agent.py tests/test_phase5_eval.py tests/test_conversations.py passed 343 tests at the intermediate checkpoint. Twelve subsequent tests passed in two targeted groups of six covering disputed PINs, full bundles, overruled classifier, action mismatch, expiry during lookup and retry after correction. Tested 29:59, 30:00 and 30:01 across a restarted service. Controlled suggestions, malformed responses, provider outages, budgets, cooldowns and slow replies are fixture evidence only. Synthetic masking retained 12/21 then 13/21 allowlisted words. Twelve sensitive examples stayed local. No inference approval requested.
 
 Next step is 8C.4. Before reviewer changes, concurrent load alongside separate verification work exposed lock waits and a pool timeout returning HTTP 500. Retain all caps, isolate reservation from seeding, and compare equivalent runs.
+
+## Batch 2 · 8C.4 local checkpoint
+
+Previous checkpoint de589b1. Independent demo fixture only. A valid existing address can supply retained fields for an explicit edit. Invalid PINs re-prompt, supported examples are 411001, 110001, 560001 and 600001, 411003 simulates a temporary outage, other valid examples are unsupported. These are invented states and carry no real-world coverage implication. An unserviceable result requests a replacement. An unavailable lookup explains the hold in the current language and does not write. Simulated dispatch checks the scoped snapshot again. The real carrier adapter and public request/response schema are unchanged.
+
+The original global advisory lock covered seeding 20 cases, so waiting visitors could time out at six seconds even before the rate cap. Reserve a session under the same short lock, then seed under a separate row lock and release credentials only on successful commit. No IP identity or untrusted forwarded headers. Still 10 starts per rolling minute, 60 retained sessions, 45 minutes per session and 90 mutations. Reload via the existing bearer to reuse the session. Anonymous new starts are indistinguishable, so one visitor can still consume the shared cap. A crash during seeding can occupy one unissued reservation until expiry. Admission pool timeouts now return 429 and Retry-After of 60 seconds, a hint rather than a guaranteed slot.
+
+### Admission measurements
+
+Ran python -m evals.admission before and after in fresh schemas on the same local disposable PostgreSQL instance, no simultaneous pytest. One ASGI burst per row. p50 is the median, p95 the nearest rank, both in milliseconds including rejected requests. CPU is Python process time in seconds, including the concurrent evaluator fixture at ten starts. Pool is peak reviewer connections checked out, with 15 available. No unexpected burst errors.
+
+| Starts | Before 201 / 429 | After 201 / 429 | p50 before → after | p95 before → after | CPU before → after | Pool |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 / 0 | 1 / 0 | 1277 → 1385 | 1277 → 1385 | 0.67 → 0.56 | 1 |
+| 5 | 5 / 0 | 5 / 0 | 3010 → 2297 | 5302 → 2517 | 2.22 → 2.44 | 5 |
+| 10 | 6 / 4 | 10 / 0 | 5950 → 5187 | 7018 → 5723 | 3.36 → 4.94 | 10 |
+| 12 | 5 / 7 | 10 / 2 | 6169 → 4675 | 6675 → 5088 | 3.06 → 5.34 | 12 |
+
+Contending for a deliberately full pool gave one 500 in 3013 ms before and one 429 in 3004 ms after, both followed by 201 once released. Checked 20 stable cases per revisited session, disjoint IDs and cross-session denial, app restart and token reuse, expiry and rejection, and a verified concurrent evaluator reattempt using a separate engine and schema. An earlier run under unrelated test load admitted only 4 of 10 before changes. Performance is sensitive to host load. CPU cost increased for the larger successful bursts. These observations do not establish hosted VPS capacity or per-visitor fairness.
+
+python -m pytest -q tests/test_reviewer.py passed 14 tests, including a failed seed, cap and cleanup, supported, invalid, unserviceable and unavailable PINs and individual field corrections. Offline frontend lint, typecheck and production build passed. Next step is to record final regression, migration and restricted-file checks and stop at the local Batch 2 boundary.

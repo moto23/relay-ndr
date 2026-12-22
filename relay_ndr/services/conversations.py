@@ -884,7 +884,7 @@ class ConversationService:
                 return say("pin_unserviceable", row.language)
             if serviceable is not True:
                 row.stage = "handoff"
-                return say("handoff", row.language)
+                return say("pin_unavailable", row.language)
             cmd = CorrectAddress(kind=action, address_ref=uuid4())
         else:
             cmd = ChangeDisposition(kind=action)

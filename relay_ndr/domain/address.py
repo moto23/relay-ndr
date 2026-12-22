@@ -144,11 +144,12 @@ def partial_address(text: str, current: dict[str, str] | None) -> dict[str, str]
     if unit and base and base["line"].startswith(unit[1] + " "):
         return {**base, "line": unit[2] + base["line"][len(unit[1]) :]}
     labelled = correction(value)
-    if labelled and labelled[0] in {"pin", "landmark"} and base:
+    if labelled and base:
         key, part = labelled
-        if (key == "pin" and PIN.fullmatch(part)) or (
-            key == "landmark" and valid_address_text(part)
-        ):
+        if key == "pin":
+            # Replace an invalid value with a missing field, never the old PIN.
+            return {**base, "pin": part if PIN.fullmatch(part) else ""}
+        if valid_address_text(part, house=key == "line"):
             return {**base, key: part}
     codes = re.findall(r"(?<!\d)[1-9]\d{5}(?!\d)", value)
     if len(codes) == 1 and base and re.search(r"pin ?code|पिनकोड|பின்கோடு", clean):

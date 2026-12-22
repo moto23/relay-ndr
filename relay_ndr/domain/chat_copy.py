@@ -34,6 +34,12 @@ COPY = {
         "Pehle kya karein, address, delivery time, payment ya return?",
         "முதலில் முகவரி, விநியோக நேரம், கட்டணம் அல்லது திருப்பி அனுப்புதல் எதைத் தேர்வு செய்வீர்கள்?",
     ),
+    "pin_unavailable": (
+        "I couldn't check that pincode. No address change was sent. A person will review it.",
+        "पिनकोड की जाँच नहीं हो सकी। पता बदलने का अनुरोध नहीं भेजा है। टीम इसकी जाँच करेगी।",
+        "Pincode check nahi ho saka. Address change nahi bheja hai. Team check karegi.",
+        "அஞ்சல் குறியீட்டைச் சரிபார்க்க முடியவில்லை. முகவரி மாற்றம் அனுப்பப்படவில்லை. குழு சரிபார்க்கும்.",
+    ),
     "pin_unserviceable": (
         "We cannot deliver to that pincode. Please send a different pincode.",
         "उस पिनकोड पर डिलीवरी नहीं हो सकती। कृपया दूसरा पिनकोड भेजें।",

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import Connection, Engine, and_, case, func, select, update
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema
 
@@ -116,7 +117,7 @@ def reviewer_service(bind: Connection) -> ConversationService:
         DemoClassifier(),
         reminder_delay=timedelta(minutes=30),
         handoff_delay=timedelta(minutes=30),
-        serviceable=lambda pin: pin == "411001",
+        serviceable=reviewer.serviceable,
     )
 
 
@@ -374,10 +375,24 @@ def start_reviewer(
     if rt is None or not rt.settings.reviewer_enabled:
         raise HTTPException(404, "Reviewer demo unavailable")
     try:
-        with rt.service.engine.begin() as conn:
-            identity, token, expiry = reviewer.admit(conn)
-            reviewer.seed(reviewer_service(conn), conn, reviewer.source_for(identity))
-    except reviewer.CapacityExhausted:
+        with rt.service.engine.connect() as conn:
+            with conn.begin():
+                identity, token, expiry = reviewer.admit(conn)
+            # The reservation counts against both caps. No token leaves before all
+            # cases commit. A crash can strand one unissued slot until normal expiry.
+            with conn.begin():
+                reserved = conn.scalar(
+                    select(reviewer.sessions.c.id)
+                    .where(
+                        reviewer.sessions.c.id == identity,
+                        reviewer.sessions.c.expires_at > func.clock_timestamp(),
+                    )
+                    .with_for_update()
+                )
+                if reserved is None:
+                    raise reviewer.CapacityExhausted
+                reviewer.seed(reviewer_service(conn), conn, reviewer.source_for(identity))
+    except (reviewer.CapacityExhausted, PoolTimeout):
         raise HTTPException(
             429, "Demo is at capacity. Please try again later.", headers={"Retry-After": "60"}
         ) from None
@@ -673,7 +688,13 @@ def message(
     with Session(rt.service.engine) as db:
         expected = customer(db, rt, case_id, token).customer_digest
     try:
-        messages = rt.service.receive(case_id, idempotency_key, body.text, access_digest=expected)
+        messages = rt.service.receive(
+            case_id,
+            idempotency_key,
+            body.text,
+            access_digest=expected,
+            existing_address=reviewer.opening_address() if rt.reviewer_id else None,
+        )
     except PermissionError:
         raise HTTPException(404, "Session unavailable") from None
     except (RetryTurn, ValueError):

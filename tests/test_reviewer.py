@@ -317,3 +317,128 @@ async def test_review_address_report_without_inference(reviewer_app):
             json={"text": "mera pata galat hai"},
         )
         assert result.json() == {"status": "line", "messages": [say("line", "hinglish")]}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "pin,expected",
+    [
+        ("110001", "verified"),
+        ("560001", "verified"),
+        ("600001", "verified"),
+        ("400999", "pin"),
+        ("411003", "handoff"),
+        ("01234", "pin"),
+    ],
+)
+async def test_synthetic_pin_and_address_retention(reviewer_app, pin, expected):
+    from relay_ndr.domain.chat_copy import say
+    from relay_ndr.persistence.chat import AddressSnapshot
+
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client,
+    ):
+        owner = await admit(client)
+        items = (await client.get(ROOT + "/cases", headers=owner)).json()["items"]
+        cid = next(item["id"] for item in items if item["awb"] == "SYNTHETIC-3")
+        issued = await client.post(f"{ROOT}/cases/{cid}/customer-access", headers=owner)
+        customer = bearer(issued.json()["access_token"])
+
+        async def send(text):
+            reply = await client.post(
+                f"{ROOT}/chat/{cid}/messages",
+                headers=customer | {"Idempotency-Key": str(uuid4())},
+                json={"text": text},
+            )
+            assert reply.status_code == 200
+            return reply.json()
+
+        first = await send("landmark: Example Museum")
+        assert first["status"] == "confirm"
+        assert "12 Fixture Lane" in first["messages"][0] and "411001" in first["messages"][0]
+        line = await send("house: 9 Example Square")
+        assert "Example Museum" in line["messages"][0] and "411001" in line["messages"][0]
+        offer = await send(f"pincode: {pin}")
+        if pin == "01234":
+            assert offer["status"] == "pin"
+            assert (await send("yes"))["status"] == "pin"
+        else:
+            assert offer["status"] == "confirm"
+            assert "Example Museum" in offer["messages"][0]
+            result = await send("yes please")
+            assert result["status"] == expected
+            if expected != "verified":
+                assert result["messages"] == [
+                    say("pin_unavailable" if expected == "handoff" else "pin_unserviceable", "en")
+                ]
+        with app.state.frontend.service.engine.begin() as conn:
+            snapshots = conn.execute(
+                select(
+                    AddressSnapshot.line, AddressSnapshot.landmark, AddressSnapshot.pincode
+                ).where(AddressSnapshot.chat_id == UUID(cid))
+            ).all()
+            if expected == "verified":
+                assert snapshots == [("9 Example Square", "Example Museum", pin)]
+            else:
+                assert not snapshots
+                assert (
+                    conn.scalar(select(Conversation.operation).where(Conversation.id == UUID(cid)))
+                    is None
+                )
+        if expected == "pin":
+            corrected = await send("411001")
+            assert corrected["status"] == "confirm" and "Example Museum" in corrected["messages"][0]
+            assert (await send("yes"))["status"] == "verified"
+
+
+@pytest.mark.anyio
+async def test_pool_timeout_has_retry_and_does_not_create_session(reviewer_app, monkeypatch):
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    def saturated(conn):
+        raise PoolTimeout()
+
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client,
+    ):
+        with monkeypatch.context() as mp:
+            mp.setattr(reviewer, "admit", saturated)
+            r = await client.post(ROOT + "/reviewer", headers=ENTRY)
+            assert r.status_code == 429 and r.headers["Retry-After"] == "60"
+        with app.state.frontend.service.engine.connect() as conn:
+            assert conn.scalar(select(func.count()).select_from(reviewer.sessions)) == 0
+        await admit(client)
+
+
+@pytest.mark.anyio
+async def test_unissued_reservation_is_capped_after_seed_failure(reviewer_app, monkeypatch):
+    def fail(service, conn, source):
+        raise reviewer.CapacityExhausted()
+
+    app = reviewer_app
+    monkeypatch.setattr(reviewer, "STARTS_PER_MINUTE", 1)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client,
+    ):
+        with monkeypatch.context() as mp:
+            mp.setattr(reviewer, "seed", fail)
+            r = await client.post(ROOT + "/reviewer", headers=ENTRY)
+            assert r.status_code == 429 and "access_token" not in r.json()
+        r = await client.post(ROOT + "/reviewer", headers=ENTRY | {"X-Forwarded-For": "192.0.2.7"})
+        assert r.status_code == 429
+        with app.state.frontend.service.engine.begin() as conn:
+            assert conn.scalar(select(func.count()).select_from(reviewer.sessions)) == 1
+            conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
+            assert reviewer.purge_expired(conn) == 1
+        await admit(client)
