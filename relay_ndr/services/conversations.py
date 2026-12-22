@@ -48,6 +48,7 @@ from relay_ndr.domain.intent import (
     REFUSAL_CUES,
     disposition,
     information_request,
+    repeat_request,
     without_declined_perk,
 )
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
@@ -515,12 +516,15 @@ class ConversationService:
             )
         )
         # A prefix cannot override a trailing correction, condition or withdrawal.
-        retain = stage == "confirm" and bool(
-            re.fullmatch(
-                r"rest (?:is )?(?:unchanged|same)|"
-                r"(?:baaki|baki|बाकी) (?:(?:sab|सब|address|पता|details) )?"
-                r"(?:same|वही)(?: (?:hai|है|रहेगा|rahega))?",
-                clean,
+        retain = stage == "confirm" and (
+            repeat_request(clean)
+            or bool(
+                re.fullmatch(
+                    r"rest (?:is )?(?:unchanged|same)|"
+                    r"(?:baaki|baki|बाकी) (?:(?:sab|सब|address|पता|details) )?"
+                    r"(?:same|वही)(?: (?:hai|है|रहेगा|rahega))?",
+                    clean,
+                )
             )
         )
         hesitant = stage == "confirm" and clean in {"हम्म", "हूँ", "hmm", "umm"}

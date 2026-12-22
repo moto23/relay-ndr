@@ -31,7 +31,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { ApiError, fetchCaseDetail, fetchChat, postChatMessage } from "../lib/api";
+import { ApiError, fetchCaseDetail, fetchChat, postChatMessage, postCustomerAccess } from "../lib/api";
 import { shipmentName, formatReason } from "../lib/status";
 import {
   createUuid,
@@ -90,7 +90,6 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    document.title = "Customer Chat — RelayNDR";
   }, []);
 
   useEffect(() => {
@@ -100,6 +99,21 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   }, [routeCaseId]);
 
   const customerToken = routeCaseId ? getCustomerToken(routeCaseId) : null;
+  // Recover only this reviewer's own case. The server rotates customer access.
+  const restoreChat = useQuery({
+    queryKey: ["review-chat-access", routeCaseId],
+    queryFn: () => postCustomerAccess(token!, routeCaseId!),
+    enabled: Boolean(reviewer && token && routeCaseId && !customerToken),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  useEffect(() => {
+    if (reviewer && routeCaseId && !customerToken && restoreChat.data) {
+      setCustomerToken(routeCaseId, restoreChat.data.access_token);
+    }
+  }, [reviewer, routeCaseId, customerToken, restoreChat.data, setCustomerToken]);
+
   const shipment = useQuery({
     queryKey: ["case", routeCaseId],
     queryFn: ({ signal }) => fetchCaseDetail(token!, routeCaseId!, signal),
@@ -275,6 +289,9 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
     setPending((prev) => prev.filter((m) => m.key !== key));
   }
 
+  if (reviewer && routeCaseId && !customerToken && !restoreChat.isError) {
+    return <p role="status" className="p-6">Restoring conversation…</p>;
+  }
   if (identity && !customerToken) return <ChatChooser />;
   if (!routeCaseId || !customerToken) {
     return (
@@ -695,6 +712,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
           )}
           {chatData && !chatQuery.isError && !isStopped && !isSending && (
             <VoiceControls
+              languageHint={shipment.data?.language}
               key={status}
               reply={status !== "human" && chatData.history.at(-1)?.role === "assistant"
                 ? chatData.history.at(-1)?.text : undefined}

@@ -491,3 +491,65 @@ async def test_batched_openings_are_scoped_and_cannot_overwrite_a_session(review
                     row.reason, row.language
                 )
         assert (await client.get(ROOT + "/metrics", headers=owner)).json()["cases"] == 20
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("expire", [False, True])
+async def test_cookie_session_scope_and_revocation(reviewer_app, expire):
+    app = reviewer_app
+    url = ROOT + "/reviewer"
+    site = {"Sec-Fetch-Site": "same-origin"}
+    start = ENTRY | site | {"X-Relay-Browser": "start"}
+    resume = start | {"X-Relay-Browser": "resume"}
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="https://fixture.test"
+        ) as client,
+    ):
+        assert (await client.post(url, headers=resume)).status_code == 401
+        assert (
+            await client.post(url, headers=start | {"Sec-Fetch-Site": "cross-site"})
+        ).status_code == 403
+        issued = await client.post(url, headers=start)
+        assert issued.status_code == 201
+        cookie = issued.headers["set-cookie"].lower()
+        assert all(
+            flag in cookie
+            for flag in ("httponly", "secure", "samesite=strict", "max-age=2700", "path=/")
+        )
+        selector = issued.json()["access_token"]
+        assert selector.startswith("workspace.") and selector not in cookie
+        saved = client.cookies["__Host-relay-review"]
+        assert saved not in issued.text
+        scoped = site | {"X-Relay-Session": selector.split(".")[1]}
+        assert (await client.post(url, headers=resume)).json() == issued.json()
+        assert (await client.get(ROOT + "/cases")).status_code == 401
+        assert (await client.get(ROOT + "/cases", headers=bearer(selector))).status_code == 401
+        spoofed = scoped | {"X-Relay-Session": uuid4().hex}
+        assert (await client.get(ROOT + "/cases", headers=spoofed)).status_code == 401
+        for path, method, headers in [
+            (url, "POST", resume),
+            (url, "DELETE", scoped),
+            (ROOT + "/cases", "GET", scoped),
+        ]:
+            assert (
+                await client.request(
+                    method, path, headers=headers | {"Sec-Fetch-Site": "same-site"}
+                )
+            ).status_code == 403
+        cases = (await client.get(ROOT + "/cases", headers=scoped)).json()["items"]
+        cid = next(c["id"] for c in cases if c["awb"] == "SYNTHETIC-1")
+        access = await client.post(ROOT + f"/cases/{cid}/customer-access", headers=scoped)
+        chat = bearer(access.json()["access_token"])
+        assert (await client.get(ROOT + "/chat/" + cid, headers=chat)).status_code == 200
+        if expire:
+            with app.state.frontend.service.engine.begin() as conn:
+                conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
+        else:
+            assert (await client.delete(url, headers=scoped)).status_code == 204
+            assert "__Host-relay-review" not in client.cookies
+            client.cookies.set("__Host-relay-review", saved)
+        assert (await client.post(url, headers=resume)).status_code == 401
+        assert (await client.get(ROOT + "/cases", headers=scoped)).status_code == 401
+        assert (await client.get(ROOT + "/chat/" + cid, headers=chat)).status_code == 401

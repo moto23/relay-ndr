@@ -1,5 +1,6 @@
 import { shipmentName } from "../lib/status";
 import { useEffect, useState, type FormEvent } from "react";
+import { useReviewFilters, useSaveFilters } from "../lib/useReviewFilters";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -34,13 +35,19 @@ const PAGE_SIZES = [10, 25, 50, 100] as const;
 export function CasesPage() {
   const { token, reviewer, setDemoFlag, signOut } = useAuth();
 
-  const [status, setStatus] = useState("");
-  const [reason, setReason] = useState("");
-  const [language, setLanguage] = useState<Language | "">("");
-  const [brandDraft, setBrandDraft] = useState("");
-  const [brandApplied, setBrandApplied] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [limit, setLimit] = useState<number>(reviewer ? 10 : 25);
+  const saved = useReviewFilters(reviewer);
+  const [status, setStatus] = useState<string>(saved.status);
+  const [reason, setReason] = useState<string>(saved.reason);
+  const [language, setLanguage] = useState<Language | "">(saved.language);
+  const [brandDraft, setBrandDraft] = useState(saved.brand);
+  const [brandApplied, setBrandApplied] = useState(saved.brand);
+  const [limit, setLimit] = useState<number>(
+    PAGE_SIZES.find(size => size === saved.limit) ?? (reviewer ? 10 : 25),
+  );
+  const [offset, setOffset] = useState(saved.offset === limit && limit === 10 ? limit : 0);
+  useSaveFilters(reviewer, saved.setParams, {
+    status, reason, language, brand: brandApplied, offset, limit: limit === 10 ? 0 : limit,
+  });
 
   const query = useQuery({
     queryKey: [
@@ -210,6 +217,7 @@ export function CasesPage() {
                 />
                 <input
                   id="filter-brand"
+                  maxLength={64}
                   type="text"
                   value={brandDraft}
                   onChange={(e) => setBrandDraft(e.target.value)}

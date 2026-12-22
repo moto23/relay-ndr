@@ -111,6 +111,8 @@ SLOTS = {
     "morning": (
         "morning",
         "mornings",
+        "mornng",
+        "mornin",
         "காலையில",
         "kaalaila",
         "subah",
@@ -121,7 +123,7 @@ SLOTS = {
         "காலை",
     ),
     "afternoon": ("afternoon", "madhiyam", "dopahar", "mathiyam", "दोपहर", "மதியம்"),
-    "evening": ("evening", "shm", "shaam", "sham", "maalai", "शाम", "மாலை"),
+    "evening": ("evening", "evning", "shm", "shaam", "sham", "maalai", "शाम", "மாலை"),
 }
 DAYS = {
     0: ("today", "aaj", "innaiku", "आज", "இன்று"),
@@ -208,22 +210,81 @@ def language_hint(text: str, previous: Language) -> Language:
         return "ta"
     if re.search(r"[\u0900-\u097f]", text):
         return "hi"
-    if set(words(text)) & {
+    tokens = set(words(text))
+    if tokens & {
         "naalai",
         "nalaiku",
         "naalaikku",
+        "naalaiku",
+        "innaiku",
         "kaalai",
+        "kaalaila",
         "maalai",
         "venam",
         "vendam",
         "enakku",
         "panren",
         "aama",
+        "naan",
+        "veetla",
+        "irukken",
+        "iruppen",
+        "sollunga",
+        "venum",
+        "illai",
+        "mudiyuma",
+        "pannunga",
     }:
         return "ta"
-    if set(words(text)) & HINGLISH:
+    if tokens & (
+        HINGLISH
+        | {
+            "mujhe",
+            "mere",
+            "meri",
+            "karna",
+            "karunga",
+            "dijiye",
+            "batao",
+            "chahie",
+            "galat",
+            "kaise",
+            "samajh",
+            "bhejo",
+            "bhejna",
+            "paisa",
+            "nhi",
+        }
+    ):
         return "hinglish"
-    if set(words(text)) & {"tomorrow", "please", "delivery", "address", "refund", "want", "change"}:
+    # Strong cues can switch away from a prior script. Short ambiguous turns inherit it.
+    if (
+        tokens
+        & {
+            "tomorrow",
+            "please",
+            "delivery",
+            "address",
+            "refund",
+            "want",
+            "change",
+            "what",
+            "when",
+            "where",
+            "which",
+            "could",
+            "would",
+            "will",
+            "instead",
+            "explain",
+            "frustrated",
+            "confused",
+            "morning",
+            "evening",
+            "afternoon",
+        }
+        or {"can", "i"} <= tokens
+    ):
         return "en"
     return previous
 

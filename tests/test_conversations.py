@@ -1803,3 +1803,76 @@ def test_private_name_fragment_stays_local(scenario, caplog):
     s.send("कल्पनामित्र को यूपीआई बताओ")
     assert not s.agent.inputs and not s.ops()
     assert "कल्पनामित्र" not in caplog.text
+
+
+@pytest.mark.parametrize("echo", ["ha", "repeat that please", "दोबारा बताइए", "thirumba sollunga"])
+def test_restate_without_renewal(scenario, echo):
+    s = scenario
+    s.start()
+    s.send("Can I pay onlne?")
+    s.now += timedelta(minutes=29)
+    msg = s.send(echo)[0]
+    assert any(say("confirm", lang) in msg for lang in ["en", "hi", "ta", "hinglish"])
+    assert not s.ops()
+    s.now += timedelta(minutes=1)
+    s.send("हां")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "extra", ["ha if free", "ha, but change it", "repeat that, don't switch", "क्या कह रहे हैं मत करो"]
+)
+def test_uncertain_suffix_revokes_offer(scenario, extra):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    s.send(extra)
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_switch_language_and_confirm_after_echo(scenario):
+    s = scenario
+    s.start(lang="ta")
+    assert say("confirm", "en") in s.send("Could I pay online instead?")[0]
+    assert say("clarify_delivery", "hi") in s.send("आप क्या कह रहे हैं मुझे समझ नहीं आया")[0]
+    assert say("confirm", "hi") in s.send("ऑनलाइन भुगतान चाहिए")[0]
+    assert say("confirm", "hi") in s.send("ha")[0] and not s.ops()
+    s.send("हां")
+    assert s.ops() == [{"kind": "prepaid"}]
+    assert s.send("can I reschedule?") == []
+
+
+def test_questions_do_not_consume_a_delivery_or_authorize_a_write(scenario):
+    s = scenario
+    s.start(lang="hi")
+    for q in ["What is a star?", "Who is the captain?", "Explain induction"]:
+        assert s.send(q, "prepaid") == [say("help", "en")]
+    assert not s.agent.inputs
+    assert say("confirm", "hinglish") in s.send("kal evning bhejo")[0]
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "turn,lang",
+    [
+        ("I will be home on Friday", "en"),
+        ("naan veetla iruppen", "ta"),
+        ("mujhe online payment karna hai", "hinglish"),
+        ("kal सुबह delivery", "hi"),
+        ("நாளை delivery", "ta"),
+    ],
+)
+def test_turn_language_can_leave_previous_script(turn, lang):
+    assert language_hint(turn, "hi" if lang != "hi" else "ta") == lang
+
+
+@pytest.mark.parametrize("model", ["prepaid", "stop", "refusal", "unavailable"])
+def test_synthetic_classifier_cannot_approve_payment(scenario, model):
+    s = scenario
+    s.start()
+    s.send("Would digital wallets like UPI suit this parcel", model)
+    assert len(s.agent.inputs) == 1
+    assert not s.ops()
+    s.send("if the fee is waived", model)
+    assert not s.ops()

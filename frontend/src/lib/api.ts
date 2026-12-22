@@ -74,10 +74,10 @@ async function parseErrorDetail(response: Response): Promise<string> {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   token?: string;
   body?: unknown;
-  reviewer?: boolean;
+  reviewer?: "start" | "resume";
   idempotencyKey?: string;
   signal?: AbortSignal;
 }
@@ -86,8 +86,15 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
-  if (options.token) headers.Authorization = `Bearer ${options.token}`;
-  if (options.reviewer) headers["X-Relay-Review"] = "1";
+  if (options.token && /^workspace\.[0-9a-f]{32}$/.test(options.token)) {
+    headers["X-Relay-Session"] = options.token.slice(10);
+  } else if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+  if (options.reviewer) {
+    headers["X-Relay-Review"] = "1";
+    headers["X-Relay-Browser"] = options.reviewer;
+  }
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -132,10 +139,14 @@ export function fetchReviewerAvailability(signal?: AbortSignal) {
   return request<{ enabled: boolean }>("/reviewer", { signal });
 }
 
-export function postReviewerSession() {
+export function endReviewer(token: string) {
+  return request<void>("/reviewer", { method: "DELETE", token });
+}
+
+export function postReviewerSession(mode: "start" | "resume" = "start") {
   return request<Access & { expires_at: string }>("/reviewer", {
     method: "POST",
-    reviewer: true,
+    reviewer: mode,
   });
 }
 

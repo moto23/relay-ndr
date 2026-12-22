@@ -139,7 +139,7 @@ The [shipment writer](relay_ndr/services/dellivery.py) checks the current shipme
 flowchart TD
     accTitle: Three ways into the shared workflow
     accDescr: Reviewer sessions use a simulated writer. Evaluator sessions bind a tenant writer in memory. Private polling needs a different deployment and an explicit write flag.
-    R["Reviewer bearer"] --> S["Isolated synthetic cases"]
+    R["Reviewer cookie or bearer"] --> S["Isolated synthetic cases"]
     S --> F["Simulated writer"]
     E["Evaluator opening"] --> B["Tenant binding in memory"]
     B --> V["Synchronous verification"]
@@ -149,7 +149,7 @@ flowchart TD
     G -->|No| H["No dispatch"]
 ```
 
-- **Reviewer.** Admission reserves a fresh source under a database lock. Each 45-minute session has a separate operator capability and rotating case-scoped customer access. Caps are ten starts per minute, 60 active sessions and 90 mutations per session. HTTP 429 indicates a limit or temporary pressure. Respect `Retry-After` when present. Expired sessions are cleaned up. Public review cannot dispatch to the carrier.
+- **Reviewer.** Admission reserves a fresh source under a database lock. Each 45-minute session has a separate operator capability and rotating case-scoped customer access. Browser requests pair a Secure HttpOnly cookie with same-origin Fetch Metadata and a workspace selector. [Resume and logout](docs/FRONTEND_HANDOFF.md#reviewer-onboarding) check the server-side session. Revocation also blocks issued chat tokens. Caps are ten starts per minute, 60 active sessions and 90 mutations per session. HTTP 429 indicates a limit or temporary pressure. Respect `Retry-After` when present. Expired sessions are cleaned up. Public review cannot dispatch to the carrier.
 - **Evaluator.** [Two POST routes](docs/API_CONTRACT.md#evaluator-endpoints) use tenant-scoped identities and an opaque one-hour session. The supplied credential stays in memory. A confirmed turn waits up to a 12-second verification loop. Unverified work can return 503. Restart requires reopening, even though evidence survives. A same-tenant reopen can reconcile an outstanding send. Unbound work waits for a valid binding.
 - **Private operations.** A separate live-mode process requires a configured source and matching credential. It is disabled on the public stack. [Polling](relay_ndr/services/automation.py) follows pagination every five minutes, subject to a 30-request-per-minute key budget. A page transaction deduplicates event identities. The preparation cycle selects up to four missing conversations every 30 seconds. A rotating selection cursor makes no upstream ordering guarantee. Dispatch requires a separate write flag.
 

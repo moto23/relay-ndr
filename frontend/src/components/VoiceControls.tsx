@@ -29,12 +29,20 @@ type Phase = "inactive" | "starting" | "listening" | "speech" | "processing";
 
 const control = "btn-press inline-flex min-h-10 justify-center items-center gap-1.5 rounded-[var(--radius-control)] border border-border-control bg-surface px-3 text-xs font-medium text-ink-primary hover:border-accent disabled:opacity-50";
 
-export function VoiceControls({ appendDraft, reply }: {
+export function VoiceControls({ appendDraft, reply, languageHint }: {
+  languageHint?: string;
   appendDraft: (text: string) => void;
   reply?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [language, setLanguage] = useState<Language>("English");
+  const [override, setOverride] = useState<Language | "">("");
+  const detected: Language = /\p{Script=Tamil}/u.test(reply ?? "") ? "Tamil"
+    : /\p{Script=Devanagari}/u.test(reply ?? "") ? "Hindi"
+    : languageHint === "hinglish" ? "Hinglish"
+    : reply ? "English"
+    : (languageHint ?? navigator.language).startsWith("hi") ? "Hindi"
+    : (languageHint ?? navigator.language).startsWith("ta") ? "Tamil" : "English";
+  const language = override || detected;
   const [phase, setPhase] = useState<Phase>("inactive");
   const [notice, setNotice] = useState("");
   const active = useRef<Recognition | null>(null);
@@ -125,7 +133,7 @@ export function VoiceControls({ appendDraft, reply }: {
       setSpeaking(false);
       return;
     }
-    const locale = locales[language];
+    const locale = locales[detected];
     const local = synthesis.getVoices().filter(v => v.localService);
     const voice = local.find(v => v.lang === locale)
       ?? local.find(v => v.lang.split("-")[0] === locale.split("-")[0]);
@@ -149,7 +157,11 @@ export function VoiceControls({ appendDraft, reply }: {
     };
     setNotice("");
     setSpeaking(true);
-    synthesis.speak(utterance);
+    try {
+      synthesis.speak(utterance);
+    } catch {
+      if (finish()) setNotice("Playback unavailable. Read the reply in chat.");
+    }
   }
 
   return (
@@ -168,8 +180,9 @@ export function VoiceControls({ appendDraft, reply }: {
         <div className="voice-options space-y-2 rounded-[var(--radius-panel)] bg-rail p-3">
           <p>Your browser may send audio to its speech provider. RelayNDR does not record audio. Only the message you send enters chat.</p>
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Speech language" value={language} className={control} disabled={phase !== "inactive"}
-              onChange={e => { setLanguage(e.target.value as Language); setNotice(""); }}>
+            <select aria-label="Speech language" value={override} className={control} disabled={phase !== "inactive"}
+              onChange={e => { setOverride(e.target.value as Language | ""); setNotice(""); }}>
+              <option value="">Follow chat ({detected})</option>
               {Object.keys(locales).map(name => <option key={name}>{name}</option>)}
             </select>
             {phase === "listening" || phase === "speech" ? (

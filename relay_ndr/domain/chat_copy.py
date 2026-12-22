@@ -4,6 +4,12 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "clarify_delivery": (
+        "Sorry for the confusion. Do you need help with the delivery time, address or payment?",
+        "माफ़ कीजिए। समय, पता या भुगतान में से किस बारे में मदद चाहिए?",
+        "Sorry, delivery ka time, address ya payment mein kis cheez mein madad chahiye?",
+        "மன்னிக்கவும். நேரம், முகவரி அல்லது பணம் செலுத்துவதில் எதில் உதவி வேண்டும்?",
+    ),
     "address_paused": (
         "No change sent. Which address detail should we check again?",
         "बदलाव नहीं भेजा गया है। पते का कौन सा हिस्सा फिर से जाँचें?",
@@ -109,7 +115,7 @@ COPY = {
         "பொருளைப் பெறும்போது பணம் செலுத்துவதற்குப் பதிலாக இணையத்தில் செலுத்த விரும்புகிறீர்களா?",
     ),
     "help": (
-        "I can help with this delivery. What would you like to change?",
+        "I can only help with this shipment. Change the time, address or payment method?",
         "मैं इस डिलीवरी में मदद कर सकता हूँ। क्या बदलना है?",
         "Main is delivery mein madad kar sakta hoon. Kya badalna hai?",
         "இந்த விநியோகம் தொடர்பாக உதவ முடியும். என்ன மாற்ற வேண்டும்?",

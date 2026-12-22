@@ -84,7 +84,7 @@ In a fresh session, completing this recovery increases the rescued count from tw
 **Try another scenario:** Open Shipment 06 to inspect a completed Hindi conversation and its verification history.
 
 > [!NOTE]
-> The public reviewer uses synthetic shipments and simulated carrier operations. Sessions expire after 45 minutes. Reloading clears browser credentials. Use fictional customer details only.
+> The public reviewer uses synthetic shipments and simulated carrier operations. Sessions expire after 45 minutes. Reloading the same URL in the same browser restores an active review. Sign out on shared devices. Use fictional customer details only.
 
 [Complete reviewer guide](docs/FRONTEND_HANDOFF.md) · [API contracts](docs/API_CONTRACT.md)
 
@@ -202,7 +202,7 @@ The recovery agent combines multilingual interpretation, persistent task state a
 | Intent recognition | Contextual language rules with optional structured model assistance |
 | Brand configuration | Configurable languages, tone and permitted recovery actions |
 | Human intervention | Operator takeover, controlled replies and audited resolution |
-| Voice assistance | Editable speech dictation and optional local voice playback |
+| Voice assistance | Chat-based language default, editable dictation and optional local playback |
 | Automation | Scheduled ingestion, reminders, escalation and reconciliation in private operations mode |
 
 ### Where AI is used
@@ -356,7 +356,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | 467 | Engineering correctness and reliability |
+| Backend regression tests | 488 | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 

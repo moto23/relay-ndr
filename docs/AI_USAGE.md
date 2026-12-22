@@ -1,5 +1,11 @@
 # AI assistance and verification
 
+## Phase 9A.2 · conversational recovery and reviewer continuity
+
+Codex reproduced the reported sequence, edited the workflow and UI, and ran synthetic tests. No external inference, audio upload or live carrier operation was used for this work. A local structured classifier received two masked turns on the existing 60-case replay. Its detail and reattempt suggestions left actions and strict matches at 58/60. Neither failure justified relaxing consent. Scripted provider responses covered payment, refusal, suppression and unavailability. These checks measure application behavior, not a provider's accuracy.
+
+Local configuration indicated a Groq setting and an evaluator OpenRouter setting. Presence does not verify credits, quota, current latency or availability. Production inference stays disabled. See [historical measurements](EVALUATION.md). Masking removes unknown words that may carry intent. There is no demonstrated gain from adding OpenCode or forwarding audio to a hosted transcription API. Browser dictation can use its own provider after the user opts in. The default follows chat context, without acoustic language detection. Human microphone, accent and voice-quality review remains open.
+
 ## Phase 9A · repository documentation
 
 Prasad Nathe is the individual participant. Codex assisted with writing, diagramming and cross-checking the brief, implementation, stored reports, CI and reviewer journey. Impeccable guidance informed reading order, terminology and accessibility. No application changes or runtime inference were needed. The participant still owns the final explanation and human review. Historical experiments below have their own scopes and approvals.

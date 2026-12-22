@@ -1,5 +1,44 @@
 # Implementation progress
 
+## Phase 9A.2 · hosted release · 22 December 2026
+
+The verified source came from the staged Git tree `b69e4ca06779eec7017ad19d7bd17e02d3dbd7f3` on `59e5051`. The owner authorized publication after hosted acceptance. Only the browser test pacing and documentation changed after packaging. The 106-file release manifest digest (sorted SHA-256 list) is `3615ef8f84466620feb45def76909f7d99a9ff6e8ba1930e81ec38159b3218c6`. Both running API file manifests matched `35682c1c6102e6d25d9bb5521ef7849bff7ade7f352fcce57a99930e726b4c22`.
+
+| Running service | Image SHA-256 |
+| --- | --- |
+| Reviewer | `531f6f76b31b4eddd9b83a96d4844751adf062e6cdacf6f998dadbff09259c41` |
+| Evaluator | `8b5854226ebbf4b5fed2d9f24370988df589aa3b27c7d9d8a5a5440984d5a198` |
+| Web | `b9565161f2eef1e8daa7c29cf036e58a4e9a0a5bdbb4021ff376ffedb4a20d32` |
+
+- After draining, encrypted pair `20261222T171122Z` passed off-server integrity and isolated restore checks. All 24 reviewer and 12 evaluator table counts matched. Both migration jobs exited zero at `0009_workflow_decision` and both drift checks passed. Drain to verified HTTPS readiness took 43.05 seconds. [Rollback](DEPLOYMENT.md) retains the five previous images and existing volumes.
+- TLS 1.3, liveness, readiness, reviewer discovery and the public HTML digest matched expectations. The official brandmark and CSS filenames stayed unchanged. Five services were healthy. Monitoring, renewal and backup timers were active. Free disk was 70 GiB. A single acceptance sample showed reviewer/evaluator API memory of 68.57/66.87 MiB and Docker CPU of 41.23/24.38%. These are spot measurements.
+- `python deploy/review_probe.py <origin> --load` measured admissions of 319 and 260 ms. Metrics p50/p95 were 39.9/61.4 ms and cases 44.1/76.2 ms, 20 samples each. Both evaluation envelopes returned 200 with an isolated network-disabled fixture. Malformed opening requests returned 404 on reviewer and 422 on evaluator. External inference remained disabled. No live carrier change was requested.
+- `node frontend/tests/<suite>.cjs` with the local and HTTPS review origins covered continuity, reviewer-acceptance, recovery-journey, voice-chat and landing-story. At 1440 and 390 px the browser restored an active cookie into fresh contexts, reopened the same URL, recovered chat and history, rejected a separate visitor and revoked access on sign-out. This simulates reopening with retained cookies. Actual browser shutdown policies and real microphone recognition remain device-dependent. The landing suite covered seven widths, including reduced motion.
+- An initial rapid hosted continuity run timed out waiting for the login button. The cause is unconfirmed. The same assertions passed with 1.6 seconds between full navigations. An additional probe incorrectly expected an immediate proposal for flexible timing. The existing test requires a slot. Supplying evening retained the requested day, then STOP suppressed both turns. Further synthetic checks covered changed fields, unavailable serviceability, wrong recipient, disputed consent, explicit conversion and duplicate delivery IDs.
+
+## Phase 9A.2 · local verification
+
+A whole request to repeat a summary or a short ambiguous Roman acknowledgement can redisplay a current offer. Neither grants consent nor resets the original 30-minute clock. Conditions, conflicting edits and disputed details still invalidate authority. In the six-turn reproduction the states became confirm, open, confirm, confirm, verified, verified. The clear Hindi reply led to one simulated prepaid request. The subsequent unrelated question produced no message on the closed case. Open chats redirect such questions to delivery support.
+
+The first full run found five language regressions. The short payment phrase and an isolated Roman question particle now preserve earlier language context. A delayed session check also blocked the public page during a scroll test. The landing page now renders independently while entry waits for authorization. Reviewer cookies expire at the original deadline. Reopening a chat gets fresh case access, while message and decision history come from PostgreSQL. Neither unsent drafts nor manual credentials persist.
+
+| Check | Evidence |
+| --- | --- |
+| `ruff check .`, `ruff format --check .`, `python -m pytest -q --tb=short` | Ruff clean. 488 passed on disposable PostgreSQL 17, including the original 467. |
+| `python -m evals.replay <pilot-zip> --offline-evaluator --as-of <date>` | 2026-01-05 actions 300/300, exact 285/300. 2026-01-10 actions 253/300, exact 238/300. Same STOP and Sunday differences. |
+| Same offline runner, default dataset and `evals/adversarial.jsonl` | 12/12 and 20/20. No unguarded writes or replies after STOP in the four replays. |
+| `python -m evals.context`, `python -m evals.challenge` | Development 96/96. The original independent result remains 12/60 actions. Regression 58/60 actions and strict, zero flagged safety cases. Cases 20 and 37 still require fresh consent after hesitation or uncertainty about conversion. |
+| Frontend | `npm run lint`, `npm run typecheck`, production Vite build and Compose builds. A 53-request fixture check matched all status, language, brand, reason, combined and page-size filters to the 20 records, including empty subsets. |
+
+## Phase 9A.2 · baseline at 59e5051
+
+Before edits, the production Dockerfiles and review overlay ran on loopback with separate disposable PostgreSQL 17 volumes, internal evaluator egress and no provider calls. Both migrations and all five health checks passed. The reviewer probe passed its evaluator rejection, tenant, takeover, duplicate and STOP checks. Desktop and mobile reviewer and recovery journeys passed. The voice runner initially refused a loopback HTTP origin before starting its tests.
+
+- A fresh navigation to Cases after admission redirected to login. Operations and customer access lived only in React memory. The filters also lived in component state. The title retained a long dash.
+- The reported six turns on the first COD shipment yielded confirm, open, confirm, open, open, open. The short Roman acknowledgement cleared the payment offer. The subsequent clear Hindi confirmation could no longer act. The unrelated English question got the same generic Hindi prompt. No rescue occurred.
+- Additional probes missed a one-letter omission in online payment and in address. Morning with a missing vowel left the slot incomplete. A full English weekday request on a Hindi shipment retained Hindi. A Romanized Tamil day and slot, a Hinglish payment switch and STOP after a disputed date already worked.
+- The seeded workspace exposed seven distinct statuses. The voice control defaulted to English even on a non-English conversation. The existing decision timeline and transcript used separate persisted records. Neither the 60-case baseline nor gold labels changed.
+
 ## Phase 9A · documentation review
 
 Engineering stayed frozen at the [verified release](PHASE_8C_PROGRESS.md). GitHub main and the starting checkout matched `164ca48`. [CI on that revision](https://github.com/moto23/relay-ndr/actions/runs/51087852451) passed both jobs and 467 backend tests. Reused the recorded offline runs and the 8C.5B restore and performance evidence. No local database run, SSH, deployment, provider call, TMS operation or competition submission.

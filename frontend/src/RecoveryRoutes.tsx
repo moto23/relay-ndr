@@ -25,7 +25,8 @@ function RequireOpsAuth({ children }: { children: ReactNode }) {
 }
 
 export default function RecoveryRoutes() {
-  const { identity } = useAuth();
+  const { identity, restoring } = useAuth();
+  if (restoring) return <p role="status" className="p-6">Opening RelayNDR…</p>;
   return (
     <MotionConfig reducedMotion="user">
       <Routes>

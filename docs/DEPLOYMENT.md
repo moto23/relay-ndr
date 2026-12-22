@@ -1,8 +1,16 @@
 # Single-host release runbook
 
-## Phase 8C.5B · current production release
+## Phase 9A.2 · production release
 
-[RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) runs both APIs and migration images at `7334861` with the existing `982b576` frontend and two separate PostgreSQL databases at `0009_workflow_decision`. The [deployment receipt](PHASE_8C_PROGRESS.md) records full hashes, hosted checks and timings. The restored encrypted pairs are `20261222T144512Z` before cutover and `20261222T145011Z` after acceptance. Retain both plus newer backups. The older sections document prior releases.
+The web, API and migration images use the staged Git tree `b69e4ca06779eec7017ad19d7bd17e02d3dbd7f3` (tag `b69e4ca06`). The release preceded the publication commit. The archive excludes tests and documentation. The tree ID identifies the local build snapshot. It is not a public commit. The release check compares the allowlisted archive contents against the publication tree. Both databases remain at `0009_workflow_decision`. See [verification](PROGRESS.md) for image digests and restore checks.
+
+### Compatible rollback from b69e4ca06
+
+Drain ingress and both APIs after checking recent activity. Take and verify a new encrypted pair. Preserve both current volumes and reconcile any uncertain writes. Check schema compatibility. The retained `pre-9a2` tags for web, both APIs and both migration services must match web `982b576` and API/migration `7334861`. Restore those five latest tags and switch the current symlink atomically to `/srv/relay/733486169da4d2ee62356e17481b51e5982af608`. Use the existing wrapper with `up -d --no-deps --no-build --pull never` for both migration jobs, require zero exits, then use the same options with `--wait` for both APIs and finally web. Check digests, schema drift, HTTPS, routing, isolation and monitoring. Expect fresh reviewer entry on the previous UI and reopened evaluator sessions. Never overwrite production data with an earlier backup for this rollback.
+
+## Phase 8C.5B · previous production release
+
+[RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) ran both APIs and migration images at `7334861` with the existing `982b576` frontend and two separate PostgreSQL databases at `0009_workflow_decision`. The [deployment receipt](PHASE_8C_PROGRESS.md) records full hashes, hosted checks and timings. The restored encrypted pairs are `20261222T144512Z` before cutover and `20261222T145011Z` after acceptance. Retain both plus newer backups. The older sections document prior releases.
 
 ### Compatible rollback from 7334861
 
@@ -168,7 +176,7 @@ tls exec -T web nginx -t
 
 Use `tls` in place of `dc` for subsequent operations on that instance. Check the real HTTPS hostname and certificate chain before sharing access. For a loopback test certificate with an IP SAN, use `python deploy/smoke.py "$mode" "$envfile" --ca /path/to/test-ca.pem`. After external certificate renewal validate with `nginx -t` then run `tls exec -T web nginx -s reload`. Alternatively terminate HTTPS at an existing trusted host proxy forwarding to the loopback HTTP listener. Disable request logging there and keep the same origin.
 
-Submit the single HTTPS URL after checking the certificate and both paths below. Reviewers choose **Explore platform** and get 20 isolated synthetic cases. The browser keeps demo and chat tokens in memory. Session creation is capped globally at 10 starts per rolling minute and 60 retained sessions. Each session permits 90 successful mutations and expires after 45 minutes. The application purges expired sessions and their scoped data at startup, once per minute and on admission. In-flight session locks defer cleanup until a safe pass. Apply ingress traffic controls appropriate to a public host. The global creation limit can temporarily reject valid visitors during bursts. Retire the stack after review. See [reviewer onboarding](FRONTEND_HANDOFF.md#reviewer-onboarding).
+Submit the single HTTPS URL after checking the certificate and both paths below. Reviewers choose **Explore platform** and get 20 isolated synthetic cases. The browser uses a host-only Secure HttpOnly reviewer cookie with Strict SameSite and a server-validated selector. Case chat tokens stay in memory. Preserve same-origin headers through both proxies. Session creation is capped globally at 10 starts per rolling minute and 60 retained sessions. Each session permits 90 successful mutations and expires after 45 minutes. The application purges expired sessions and their scoped data at startup, once per minute and on admission. In-flight session locks defer cleanup until a safe pass. Apply ingress traffic controls appropriate to a public host. The global creation limit can temporarily reject valid visitors during bursts. Retire the stack after review. See [reviewer onboarding](FRONTEND_HANDOFF.md#reviewer-onboarding).
 
 For private token-based demo mode, share the least-privileged credential through an approved channel. Rotate static tokens by changing the env file and recreating the API.
 

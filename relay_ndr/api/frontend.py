@@ -8,7 +8,7 @@ from secrets import token_urlsafe
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -162,9 +162,29 @@ def runtime(request: Request) -> FrontendRuntime:
     return value
 
 
+REVIEW_COOKIE = "__Host-relay-review"
+
+
+def browser_credential(request: Request, *, resume: bool = False) -> tuple[UUID, str]:
+    # The custom header requires a same-origin browser request. Never enable CORS here.
+    if request.headers.get("sec-fetch-site") != "same-origin":
+        raise HTTPException(403, "Same-origin review required")
+    value = request.cookies.get(REVIEW_COOKIE, "")
+    match = reviewer.TOKEN.fullmatch(value)
+    if not match or match[1] != "review":
+        raise HTTPException(401, "No active reviewer session")
+    if not resume and request.headers.get("x-relay-session") != match[2]:
+        raise HTTPException(401, "Reviewer workspace changed")
+    return UUID(hex=match[2]), value
+
+
 def scoped_runtime(request: Request, token: Token) -> Iterator[FrontendRuntime]:
     rt = runtime(request)
     value = token.credentials if token else ""
+    if rt.settings.reviewer_enabled and "x-relay-session" in request.headers:
+        if token:
+            raise HTTPException(403, "Ambiguous authorization")
+        _, value = browser_credential(request)
     match = reviewer.TOKEN.fullmatch(value) if rt.settings.reviewer_enabled else None
     if match is None:
         yield rt
@@ -180,6 +200,7 @@ def scoped_runtime(request: Request, token: Token) -> Iterator[FrontendRuntime]:
                 .where(
                     reviewer.sessions.c.id == session_id,
                     reviewer.sessions.c.expires_at > func.clock_timestamp(),
+                    reviewer.sessions.c.digest != "",
                 )
                 .with_for_update(read=reading, key_share=True, nowait=True)
             ).one_or_none()
@@ -369,11 +390,29 @@ def reviewer_availability(request: Request) -> ReviewerAvailability:
 
 @router.post("/reviewer", status_code=201)
 def start_reviewer(
-    request: Request, x_relay_review: Annotated[Literal["1"], Header()]
+    request: Request, response: Response, x_relay_review: Annotated[Literal["1"], Header()]
 ) -> ReviewerAccess:
     rt = getattr(request.app.state, "frontend", None)
     if rt is None or not rt.settings.reviewer_enabled:
         raise HTTPException(404, "Reviewer demo unavailable")
+    browser = request.headers.get("x-relay-browser")
+    if browser == "resume":
+        session_id, credential = browser_credential(request, resume=True)
+        with rt.service.engine.connect() as conn:
+            expiry = conn.scalar(
+                select(reviewer.sessions.c.expires_at).where(
+                    reviewer.sessions.c.id == session_id,
+                    reviewer.sessions.c.digest == digest(credential),
+                    reviewer.sessions.c.expires_at > func.clock_timestamp(),
+                )
+            )
+        if not expiry:
+            raise HTTPException(401, "Reviewer session expired")
+        return ReviewerAccess(access_token="workspace." + session_id.hex, expires_at=expiry)
+    if browser is not None and (
+        browser != "start" or request.headers.get("sec-fetch-site") != "same-origin"
+    ):
+        raise HTTPException(403, "Same-origin review required")
     try:
         with rt.service.engine.connect() as conn:
             with conn.begin():
@@ -396,7 +435,38 @@ def start_reviewer(
         raise HTTPException(
             429, "Demo is at capacity. Please try again later.", headers={"Retry-After": "60"}
         ) from None
+    if browser == "start":
+        response.set_cookie(
+            REVIEW_COOKIE,
+            token,
+            secure=True,
+            httponly=True,
+            samesite="strict",
+            max_age=int(reviewer.TTL.total_seconds()),
+            path="/",
+        )
+        # The UI holds only a non-secret selector, never the cookie credential.
+        token = "workspace." + identity.hex
     return ReviewerAccess(access_token=token, expires_at=expiry)
+
+
+@router.delete("/reviewer", status_code=204)
+def end_reviewer(request: Request, response: Response) -> None:
+    rt = runtime(request)
+    if not rt.settings.reviewer_enabled:
+        raise HTTPException(404, "Reviewer demo unavailable")
+    session_id, credential = browser_credential(request)
+    # Keep the reservation until normal cleanup so logout cannot reset admission limits.
+    with rt.service.engine.begin() as conn:
+        conn.execute(
+            update(reviewer.sessions)
+            .where(
+                reviewer.sessions.c.id == session_id,
+                reviewer.sessions.c.digest == digest(credential),
+            )
+            .values(digest="")
+        )
+    response.delete_cookie(REVIEW_COOKIE, secure=True, httponly=True, samesite="strict")
 
 
 class Chat(BaseModel):

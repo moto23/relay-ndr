@@ -8,10 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchIdentity } from "../lib/api";
+import { ApiError, endReviewer, fetchIdentity, postReviewerSession } from "../lib/api";
 import type { Identity } from "../types/api";
 
 /**
+ * Only the public reviewer uses a separate HttpOnly cookie and a non-secret selector.
  * Operations and customer tokens are stored strictly in React state (memory only).
  * They are never persisted to localStorage, sessionStorage, cookies, URLs, or logs.
  */
@@ -19,8 +20,9 @@ interface AuthContextValue {
   token: string | null;
   identity: Identity | null;
   reviewer: boolean;
+  restoring: boolean;
   signIn: (token: string, expiresAt?: string) => Promise<Identity>;
-  signOut: () => void;
+  signOut: () => Promise<boolean>;
   setDemoFlag: (demo: boolean) => void;
   getCustomerToken: (caseId: string) => string | null;
   setCustomerToken: (caseId: string, token: string) => void;
@@ -35,6 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const reviewer = expiresAt !== null;
+  const [restoring, setRestoring] = useState(true);
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const [customerTokens, setCustomerTokens] = useState<Record<string, string>>(
     {},
   );
@@ -53,7 +57,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const signOut = useCallback(() => {
+  useEffect(() => {
+    let current = true;
+    async function restore() {
+      try {
+        const session = await postReviewerSession("resume");
+        if (current) await signIn(session.access_token, session.expires_at);
+      } catch {
+        // No valid reviewer cookie. Never create a replacement on refresh.
+      } finally {
+        if (current) setRestoring(false);
+      }
+    }
+    void restore();
+    return () => { current = false; };
+  }, [signIn]);
+
+  const clear = useCallback(() => {
+    setLogoutFailed(false);
     setToken(null);
     setIdentity(null);
     setExpiresAt(null);
@@ -61,14 +82,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   }, [queryClient]);
 
+  const signOut = useCallback(async () => {
+    if (reviewer && token) {
+      try {
+        await endReviewer(token);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 401)) {
+          setLogoutFailed(true);
+          return false;
+        }
+      }
+      if ("BroadcastChannel" in window) {
+        const channel = new BroadcastChannel("relay-review");
+        channel.postMessage(token);
+        channel.close();
+      }
+    }
+    clear();
+    return true;
+  }, [clear, reviewer, token]);
+
   useEffect(() => {
     if (!expiresAt) return;
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel("relay-review") : null;
+    if (channel) channel.onmessage = event => { if (event.data === token) clear(); };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", restored);
     const timeout = window.setTimeout(
-      signOut,
+      clear,
       Math.max(0, Date.parse(expiresAt) - Date.now()),
     );
-    return () => window.clearTimeout(timeout);
-  }, [expiresAt, signOut]);
+    return () => {
+      window.clearTimeout(timeout);
+      channel?.close();
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [expiresAt, clear, token]);
 
   const setDemoFlag = useCallback((demo: boolean) => {
     setIdentity((prev) => (prev && prev.demo !== demo ? { ...prev, demo } : prev));
@@ -99,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       identity,
       reviewer,
+      restoring,
       signIn,
       signOut,
       setDemoFlag,
@@ -110,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       identity,
       reviewer,
+      restoring,
       signIn,
       signOut,
       setDemoFlag,
@@ -119,7 +172,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {logoutFailed && <p role="alert" className="p-3">Sign out failed. Check your connection and try again.</p>}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

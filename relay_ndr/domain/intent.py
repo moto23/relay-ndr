@@ -62,7 +62,7 @@ _RETURN = _terms(
     r"ரத்து (?:செய்யவும்|செய்யுங்கள்)|திருப்பி (?:அனுப்பவும்|அனுப்புங்கள்)"
 )
 _PAYMENT = _terms(
-    r"pay (?:online|(?:by |via |using |with )?(?:upi|gpay|google pay|phonepe|paytm))|"
+    r"pay (?:online|onlne|onlin|(?:by |via |using |with )?(?:upi|gpay|google pay|phonepe|paytm))|"
     r"(?:upi|gpay|phonepe|paytm) (?:se |la )?(?:pay|kar sak(?:ta|ti)|karo)|"
     r"online pay|online payment|"
     r"(?:payment|upi) link|(?:switch|convert)(?: it)? to prepaid|"
@@ -212,6 +212,20 @@ def disposition(clean: str, timed: bool) -> Intent | None:
     return None
 
 
+def repeat_request(clean: str) -> bool:
+    """Only a whole, unqualified request to hear the proposal again."""
+    return bool(
+        re.fullmatch(
+            r"ha+|ji|(?:please |can you |could you )?(?:repeat|say)"
+            r"(?: that| it)?(?: again| please)?|"
+            r"what (?:did you say|do you mean)|(?:phir se |dobara )(?:bolo|batao)|"
+            r"(?:आप |तुम )?क्या (?:बोल|कह) रहे (?:हो|हैं)(?: जी)?|"
+            r"(?:फिर से|दोबारा) (?:बताओ|बताइए|बोलिए)|மீண்டும் சொல்லுங்கள்|thirumba sollunga",
+            clean,
+        )
+    )
+
+
 def information_request(clean: str, stage: str) -> str | None:
     """Route social turns and informational questions without proposing a change."""
     if clean in {
@@ -238,6 +252,38 @@ def information_request(clean: str, stage: str) -> str | None:
     ):
         return "status"
     if re.search(r"^(?:hmm+|umm+|maybe|perhaps)(?: ok)?(?: whatever)?$|सोचकर|सोच के", clean):
+        return "help"
+    if re.fullmatch(
+        r"(?:i(?: am|'m) (?:so |really )?)?(?:frustrated|confused|upset)|"
+        r"(?:mujhe )?samajh nahi aaya|(?:मुझे )?समझ नहीं आया|புரியவில்லை|puriyala",
+        clean,
+    ):
+        return "clarify_delivery"
+    if stage == "confirm" and re.match(r"^(?:आप |तुम )?क्या (?:बोल|कह) रहे ", clean):
+        # Speech fragments may include an apparent yes. Withdraw authority on extra clauses.
+        return "clarify_delivery"
+    if (
+        stage == "open"
+        and re.match(r"^(?:what (?:is|are)|who is|explain) ", clean)
+        and not (
+            set(words(clean))
+            & (
+                PAYMENT_CUES
+                | REFUSAL_CUES
+                | {
+                    "address",
+                    "delivery",
+                    "order",
+                    "parcel",
+                    "shipment",
+                    "time",
+                    "slot",
+                    "payment",
+                    "cash",
+                }
+            )
+        )
+    ):
         return "help"
     if stage != "open" or RESTRICTED.search(clean):
         return None

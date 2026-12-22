@@ -93,7 +93,7 @@ const messages = [
 ];
 
 export function LandingPage() {
-  const { signIn, identity } = useAuth();
+  const { signIn, identity, restoring } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -110,7 +110,6 @@ export function LandingPage() {
     retry: false,
   });
   useEffect(() => {
-    document.title = "RelayNDR — Delivery recovery";
     const scroll = () => setCompact(window.scrollY > 60);
     scroll();
     window.addEventListener("scroll", scroll, { passive: true });
@@ -145,7 +144,7 @@ export function LandingPage() {
     <button
       className="launch"
       onClick={() => void explore()}
-      disabled={opening}
+      disabled={opening || restoring}
     >
       {opening
         ? "Opening…"

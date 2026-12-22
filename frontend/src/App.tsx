@@ -7,6 +7,11 @@ const RecoveryRoutes = lazy(() => import("./RecoveryRoutes"));
 export function App() {
   const { pathname } = useLocation();
   useLayoutEffect(() => {
+    const titles: Record<string, string> = {
+      login: "Sign in", console: "Overview", cases: "Shipment cases",
+      workspace: "Investigation workspace", chat: "Customer chat",
+    };
+    document.title = "RelayNDR | " + (titles[pathname.split("/")[1] ?? ""] ?? "Delivery recovery");
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
   return (

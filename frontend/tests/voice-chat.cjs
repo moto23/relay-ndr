@@ -6,7 +6,7 @@ const path = require("node:path");
 const hosted = process.env.RELAY_REVIEW_ORIGIN;
 const origin = hosted || "http://127.0.0.1:40173";
 assert.equal(origin, new URL(origin).origin);
-assert.ok(!hosted || new URL(origin).protocol === "https:");
+assert.ok(new URL(origin).protocol === "https:" || new URL(origin).hostname === "127.0.0.1");
 const id = "77b0562a-b0f9-453a-a894-c304fa168231";
 const chatPath = "/api/frontend/chat/" + id;
 const dist = path.join(__dirname, "../dist");
@@ -66,10 +66,12 @@ async function exercise(browser, supported) {
   assert.equal(await page.evaluate(() => Boolean(window.sessionFixture)), false);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (supported) {
+    assert.equal(await page.getByLabel("Speech language").inputValue(), "");
+    await page.getByLabel("Speech language").selectOption("Tamil");
     await button("Read latest reply aloud").click();
     assert.equal(await page.evaluate(() => window.spokenFixture), chat.history[0].text);
     for (const [language, locale, transcript] of [
-      ["English", "en-IN", "YES"], ["Hindi", "hi-IN", "हाँ"],
+      ["", "en-IN", "Review"], ["English", "en-IN", "YES"], ["Hindi", "hi-IN", "हाँ"],
       ["Hinglish", "hi-IN", "kal subah"], ["Tamil", "ta-IN", "நாளை"],
     ]) {
       await page.getByLabel("Speech language").selectOption(language);

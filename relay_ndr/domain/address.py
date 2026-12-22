@@ -49,7 +49,7 @@ def pincode_reply(text: str) -> str | None:
 
 
 _COMPONENT = re.compile(
-    r"\b(?:address|landmark|house(?: number)?|pin ?code|street|pata|ghar|flat)\b|"
+    r"\b(?:address|adress|addres|landmark|house(?: number)?|pin ?code|street|pata|ghar|flat)\b|"
     r"पता|पिनकोड|मकान|गली|முகவரி|பின்கோடு|வீட்டு"
 )
 _ERROR = re.compile(

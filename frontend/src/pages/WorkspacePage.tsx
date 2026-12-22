@@ -1,5 +1,6 @@
 import { shipmentName } from "../lib/status";
 import { useEffect, useMemo, useState } from "react";
+import { useReviewFilters, useSaveFilters } from "../lib/useReviewFilters";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -59,8 +60,10 @@ export function WorkspacePage() {
   const { token, identity, reviewer, setDemoFlag, signOut } = useAuth();
   const reducedMotion = useReducedMotion();
 
-  const [queueStatus, setQueueStatus] = useState("");
-  const [queueLang, setQueueLang] = useState<Language | "">("");
+  const saved = useReviewFilters(reviewer);
+  const [queueStatus, setQueueStatus] = useState<string>(saved.status);
+  const [queueLang, setQueueLang] = useState<Language | "">(saved.language);
+  useSaveFilters(reviewer, saved.setParams, { status: queueStatus, language: queueLang });
   const [queueOffset, setQueueOffset] = useState(0);
   const [mobilePane, setMobilePane] = useState<MobilePane>(
     caseId ? "conversation" : "queue",
@@ -617,6 +620,19 @@ export function WorkspacePage() {
                       {detail.timeline.length === 1 ? "" : "s"}
                     </span>
                   </div>
+                  <details className="mb-4 rounded-[var(--radius-control)] bg-rail p-3 text-xs">
+                    <summary className="cursor-pointer font-medium">
+                      Conversation history · {detail.history.length} messages
+                    </summary>
+                    <ol aria-label="Conversation history, oldest first" className="mt-3 space-y-3">
+                      {detail.history.map((turn, index) => (
+                        <li key={index} className="break-words">
+                          <strong className="capitalize text-ink-secondary">{turn.role}</strong>
+                          <p dir="auto" className="mt-1 whitespace-pre-wrap">{turn.text}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
                   <AuditTimeline items={detail.timeline} showIds={!reviewer} />
                 </div>
               </>

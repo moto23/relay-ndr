@@ -42,24 +42,13 @@ export function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const routeTitle = location.pathname.startsWith("/cases")
-      ? "Shipment Cases — RelayNDR"
-      : location.pathname.startsWith("/workspace")
-        ? "Investigation Workspace — RelayNDR"
-        : location.pathname.startsWith("/chat")
-          ? "Customer chat — RelayNDR"
-          : "Overview — RelayNDR";
-    document.title = routeTitle;
     if (mainRef.current && document.activeElement === document.body) {
       mainRef.current.focus({ preventScroll: true });
     }
   }, [location.pathname]);
 
-  function handleSignOut() {
-    navigate("/", { replace: true });
-    window.setTimeout(() => {
-      signOut();
-    }, 0);
+  async function handleSignOut() {
+    if (await signOut()) navigate("/", { replace: true });
   }
 
   return (
