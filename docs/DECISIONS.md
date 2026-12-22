@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Phase 8C Batch 1
+
+Interpret communication consent locally before agent fallback. Suppress wrong-recipient reports on the contact and require review without claiming a carrier opt-out. Explicit STOP uses the existing durable operation. Only affirmative whole turns can submit a current summarized change. The same check guards slow serviceability calls and the locked version check. A 30-minute deadline in the PostgreSQL draft limits stale authority without a migration. On missing authority require a fresh proposal. Reuse known details for corrections, remove disputed fields and never submit a Sunday substitute automatically.
+
+Keep synthetic development scoring distinct from official action, exact and rescue measures. Holdout files require a separately recorded hash and disjoint conversations. No runtime code reads evaluation cases.
+
 ## Phase 8B homepage loading
 
 Keep authentication and the query client above the lazy route boundary. Load recovery routes and their reduced-motion provider together on first navigation. The landing scene uses finite CSS playback with IntersectionObserver suspension. Scroll effects use native view timelines with static fallbacks. This keeps the homepage free of WebGL, scroll trapping, new dependencies and classifier calls.

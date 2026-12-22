@@ -40,3 +40,55 @@ Final local checks on disposable PostgreSQL 17
 - Default reviewer admission, isolated local ASGI schema, five simultaneous starts then seven more within a minute. Five succeeded in 4.08 s, then five succeeded and two returned 429 with Retry-After in 3.73 s. Keep the admission limits in this batch.
 
 No live carrier, provider, SSH, deployment, submission or push. No organizer ruling. The deployed workflow remains unchanged.
+
+## Batch 1 · Complete locally
+
+The last verified code checkpoint is `cd396a0` on local main. The documentation checkpoint is the latest commit touching this file. Check `git log -4 --oneline` and `git status --short --branch` before resuming. Baseline and final reports matched programmatically on language totals, scores, fixture recoveries, safety counters and provider attempts for the four original suites. Development hashes match. No further run is needed for this batch.
+
+| Development slice | Baseline exact | Final exact |
+| --- | ---: | ---: |
+| English | 16/42 | 42/42 |
+| Hindi | 4/14 | 14/14 |
+| Hinglish | 4/18 | 18/18 |
+| Tamil script | 3/11 | 11/11 |
+| Romanized Tamil | 1/11 | 11/11 |
+| Communication STOP | 1/18 | 18/18 |
+| Scope and information | 8/10 | 10/10 |
+| Wrong recipient | 0/5 | 5/5 |
+| Address | 0/13 | 13/13 |
+| Refusal | 1/9 | 9/9 |
+| Order denial | 3/3 | 3/3 |
+| Payment | 3/8 | 8/8 |
+| Schedule | 3/12 | 12/12 |
+| Corrections | 0/2 | 2/2 |
+| Affirmative consent | 0/7 | 7/7 |
+| Negative and hostile cases | 9/9 | 9/9 |
+
+Across the frozen suite, expected workflow action and exact both rose from 28/96 to 96/96. Cases with a clarify decision fell from 81/96 (84.4%) to 19/96 (19.8%). This includes greetings and information replies and excludes ordinary field collection. Terminal handoffs fell from two to zero. Unexpected ledger commands fell from two to zero. STOP synchronization versus all other outcomes had TP/FP/FN of 1/2/17 then 18/0/0. Precision, recall and F1 changed from 33.3%, 5.6%, 9.5% to 100% each on this split only. A local wrong-number suppression without a carrier command is a separate outcome.
+
+| Official language | Monday action / exact | Saturday action / exact |
+| --- | --- | --- |
+| English (94) | 94 / 87 | 79 / 72 |
+| Hindi (69) | 69 / 67 | 58 / 56 |
+| Hinglish (88) | 88 / 85 | 76 / 73 |
+| Tamil (49) | 49 / 46 | 40 / 37 |
+
+These counts held before and after. The fixture recoveries exclude returns. The 183 Monday recoveries comprise 97 reattempts, 55 address updates and 31 prepaid conversions.
+
+### Audit conclusions and limits
+
+Reproduced weak recognition in the reported families, missed confirmations, draft loss, premature handoff and loss of useful words under masking. Broadened the safe token allowlist and kept full-text interpretation local. The severity of provider-side information loss is unknown without inference. The original 51-case breakdown cannot be confirmed. Controlled fixtures covered isolation, failover and read-back. No new evidence of cross-tenant disclosure was found. Isolation and workflow tests cannot establish privacy or reliability under real traffic.
+
+Bare ok and theek hai are non-authorizing. A more explicit answer is required on a fresh proposal. The 30-minute bound is an engineering choice. An old draft without an expiry fails closed. Weekdays use the upcoming matching day including today. After 5 is an evening proposal, never a guaranteed hour. A Sunday alternative requires selecting a valid date and confirming the new summary. The carrier cannot be recalled once a request is in flight. The version fence catches overlapping changes, but the existing transport cannot identify an unrelated delayed yes sent with a brand-new delivery ID after the new summary. Romanized Tamil routes to Tamil copy. Native-speaker validation, more code switching, complex quoted speech, business-time ambiguities and blind evaluation remain open. The 15 STOP and 47 Saturday disagreements remain pending organizer clarification.
+
+### Review media cleanup
+
+The pre-deletion manifest `inputs/phase8c/review-inventory.csv` contains relative paths, sizes and hashes. Reviewed generated screenshots, gallery and video outputs under the inputs root, frames75, screens74/75, phase6c-browser, phase7a, phase7c, phase8a1, phase8b and tms-browser. Confirmed ignore status, untracked paths, file signatures, archive member types, absence of symlinks and runtime/test dependencies. Historical references in PROGRESS now describe the earlier reviews. Accessible Git history showed no inputs or generated captures. No history rewrite.
+
+Removed 1,284 individual outputs (1,000 JPEG, 268 PNG, six MP4, four HTML galleries and six ZIP archives), 166,664,306 logical bytes, about 158.94 MiB. Actual filesystem or cloud quota changes were not measured. Preserved uncertain files including reference images and diagnostic.png, all scripts, datasets, the organizer draft, sandbox marker, benchmark evidence, credentials and backups. The pilot hash was rechecked.
+
+### Stop point
+
+Do not begin the next batch without authorization. The next executable step after approval is to acquire a separately authored, disjoint evaluation set and record its normalized digest before running `python -m evals.context --holdout <private-jsonl> --sha256 <digest>`. Suggested 8C.3 covers independent evaluation and multilingual review. Suggested 8C.4 covers reviewer PIN fidelity and measured admission limits. Suggested 8C.5 covers failure injection, traceability and final local evidence. No production readiness or competition score is inferred.
+
+Final housekeeping confirmed 17 allowlisted changed paths, no matching credential patterns, no tracked inputs, no frontend or migration changes and a clean diff check. The temporary PostgreSQL container and disposable scratch credentials were retired. Aggregate reports and the cleanup manifest remain under ignored inputs/phase8c.

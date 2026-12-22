@@ -1,5 +1,11 @@
 # Recovery evaluation
 
+## Phase 8C Batch 1
+
+See the [local protocol, before-and-after results and limitations](PHASE_8C_PROGRESS.md). Development data lives in `evals/development/v1.jsonl`. Use `python -m evals.context` with a disposable non-default loopback PostgreSQL port. The runner creates an isolated schema and reports only aggregate outcomes and miss indices. Cases specify language, intent group, expected stage with optional action and draft fields, and ordered turns. For a separately authored split keep the file outside source control and pass `--holdout` and its normalized `--sha256`. A disjoint hash-checked file still needs independent authorship and review.
+
+The original replay's slot rejection counter recognizes the existing slot prompt following an offered Sunday alternative. Gold and scoring rules did not change. The production application and frontend evaluation snapshot were left intact.
+
 ## Phase 8B acceptance
 
 ### Policy evidence

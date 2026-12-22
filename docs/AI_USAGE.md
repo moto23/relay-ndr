@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 8C Batch 1
+
+Codex treated the external reviews as hypotheses. It authored and froze the 96 synthetic development examples before changing business logic, inspected aggregate pilot evidence locally, implemented shared rules, and ran local PostgreSQL, carrier fixture, API, offline replay and frontend checks. These examples include reported failures and development inputs seen by the implementer. No blind or native-speaker validation has occurred. The 51 original audit cases were unavailable. No live inference, TMS traffic or external deployment. Owner review of this batch remains open.
+
 ## Phase 8B
 
 The owner reviewed and approved the visual evidence and authorized a web-only rollout, a single synthetic sandbox prepaid change with an identical retry, and GitHub verification. The operator kept the existing infrastructure and disabled external inference.

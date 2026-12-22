@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase 8C Batch 1
+
+See [the local acceptance tracker](PHASE_8C_PROGRESS.md) for reproducible results by language and intent. The contact lock and silent suppression, PIN recheck, duplicate delivery handling, expiry and fresh proposal tests are in `tests/test_conversations.py`. The same address report runs through separate reviewer and evaluator HTTP fixtures in that file and `tests/test_reviewer.py`. Keep the published contract and independent live deployment unchanged. Reviewer serviceability and admission settings remain deferred.
+
 ## Phase 8B final acceptance
 
 The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday boundaries and fresh consent to the holdout tests in `tests/test_conversations.py`. The landing regression checks deferred assets, route protection, playback, keyboard use and both example windows in all four languages. The reviewer and recovery browser suites remain the evidence for actual persisted state.
