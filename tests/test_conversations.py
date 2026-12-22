@@ -933,3 +933,146 @@ def test_holdout_ist_window_and_sunday_matrix(scenario, start, offset):
     assert len(s.ops()) == int(expected)
     if expected:
         assert s.ops()[0]["day"] == requested.isoformat()
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "STOP calling me.",
+        "do NOT contact me",
+        "messaging mat karo",
+        "no more texts",
+        "please unsubscribe me",
+        "अब मुझे मेसेज न भेजें",
+        "फ़ोन मत करना",
+        "தமிழில் செய்தி அனுப்பாதீர்கள்",
+        "inime call panna vendam",
+        "please do not send me notifications",
+        "please stop messaging",
+        "mujhe sms bhejna band karo",
+    ],
+)
+def test_contact_suppression_after_restart(scenario, request_text):
+    from relay_ndr.services.operator import send_reply, takeover
+
+    s = scenario
+    s.start()
+    unanswered = s.chat
+    s.start(event="other")
+    takeover(s.service, s.chat)
+    key = uuid4()
+    assert not s.send(request_text, key=key)
+    restarted = ConversationService(
+        s.engine,
+        s.agent,
+        clock=lambda: s.now + timedelta(hours=1),
+        reminder_delay=timedelta(minutes=1),
+        handoff_delay=timedelta(minutes=1),
+    )
+    assert not restarted.tick(unanswered)
+    assert not restarted.receive(s.chat, key, request_text)
+    assert not restarted.receive(s.chat, uuid4(), "yes please")
+    with pytest.raises(ValueError):
+        send_reply(restarted, s.chat, s.source, uuid4(), say("help", "en"))
+    assert s.ops() == [{"kind": "opt_out"}]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "don't stop my delivery",
+        "please stop the return",
+        "stop changing my address",
+        "I don't want to stop receiving updates",
+        "Do NOT unsubscribe me",
+        "he said 'stop calling me'",
+        "could you tell me what unsubscribe means?",
+        "near the bus stop",
+        "mera phone band tha",
+        "फ़ोन बंद था",
+    ],
+)
+def test_contact_scope(message):
+    from relay_ndr.domain.chat import wants_stop
+
+    assert not wants_stop(message)
+
+
+@pytest.mark.parametrize(
+    "message", ["ok", "theek hai", "yes?", "hello", "yes if possible", "YES 123", "maybe"]
+)
+def test_uncertain_turn_invalidates_authority(scenario, message):
+    s = scenario
+    s.start()
+    s.send("prepaid")
+    s.send(message, "unavailable")
+    s.send("yes please")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "consent",
+    [
+        "yes please",
+        "theek hai, kar dijiye",
+        "haan kar do",
+        "yes, that is correct",
+        "हाँ जी",
+        "ஆம் சரி",
+    ],
+)
+def test_affirmation_rechecks_pin(scenario, consent):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    seen = []
+    s.service.serviceable = lambda p: seen.append(p) or False
+    s.send("16 Demo Lane, near West Arch, 411001")
+    s.send(consent)
+    assert seen == ["411001"] and not s.ops()
+
+
+def test_expired_confirmation_cannot_submit(scenario):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    s.now += timedelta(minutes=31)
+    s.send("yes please")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize("change", ["STOP calling me", "17 Test Way, near Post Office, 411001"])
+def test_confirmation_fenced_by_concurrent_change(scenario, change):
+    from threading import Event
+
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("16 Demo Lane, near West Arch, 411001")
+    entered, release = Event(), Event()
+
+    def lookup(pin):
+        entered.set()
+        return release.wait(10)
+
+    with ThreadPoolExecutor(1) as worker:
+        reply = worker.submit(
+            s.service.receive, s.chat, uuid4(), "yes please", serviceable_lookup=lookup
+        )
+        try:
+            assert entered.wait(10)
+            s.send(change)
+        finally:
+            release.set()
+        result = reply.result()
+    if change.startswith("STOP"):
+        assert result == [] and s.ops() == [{"kind": "opt_out"}]
+    else:
+        assert "Post Office" in result[0] and not s.ops()
+
+
+def test_wrong_number_locks_contact_without_carrier_write(scenario):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    assert s.send("sorry wrong number") == []
+    assert not s.send("yes") and not s.ops()
+    assert not s.start(event="also-suppressed")

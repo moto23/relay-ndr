@@ -1,11 +1,13 @@
 """Trusted language and policy primitives. Only allowlisted tokens may leave the process."""
 
 import re
-import unicodedata
 from datetime import date, timedelta
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from relay_ndr.domain.safety import normalize as normalize
+from relay_ndr.domain.safety import wants_stop as wants_stop
 
 type Language = Literal["en", "hi", "hinglish", "ta"]
 type Action = Literal["reattempt", "correct_address", "prepaid", "return_to_origin"]
@@ -41,6 +43,7 @@ class Agent(Protocol):
     def interpret(self, *, masked: str, stage: str, language: Language) -> Interpretation: ...
 
 
+# Conservative vocabulary for the original replay's independent write audit.
 YES = {
     "yes",
     "confirm",
@@ -138,10 +141,6 @@ mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi k
 )
 
 
-def normalize(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().strip(" .!?।,").split())
-
-
 def words(text: str) -> list[str]:
     return re.findall(r"[a-z']+|[\u0900-\u097f]+|[\u0b80-\u0bff]+", normalize(text))
 
@@ -160,34 +159,6 @@ def language_hint(text: str, previous: Language) -> Language:
     if set(words(text)) & {"tomorrow", "please", "delivery", "address", "refund", "want", "change"}:
         return "en"
     return previous
-
-
-def wants_stop(text: str) -> bool:
-    clean = normalize(text)
-    if re.match(r"^stop[,;.!:]", clean) or clean in {
-        "stop",
-        "unsubscribe",
-        "please stop",
-        "stop please",
-        "stop now",
-    }:
-        return True
-    if re.search(
-        r"\b(?:unsubscribe|please stop|stop (?:messaging|texting|contacting|sending|messages))\b",
-        clean,
-    ):
-        return True
-    return clean == "நிறுத்து" or any(
-        part in clean
-        for part in (
-            "मैसेज बंद",
-            "मैसेज मत",
-            "संदेश बंद",
-            "message mat",
-            "stop bhejna band karo",
-            "செய்தி அனுப்பாதீர்கள்",
-        )
-    )
 
 
 def slot_values(text: str, today: date) -> dict[str, str]:

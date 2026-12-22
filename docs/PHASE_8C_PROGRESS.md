@@ -17,3 +17,9 @@ Action means expected final stage and command/proposal type. Exact adds specifie
 Baseline 28/96 exact and action, 81 clarifications, two handoffs. STOP 1/18 with two false positives (quoted communication and stopping a return). Address 0/13, refusal 1/9, payment 3/8, schedule 3/12, consent 0/7. Language totals en 16/42, hi 4/14, Hinglish 4/18, ta 3/11, ta-Latn 1/11. Causes include broad STOP substring matches, narrow affirmative sets, literal address triggers, discarded drafts, and an outage counter shared by greetings and questions. Reviewer PIN 411001 only and burst limits deferred to 8C.4.
 
 Next step at freeze was shared safety and consent. Preserve suppression, gold and Sunday restrictions.
+
+## 8C.1 · Safety and consent verified
+
+Baseline checkpoint `2f34c5d`. Shared clause-based contact checks, silent local wrong-recipient review, strict contextual affirmatives and a conservative 30-minute proposal lifetime. No new columns. The deadline is stored with the summary in the existing draft. Missing or expired authority fails closed. Ambiguous replies revoke authority. Existing contact-first row locking, access recheck and version fence apply to every affirmative including serviceability. Operator attestation remains separate.
+
+The initial development score rose to 59/96. All 18 explicit opt-outs, five wrong recipients and seven consent scenarios passed. Zero unexpected commands, 54 clarifications and two handoffs. A separate pilot-wide check caught 14 false positives where a phone was switched off, plus one missed stop. After correction, the aggregate contact check matched 15/15 without false positives. The conversation, frontend API and carrier fixture subset passed 233 tests before the phone correction. The corrected targeted safety run passed 51. Ruff passed on edited files. Next checkpoint covers natural requests, proposal corrections, reviewer parity, full replays and verification.

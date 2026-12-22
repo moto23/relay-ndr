@@ -18,7 +18,6 @@ from relay_ndr.domain.chat import (
     PROMISE,
     RESTRICTED,
     SLOTS,
-    YES,
     Agent,
     BrandPolicy,
     Interpretation,
@@ -34,6 +33,7 @@ from relay_ndr.domain.chat import (
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.intent import PAYMENT_CUES, REFUSAL_CUES, disposition
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
+from relay_ndr.domain.safety import affirmative, wrong_recipient
 from relay_ndr.integrations.inference_usage import capture_usage
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
 from relay_ndr.persistence.chat import (
@@ -378,6 +378,9 @@ class ConversationService:
         if not 0 < len(text.strip()) <= 2000:
             raise ValueError("Expected a nonempty customer turn up to 2000 characters")
         stop = wants_stop(text)
+        recipient = not stop and wrong_recipient(text)
+        suppress = stop or recipient
+        consent = affirmative(text)
         clean = normalize(text)
         # Snapshot first. The contact lock and version check below fence slow model responses.
         with Session(self.engine) as db:
@@ -390,10 +393,18 @@ class ConversationService:
                 )
             )
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
+            expires = row.draft.get("expires", 0)
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
         lookup = serviceable_lookup or self.serviceable
         serviceable = None
-        if pin and stage == "confirm" and clean in YES and not (already or stopped) and lookup:
+        if (
+            pin
+            and stage == "confirm"
+            and consent
+            and expires > self.clock().timestamp()
+            and not (already or stopped)
+            and lookup
+        ):
             try:
                 serviceable = lookup(pin)
             except Exception:
@@ -403,7 +414,14 @@ class ConversationService:
         origin = "rules"
         ambiguous = False
         promise = any(term in clean for term in PROMISE)
-        if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
+        if not (
+            suppress
+            or stopped
+            or already
+            or stage not in ACTIVE
+            or promise
+            or (consent or clean in NO)
+        ):
             result = explicit_request(clean, stage, lang, self._today())
             ambiguous = result is not None and result.intent == "unclear"
             if result is None:
@@ -438,15 +456,15 @@ class ConversationService:
                 return [prior.outbound] if prior.outbound and not contact.stopped else []
             if contact.stopped:
                 return []
-            if version != row.version and not stop and clean in YES:
+            if version != row.version and not suppress and consent:
                 # A late "yes" cannot approve a proposal changed by a concurrent turn.
-                msg = self._confirm(row) if row.stage == "confirm" else None
+                msg = self._summary(row) if row.stage == "confirm" else None
                 self.record(db, row, "stale_confirmation", "confirmation", origin="rules")
                 db.add(
                     ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg)
                 )
                 return [msg] if msg else []
-            if version != row.version and not stop:
+            if version != row.version and not suppress:
                 raise RetryTurn("Replay this delivery")
             policy = BrandPolicy.model_validate(row.policy)
             detected = lang
@@ -468,13 +486,16 @@ class ConversationService:
             row.version += 1
             row.answered = True
             row.deadline = None
-            if stop or (result and result.intent == "stop"):
+            if suppress or (result and result.intent == "stop"):
+                row.draft = {}
                 outcome, subject = "suppressed", "opt_out"
                 contact.stopped = True
                 row.stage = "stopped"
                 if stop:
                     self._optout(db, row)
                 else:
+                    if recipient:
+                        subject = "wrong_recipient"
                     row.stage = "optout_review"
                 msg = None
             elif stage not in ACTIVE:
@@ -488,7 +509,7 @@ class ConversationService:
                 outcome = "conversation_closed"
                 row.stage, row.draft = "closed", {}
                 msg = say("close", row.language)
-            elif stage == "confirm" and clean in YES:
+            elif stage == "confirm" and consent:
                 subject = row.draft["action"]
                 msg = self._submit(db, row, policy, serviceable)
                 outcome = "customer_confirmed" if row.stage == "submitted" else "recheck_required"
@@ -496,7 +517,7 @@ class ConversationService:
                 outcome, subject = "declined", row.draft["action"]
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
-            elif (result is None or ambiguous) and clean not in YES | NO:
+            elif (result is None or ambiguous) and not consent and clean not in NO:
                 if stage in {"slot", "line", "landmark", "pin"}:
                     msg = say(stage, row.language)
                 elif row.draft.get("clarified"):
@@ -504,7 +525,10 @@ class ConversationService:
                     msg = say("handoff", row.language)
                 else:
                     # Invalidate stale confirmation, but allow a clear follow-up.
-                    row.stage, row.draft = "open", {"clarified": True}
+                    row.stage = "open"
+                    row.draft = {k: v for k, v in row.draft.items() if k != "expires"} | {
+                        "clarified": True
+                    }
                     msg = say("help", row.language)
                 outcome = (
                     "desk_handoff"
@@ -616,9 +640,13 @@ class ConversationService:
             return say(row.stage, lang)
         return say("help", lang)
 
-    @staticmethod
-    def _confirm(row: Conversation) -> str:
+    def _confirm(self, row: Conversation) -> str:
         row.stage = "confirm"
+        row.draft = {**row.draft, "expires": (self.clock() + timedelta(minutes=30)).timestamp()}
+        return self._summary(row)
+
+    @staticmethod
+    def _summary(row: Conversation) -> str:
         draft = row.draft
         summary = say(draft["action"], row.language)
         if draft["action"] == "reattempt":
@@ -635,6 +663,12 @@ class ConversationService:
         if not self.allows(policy, row.reason, action):
             row.stage = "handoff"
             return say("handoff", row.language)
+        if draft.get("expires", 0) <= self.clock().timestamp():
+            if action == "reattempt" and not valid_day(draft["day"], self._today()):
+                row.stage, row.draft = "slot", {"action": action}
+                return say("slot", row.language)
+            row.stage, row.draft = "open", {}
+            return say("help", row.language)
         if action == "reattempt":
             if not valid_day(draft["day"], self._today()):
                 row.stage, row.draft = "slot", {"action": action}
