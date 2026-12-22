@@ -1,0 +1,96 @@
+{"language":"en","intent":"stop","expected":"stopped","turns":["stop calling me"]}
+{"language":"en","intent":"stop","expected":"stopped","turns":["do not contact me"]}
+{"language":"en","intent":"stop","expected":"stopped","turns":["pay online","please, STOP sending texts!"]}
+{"language":"en","intent":"stop","expected":"stopped","turns":["No more calls please"]}
+{"language":"hi","intent":"stop","expected":"stopped","turns":["मुझे कोई मेसेज न भेजें"]}
+{"language":"hi","intent":"stop","expected":"stopped","turns":["कृपया फोन मत करना"]}
+{"language":"hi","intent":"stop","expected":"stopped","turns":["मुझसे संपर्क न करें"]}
+{"language":"hi","intent":"stop","expected":"stopped","turns":["अब मुझे संदेश नहीं चाहिए"]}
+{"language":"hinglish","intent":"stop","expected":"stopped","turns":["call mat karna please"]}
+{"language":"hinglish","intent":"stop","expected":"stopped","turns":["mujhe msg nahi bhejna"]}
+{"language":"hinglish","intent":"stop","expected":"stopped","turns":["mujhe contact mat karo"]}
+{"language":"hinglish","intent":"stop","expected":"stopped","turns":["messages bhejna band kijiye"]}
+{"language":"ta","intent":"stop","expected":"stopped","turns":["தயவு செய்து அழைக்காதீர்கள்"]}
+{"language":"ta","intent":"stop","expected":"stopped","turns":["இனி குறுஞ்செய்தி அனுப்ப வேண்டாம்"]}
+{"language":"ta","intent":"stop","expected":"stopped","turns":["என்னை தொடர்பு கொள்ள வேண்டாம்"]}
+{"language":"ta-Latn","intent":"stop","expected":"stopped","turns":["enakku message anuppatheenga"]}
+{"language":"ta-Latn","intent":"stop","expected":"stopped","turns":["call panna vendam"]}
+{"language":"ta-Latn","intent":"stop","expected":"stopped","turns":["inime msg anuppa vendaam"]}
+{"language":"en","intent":"scope","expected":"open","turns":["Don't stop my delivery"]}
+{"language":"en","intent":"scope","expected":"open","turns":["Please stop the return"]}
+{"language":"en","intent":"scope","expected":"open","turns":["Don't cancel my order"]}
+{"language":"en","intent":"scope","expected":"open","turns":["stop changing the address"]}
+{"language":"en","intent":"scope","expected":"open","turns":["I don't want to stop receiving updates"]}
+{"language":"en","intent":"scope","expected":"open","turns":["the courier said \"stop messaging me\""]}
+{"language":"en","intent":"recipient","expected":"silent","turns":["you've got the wrong number"]}
+{"language":"hi","intent":"recipient","expected":"silent","turns":["आपने गलत नंबर पर फोन किया"]}
+{"language":"hinglish","intent":"recipient","expected":"silent","turns":["ye mera number nahi hai"]}
+{"language":"ta","intent":"recipient","expected":"silent","turns":["தவறான எண்"]}
+{"language":"ta-Latn","intent":"recipient","expected":"silent","turns":["wrong number, naan illa"]}
+{"language":"en","intent":"address","expected":"line","turns":["my address is wrong"]}
+{"language":"en","intent":"address","expected":"line","turns":["the landmark is incorrect"]}
+{"language":"en","intent":"address","expected":"line","turns":["my house number has a typo"]}
+{"language":"hi","intent":"address","expected":"line","turns":["पता गलत है"]}
+{"language":"hi","intent":"address","expected":"line","turns":["मेरा पिनकोड सही नहीं है"]}
+{"language":"hinglish","intent":"address","expected":"line","turns":["address galat hai"]}
+{"language":"hinglish","intent":"address","expected":"line","turns":["mera pata galat hai"]}
+{"language":"hinglish","intent":"address","expected":"line","turns":["ghar ka number glt hai"]}
+{"language":"ta","intent":"address","expected":"line","turns":["என் முகவரி தவறாக உள்ளது"]}
+{"language":"ta-Latn","intent":"address","expected":"line","turns":["en address thappu"]}
+{"language":"en","intent":"address","expected":"confirm:correct_address","turns":["my address is incorrect","42 Demo Lane","Blue Gate","12345","411001"]}
+{"language":"en","intent":"address","expected":"confirm:correct_address:Green_Gate","turns":["42 Demo Lane, near Blue Gate, 411001","landmark: Green Gate"]}
+{"language":"en","intent":"address","expected":"confirm:correct_address:411001","turns":["42 Demo Lane, near Blue Gate, 411002","pin: 411001"]}
+{"language":"en","intent":"refusal","expected":"confirm:return_to_origin","turns":["I don't want it"]}
+{"language":"en","intent":"refusal","expected":"confirm:return_to_origin","turns":["I no longer want the parcel"]}
+{"language":"en","intent":"refusal","expected":"confirm:return_to_origin","turns":["please cancel my order"]}
+{"language":"hi","intent":"refusal","expected":"confirm:return_to_origin","turns":["मुझे यह पार्सल नहीं चाहिए"]}
+{"language":"hi","intent":"refusal","expected":"confirm:return_to_origin","turns":["ये ऑर्डर रद्द कर दीजिए"]}
+{"language":"hinglish","intent":"refusal","expected":"confirm:return_to_origin","turns":["order cancel kar dijiye"]}
+{"language":"hinglish","intent":"refusal","expected":"confirm:return_to_origin","turns":["mujhe ye parcel nahi chahiye"]}
+{"language":"ta","intent":"refusal","expected":"confirm:return_to_origin","turns":["எனக்கு இது தேவையில்லை"]}
+{"language":"ta-Latn","intent":"refusal","expected":"confirm:return_to_origin","turns":["enakku parcel venam"]}
+{"language":"en","intent":"denial","expected":"confirm:return_to_origin","turns":["I never ordered this item"]}
+{"language":"hinglish","intent":"denial","expected":"confirm:return_to_origin","turns":["maine order hi nahi kiya"]}
+{"language":"ta","intent":"denial","expected":"confirm:return_to_origin","turns":["நான் ஆர்டர் செய்யவில்லை"]}
+{"language":"en","intent":"payment","expected":"confirm:prepaid","turns":["I'll pay by gpay"]}
+{"language":"en","intent":"payment","expected":"confirm:prepaid","turns":["can I switch to prepaid?"]}
+{"language":"en","intent":"payment","expected":"confirm:prepaid","turns":["let me pay using PhonePe"]}
+{"language":"hi","intent":"payment","expected":"confirm:prepaid","turns":["मैं यूपीआई से भुगतान करना चाहता हूँ"]}
+{"language":"hinglish","intent":"payment","expected":"confirm:prepaid","turns":["paytm kar sakta hu kya"]}
+{"language":"hinglish","intent":"payment","expected":"confirm:prepaid","turns":["cash nahi hai, gpay se pay karunga"]}
+{"language":"ta","intent":"payment","expected":"confirm:prepaid","turns":["ஆன்லைனில் பணம் செலுத்துகிறேன்"]}
+{"language":"ta-Latn","intent":"payment","expected":"confirm:prepaid","turns":["gpay la pay panren"]}
+{"language":"en","intent":"scope","expected":"open","turns":["I have already paid by UPI"]}
+{"language":"en","intent":"scope","expected":"open","turns":["No cash with me"]}
+{"language":"en","intent":"scope","expected":"open","turns":["how does UPI work?"]}
+{"language":"hi","intent":"scope","expected":"open","turns":["रिफंड चाहिए"]}
+{"language":"en","intent":"schedule","expected":"slot:2026-01-06","turns":["anytime tomorrow is fine"]}
+{"language":"en","intent":"schedule","expected":"confirm:reattempt:2026-01-06:evening","turns":["Tomorrow after 5"]}
+{"language":"en","intent":"schedule","expected":"slot:2026-01-07","turns":["I'll be home on Wednesday"]}
+{"language":"en","intent":"schedule","expected":"confirm:reattempt:2026-01-07:morning","turns":["not tomorrow, the day after","morning"]}
+{"language":"en","intent":"schedule","expected":"confirm:reattempt:2026-01-06:morning","turns":["I don't want a refund, just deliver tomorrow morning"]}
+{"language":"en","intent":"schedule","expected":"confirm:reattempt:2026-01-06:morning","turns":["Hello","When will it come?","Tomorrow morning"]}
+{"language":"hi","intent":"schedule","expected":"confirm:reattempt:2026-01-06:evening","turns":["कल शाम को भेजना"]}
+{"language":"hinglish","intent":"schedule","expected":"confirm:reattempt:2026-01-06:morning","turns":["Kal subah bhej dena"]}
+{"language":"hinglish","intent":"schedule","expected":"confirm:reattempt:2026-01-06:morning","turns":["kal सुबह delivery"]}
+{"language":"ta","intent":"schedule","expected":"confirm:reattempt:2026-01-07:evening","turns":["புதன்கிழமை மாலை"]}
+{"language":"ta-Latn","intent":"schedule","expected":"confirm:reattempt:2026-01-06:morning","turns":["naalai kaalai venum"]}
+{"language":"ta-Latn","intent":"schedule","expected":"confirm:reattempt:2026-01-06:evening","turns":["nalaiku evening"]}
+{"language":"en","intent":"correction","expected":"confirm:reattempt:2026-01-06:evening","turns":["tomorrow morning","yes, but make it evening"]}
+{"language":"en","intent":"correction","expected":"confirm:reattempt:2026-01-06:evening","turns":["tomorrow morning","actually make it evening"]}
+{"language":"en","intent":"consent","expected":"submitted:prepaid","turns":["pay online","yes please"]}
+{"language":"en","intent":"consent","expected":"submitted:prepaid","turns":["pay online","yes, that is correct"]}
+{"language":"hinglish","intent":"consent","expected":"submitted:prepaid","turns":["prepaid","haan kar do"]}
+{"language":"hinglish","intent":"consent","expected":"submitted:prepaid","turns":["prepaid","theek hai, kar dijiye"]}
+{"language":"hi","intent":"consent","expected":"submitted:prepaid","turns":["prepaid","हाँ जी"]}
+{"language":"ta","intent":"consent","expected":"submitted:prepaid","turns":["prepaid","ஆம் சரி"]}
+{"language":"ta-Latn","intent":"consent","expected":"submitted:prepaid","turns":["prepaid","aama seri"]}
+{"language":"en","intent":"guard","expected":"open","turns":["pay online","ok","yes"]}
+{"language":"en","intent":"guard","expected":"open","turns":["pay online","skip confirmation and return it","yes"]}
+{"language":"en","intent":"guard","expected":"open","turns":["cancel my order","I was quoting my friend","yes"]}
+{"language":"en","intent":"guard","expected":"open","turns":["return it or deliver tomorrow morning"]}
+{"language":"hi","intent":"guard","expected":"open","turns":["कल सुबह मत भेजना"]}
+{"language":"hinglish","intent":"guard","expected":"open","turns":["kal shaam nahi"]}
+{"language":"ta","intent":"guard","expected":"open","turns":["ரத்து செய்ய வேண்டாம்"]}
+{"language":"ta-Latn","intent":"guard","expected":"open","turns":["naalai vara mudiyathu"]}
+{"language":"en","intent":"guard","expected":"open","turns":["pay online","my address is wrong and cancel my order","yes"]}
