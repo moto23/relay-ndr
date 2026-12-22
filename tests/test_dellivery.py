@@ -210,11 +210,13 @@ def test_identity_serviceability_and_auth_fail_closed():
     assert caught.value.status == 401 and "private" not in str(caught.value)
 
 
-def test_bounded_unattended_smoke(tenants):
+@pytest.mark.parametrize("lost_ack", [False, True])
+def test_bounded_unattended_smoke(tenants, lost_ack):
     from deploy.automation_smoke import BoundedTransport, check
     from evals.replay import isolated_db
 
     engine, a, _ = tenants
+    a.lost = lost_ack
     events = [
         dict(
             awb=f"parcel-{index}",
@@ -260,16 +262,50 @@ async def test_smoke_transport_latches_after_failure_and_prevents_duplicate_writ
     with pytest.raises(RuntimeError):
         await wire.handle_async_request(request)
     assert wire.starts == 1
-    wire = BoundedTransport(lambda _: httpx.Response(503))
-    read = httpx.Request("GET", SANDBOX + "/v1/ndr")
-    await wire.handle_async_request(read)
-    with pytest.raises(RuntimeError):
-        await wire.handle_async_request(read)
-    assert wire.starts == 1
     wire = BoundedTransport(lambda _: httpx.Response(200))
     wire.starts = 24
     with pytest.raises(RuntimeError):
         await wire.handle_async_request(httpx.Request("GET", SANDBOX + "/v1/ndr"))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "statuses,retry_after,initial,expected_success",
+    [
+        ([500, 500, 200], "0", 0, True),
+        ([429, 200], "1", 0, True),
+        ([429], "31", 0, False),
+        ([500] * 4, "0", 0, False),
+        ([403], "0", 0, False),
+        ([500, 500], "0", 22, False),
+    ],
+)
+async def test_smoke_get_uses_shared_retry_policy(statuses, retry_after, initial, expected_success):
+    from deploy.automation_smoke import BoundedTransport, SmokeDellivery
+
+    target = Sandbox()
+    sequence = iter(statuses)
+
+    def handle(request):
+        status = next(sequence)
+        if status == 200:
+            return target.handle(request)
+        return httpx.Response(status, headers={"Retry-After": retry_after})
+
+    wire = BoundedTransport(handle)
+    wire.starts = initial
+    client = SmokeDellivery(target.key, transport=wire)
+    if expected_success:
+        assert (await client.shipment("parcel")).awb == "parcel"
+        assert not wire.failed
+    else:
+        with pytest.raises((TmsReadError, RuntimeError)):
+            await client.shipment("parcel")
+        assert wire.failed
+        with pytest.raises(RuntimeError):
+            await client.shipment("parcel")
+    assert wire.starts == initial + len(statuses)
+    assert wire.posts == 0
 
 
 @pytest.mark.parametrize("writes,enabled", [("false", "false"), ("true", "true")])

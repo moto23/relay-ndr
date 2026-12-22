@@ -3,7 +3,7 @@
 ## Phase 7B.4 release gates
 
 1. Both hosted jobs passed on the implementation checkpoint and the first evidence commit. Verify subsequent release commits on their pushed SHA.
-2. Obtain the client brand matrix. The authorized sandbox run stopped at the first candidate lookup with HTTP 500. The retained ledger has no operations. Any further [bounded sandbox rehearsal](DEPLOYMENT.md#bounded-unattended-verification) requires a new authorization.
+2. Obtain the client brand matrix. The fresh authorized sandbox run recovered from transient GET failures and verified both operations. Any further [bounded sandbox rehearsal](DEPLOYMENT.md#bounded-unattended-verification) requires a new authorization.
 3. Require separate authorization before any provider validation. Confirm hosted TLS, ingress restrictions, recovery and reviewer access on the approved target before advertising availability.
 
 ## P0 · Discovery and contracts

@@ -2,9 +2,21 @@
 
 ## Phase 7B.5 · Hosted CI and sandbox verification
 
-**Authorized live sandbox run · 2026-12-22.** Ran the bounded runner once from `6a3bec5` using the existing isolated tenant and fresh PostgreSQL ledger. The open-feed GET returned 200 and committed 50 event identities. The first candidate event lookup during conversation preparation returned HTTP 500. The transport latched closed. Wire counts were two GETs and zero POSTs against limits of 24 requests and two mutations. The cause of the upstream error is unknown.
+### Retry fix and authorized verification · 2026-12-22
 
-A local count after the stop found 50 events, zero conversations, zero chat turns, zero write operations and zero audit entries. Reminder, handoff, STOP, duplicate suppression and operation-specific read-back were therefore unreached live. Their fixture results below remain separate. The stopped local container retains the ledger on volume `relay_7b5_live_ledger`. The one-run authorization was consumed. No additional sandbox request, tenant creation, inference or deployment followed.
+The original transport blocked subsequent requests on the first HTTP error, before the shared client could retry a transient GET. The runner now lets the shared client apply exponential backoff, jitter, Retry-After and deadlines for up to four total attempts per GET. Each attempt counts toward 24. The runner consumes a single-use POST permission before each dispatch and lets the ledger reconcile ambiguous outcomes through read-back.
+
+**Local regression.** `ruff check .` and `ruff format --check .` passed. The initial extended-cooldown test exposed a second read entering the rate limiter after a terminal failure. The runner now checks for that failure before entering the client. With PostgreSQL 17 and `RELAY_TEST_POSTGRES=true`, `python -m pytest -q --tb=short -p no:cacheprovider --basetemp <fresh-directory>` passed all 171 tests. Fixtures exercised 500 recovery, exhausted retries, 429 cooldowns, permanent denial, the request cap, duplicate POST blocking and lost acknowledgements.
+
+**Live synthetic sandbox.** After those checks, one fresh authorized run on the existing tenant used 19 of 24 wire requests. Of 17 GETs, 15 returned 200 and two returned 500. Retries recovered. Both permitted POSTs returned 200. The runner verified the opt-out flag and timeline event on one shipment and the scheduled status, date, slot and timeline event on a different shipment. The service clock advanced locally to exercise reminder and escalation deadlines. The check used synthetic turns and disabled inference.
+
+**Ledger verification.** A read-only check of `relay_smoke_7b5_retry` confirmed 50 ingested events from one source, three conversations, two distinct operation keys and zero unresolved claims or operations. Both operations matched their conversation, source, NDR and shipment. Each audit trail recorded intent, dispatch, acknowledgement, read-back and verification with one write and one check. Two submissions of the same confirmation ID produced one stored confirmation and one reattempt. STOP and the subsequent message were silent, and the contact was suppressed. The unanswered case had only the opening and one reminder before handoff. The stopped local PostgreSQL container retains volume `relay_7b5_retry_ledger`. This run used the full mutation authorization.
+
+### Initial sandbox attempt and hosted CI
+
+**Initial authorized live sandbox run · 2026-12-22.** Ran the bounded runner once from `6a3bec5` using the existing isolated tenant and fresh PostgreSQL ledger. The open-feed GET returned 200 and committed 50 event identities. The first candidate event lookup during conversation preparation returned HTTP 500. The transport latched closed. Wire counts were two GETs and zero POSTs against limits of 24 requests and two mutations. The cause of the upstream error is unknown.
+
+A local count after the stop found 50 events, zero conversations, zero chat turns, zero write operations and zero audit entries. The stopped local container retains that ledger on volume `relay_7b5_live_ledger`. The subsequent run above received separate authorization.
 
 Pushed `c4ac90a` to main after checking the empty index, clean tracked tree and 27 outgoing files for configured credentials and common key signatures. The scan found zero matches. Existing untracked tooling stayed outside the commit.
 

@@ -10,8 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from relay_ndr.core.config import Settings
+from relay_ndr.domain.recovery import WriteOutcome
 from relay_ndr.integrations.dellivery import IST, SANDBOX, Dellivery
 from relay_ndr.integrations.recovery_agent import DisabledAgent
+from relay_ndr.integrations.tms import TmsReadError
 from relay_ndr.persistence.chat import Conversation
 from relay_ndr.persistence.database import create_db_engine
 from relay_ndr.persistence.ledger import LedgerEntry
@@ -27,21 +29,25 @@ def require(condition: bool) -> None:
 
 
 class BoundedTransport(httpx.AsyncBaseTransport):
-    """Count at the wire boundary, including retries. Latch closed on any HTTP failure."""
+    """Count every wire attempt and consume each mutation permission before sending."""
 
     def __init__(self, fixture=None):
         self.fixture = fixture
         self.starts = 0
+        self.posts = 0
         self.allowed = set()
         self.failed = False
 
     async def handle_async_request(self, request):
-        require(not self.failed)
-        self.failed = True
-        require(self.starts < 24 and str(request.url).startswith(SANDBOX + "/v1/"))
+        if self.failed or self.starts >= 24 or not str(request.url).startswith(SANDBOX + "/v1/"):
+            self.failed = True
+            raise RuntimeError("Sandbox request blocked")
         if request.method != "GET":
-            require(request.method == "POST" and request.url.path in self.allowed)
+            if request.method != "POST" or request.url.path not in self.allowed or self.posts >= 2:
+                self.failed = True
+                raise RuntimeError("Sandbox mutation blocked")
             self.allowed.remove(request.url.path)
+            self.posts += 1
         self.starts += 1
         if self.fixture:
             response = self.fixture(request)
@@ -49,12 +55,29 @@ class BoundedTransport(httpx.AsyncBaseTransport):
             async with httpx.AsyncHTTPTransport(trust_env=False) as transport:
                 response = await transport.handle_async_request(request)
                 await response.aread()
-        self.failed = not response.is_success
         return response
 
 
+class SmokeDellivery(Dellivery):
+    """Stop the rehearsal when the shared client has exhausted its read policy."""
+
+    async def _get(self, *args, **kwargs):
+        require(not self.transport.failed)
+        try:
+            return await super()._get(*args, **kwargs)
+        except TmsReadError:
+            self.transport.failed = True
+            raise
+
+    async def send(self, op, action, body):
+        outcome = await super().send(op, action, body)
+        if outcome in {WriteOutcome.DEFINITELY_REJECTED, WriteOutcome.RETRYABLE_NOT_APPLIED}:
+            self.transport.failed = True
+        return outcome
+
+
 def check(engine, key, wire: BoundedTransport) -> int:
-    client = Dellivery(key, transport=wire)
+    client = SmokeDellivery(key, transport=wire)
     with Session(engine) as db:
         require(db.scalar(select(NdrEvent.ndr_id).limit(1)) is None)
     now = datetime.now(UTC)

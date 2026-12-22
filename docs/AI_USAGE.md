@@ -2,6 +2,8 @@
 
 ## Phase 7B.5
 
+Codex corrected premature failure handling and added controlled retry, rate-limit and lost-acknowledgement tests. After 171 local tests passed, Codex used separate authorization for one fresh synthetic sandbox run. A read-only ledger check confirmed both writes and the audit sequence. The run used an advanced service clock. Human review of the results remains pending.
+
 With subsequent explicit approval, Codex executed one bounded sandbox run, counted HTTP methods and status codes, and checked aggregate local ledger counts after the stop. No response bodies, credentials or shipment identifiers are included in the evidence. The upstream 500 prevented live workflow verification beyond ingestion.
 
 Codex checked outgoing scope and secret signatures, pushed the authorized checkpoint and verified both hosted jobs and the backend test count. Codex inspected the unattended verification runner and requested bounded authorization. GitHub ran the tests with fixture TMS responses.
