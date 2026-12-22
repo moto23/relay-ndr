@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Release-default multilingual remediation
+
+Codex grouped opening-stage misses by language and intent using local aggregate diagnostics. It updated shared deterministic interpretation and clarification, wrote independent multilingual regression cases and updated the reviewer summary. Automated checks compared the new test prompts to the supplied turns locally and replayed the pilot with simulated carrier operations and inference off. No provider was called. Human review of language nuance and performance on fresh conversations remains open.
+
 ## Final pre-deployment audit
 
 Codex verified the supplied archive locally, introduced an explicit provider-disabled evaluator replay and compared it to the fixture classifier. The audit found missing operator replies and a stale three-case release smoke. Codex added localized operator-selected messages, audit attribution, a median duration and an aggregate reviewer disclosure. Tests used synthetic browser speech, a fixture carrier and local PostgreSQL. No new model or live carrier evaluation was performed. Human review of localized copy and device speech remains open.

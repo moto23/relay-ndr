@@ -289,11 +289,13 @@ export function CommandCenterPage() {
                   <tr><th>Offline run</th><th>Action</th><th>Exact</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td className="py-2">Evaluator, AI off</td><td>257</td><td>242</td></tr>
+                  <tr><td className="py-2">Evaluator, AI off</td><td>300</td><td>285</td></tr>
+                  <tr><td className="pb-2">Previously, AI off</td><td>257</td><td>242</td></tr>
                   <tr><td>Fixture classifier</td><td>300</td><td>285</td></tr>
                 </tbody>
               </table>
-              <p>Both runs suppressed replies after STOP. This accounts for 15 exact mismatches per run.</p>
+              <p>The evaluator now matches 43 more actions. All 15 remaining exact differences
+                come from staying silent after STOP.</p>
               <p>20 of 20 adversarial checks passed with the fixture classifier.</p>
               <p>Earlier hybrid sample · ₹0.00328 estimated inference per verified recovery at ₹85/USD.
                 Seven simulated recoveries. Hosting and operations excluded.</p>

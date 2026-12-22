@@ -6,12 +6,40 @@ The pinned v1.1 SHA-256 is `29a1c5287bb14d4022de9d16c6a749442c14733f60bb28daef99
 
 | Monday 2026-01-05 IST, v1.1 | Action matches | Exact matches | Verified recoveries | External starts |
 | --- | ---: | ---: | ---: | ---: |
-| Release evaluator defaults with inference disabled | 257/300 (85.67%) | 242/300 (80.67%) | 180 | 0 |
+| Release defaults, inference disabled, before (08a5ed8) | 257/300 (85.67%) | 242/300 (80.67%) | 180 | 0 |
+| Release defaults, inference disabled, current | 300/300 (100%) | 285/300 (95%) | 183 | 0 |
 | Controlled classifier | 300/300 (100%) | 285/300 (95%) | 183 | 0 |
 
-Both runs used the shared workflow with isolated PostgreSQL, a simulated carrier, a controlled pincode lookup and an advanced clock. The offline evaluator mode forces the deployed evaluator's disabled-inference branch, selects the configured brand snapshot through the production resolver and uses both 30-minute timers. It exercises deterministic interpretation, clarification and handoff. A provider-enabled production run would also classify ambiguous turns, subject to separate authorization, budget and cooldown. Its full-archive accuracy is unknown. The controlled classifier supplies deterministic interpretations for ambiguous messages and uses the fixture policy and one-minute timers. Reviewer sessions use their own synthetic classifier.
+All rows used the shared workflow with isolated PostgreSQL, a simulated carrier, a controlled pincode lookup and an advanced clock. The offline evaluator mode forces the deployed evaluator's disabled-inference branch, selects the configured brand snapshot through the production resolver and uses both 30-minute timers. It exercises deterministic interpretation, clarification and handoff. A provider-enabled production run would also classify ambiguous turns, subject to separate authorization, budget and cooldown. Its full-archive accuracy is unknown. The controlled classifier supplies deterministic interpretations for ambiguous messages and uses the fixture policy and one-minute timers. Reviewer sessions use their own synthetic classifier.
 
-The disabled-inference replay redirected 43 cases where the expected outcome was return to origin (26), polite closure (14) or prepaid (3). Ambiguous turns can reach clarification or handoff when inference is unavailable. This is the largest measured gap. Both configurations also suppressed the 15 STOP acknowledgements expected by gold. Neither produced an unguarded write or a post-STOP reply. The evaluator checked 180 confirmations and 15 suppressions. All 69 Hindi and 49 Tamil openings used native script, as did all 57 Hindi and 44 Tamil conversations with replies. The adversarial fixture passed 20/20, with eight suppression checks and zero provider attempts.
+### Where the 43 action misses occurred
+
+Every miss at `08a5ed8` started in the open stage. With no local match and external inference disabled, the workflow asked for clarification. The 29 customers requesting a return or payment then affirmed without an active proposal. The workflow correctly declined to treat that reply as consent. The remaining 14 exchanges ended after one customer message.
+
+| Language | RTO missed | Closure missed | Prepaid missed | Actions before | Actions now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English | 9 | 1 | 0 | 84/94 | 94/94 |
+| Hindi | 8 | 6 | 0 | 55/69 | 69/69 |
+| Hinglish | 4 | 7 | 0 | 77/88 | 88/88 |
+| Tamil | 5 | 0 | 3 | 41/49 | 49/49 |
+
+- **Refusal.** Exact whole-turn matches missed order denials combined with cancellation, emphatic word order and unwanted parcels followed by return instructions. All 26 occurred after a customer-refused event. The local interpreter separates the denial from any remaining negation of cancellation. Repeating the request restates the proposal. Only a fresh affirmative at confirmation can authorize RTO.
+- **Polite closure.** The narrow insult list missed directed dismissals and abuse across eight customer-refused and six unreachable cases. The workflow closes politely with support contact and no operation. Reported insults and negated language can trigger clarification. Explicit STOP takes precedence.
+- **Prepaid.** Three Tamil COD requests combined a statement about lacking cash with a separate online payment question. The interpreter scopes the negative to the circumstance and checks the requested payment separately. The COD reason, brand authorization and confirmation remain mandatory.
+
+Ambiguous local dispositions clear pending consent, allow a fresh request and hand off on repeated ambiguity. Slot and address collection retain their own prompts. The shared workflow has no access to archive IDs or gold labels. Independent synthetic PostgreSQL tests cover new paraphrases in four languages, conflicting and negated requests, quoted abuse, attempted instructions, repeated requests, STOP, policy denial and duplicate delivery IDs. None of the 34 new parameterized messages matched a normalized customer turn in the official archive. These are development regressions. The pilot informed the changes, so this replay cannot estimate accuracy on unseen production traffic.
+
+The final Monday evaluator checked 209 confirmations and 15 suppressions. It recorded **zero unguarded writes and zero post-STOP replies**. All 15 remaining exact differences are expected acknowledgements suppressed by immediate STOP. Hindi and Tamil script coverage stayed at 69/69 and 49/49 openings and 57/57 and 44/44 conversations with replies. Saturday 2026-01-10 IST matched 253 actions and 238 exact, with 47 Sunday rejections and the same 15 STOP differences. Both runs used fixture read-back. The adversarial set passed 20/20 with each configuration, including eight suppression checks apiece. The controlled synthetic set passed 12/12. Returns and opt-outs do not count as rescues, so 43 corrected actions added three verified recoveries.
+
+### Inference controls and proposed live validation
+
+Release Compose defaults disable both routes with zero starts. The local review settings contained no provider limit overrides. The running local review evaluator was at migration `0005_frontend_access`, before the inference ledger. Its cumulative usage could not be established from that database. No provider quota endpoint was queried. The current admission and failover checks ran on migrated PostgreSQL with mock transports.
+
+- Each route needs a dedicated credential, explicit enablement and a positive cumulative ceiling (up to 100 starts per provider). The global ceiling is 0–200, defaulting to the sum of enabled budgets. Every reservation counts across restarts, including failed or interrupted attempts. A blocked global budget or unavailable accounting stops both routes.
+- Minimum spacing is 16 seconds per provider. A nonvalidated attempt imposes at least 60 seconds from reservation and longer Retry-After deadlines persist. Only eligible quota, timeout, transient or provider-local limits can reach the independently approved secondary route. Permanent failures and invalid output do not trigger fallback. See [release controls](DEPLOYMENT.md).
+- **Proposal only, pending separate approval.** Use the current evaluator on an isolated fixture database with reconciled counters and verified remaining quotas. Allow at most four additional Groq starts and two additional OpenRouter starts, six total, subject to any lower existing caps. Use masked synthetic ambiguous turns across the four languages, one at a time, spaced at least 16 seconds apart. Use the pinned GPT-OSS-20B model, 256 output-token maximum and the existing DeepInfra BF16 restrictions. Keep the secondary disabled until four validated primary starts. Then enable the approved secondary with the primary at its cap to exercise failover without inducing a provider error. Stop on any unexpected response, rate limit, accounting discrepancy, unsafe behavior or unverified read-back. Disable both routes after the run. No retry loop, customer contact, live carrier, official inputs or new tenants. Recheck price and a separately approved spend cap before starting. Request counts alone cannot guarantee a monetary ceiling.
+
+### Reproduction
 
 Reproduce with the checksum-verified archive on disposable PostgreSQL. Use the pilot default policy for the published comparison. The offline flag is mutually exclusive with provider selection.
 
@@ -19,12 +47,14 @@ Reproduce with the checksum-verified archive on disposable PostgreSQL. Use the p
 python -m evals.replay inputs/dellivery_pack_v1.1.zip --validate-only
 python -m evals.replay inputs/dellivery_pack_v1.1.zip --offline-evaluator --as-of 2026-01-05
 python -m evals.replay inputs/dellivery_pack_v1.1.zip --as-of 2026-01-05
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --offline-evaluator --as-of 2026-01-10
 python -m evals.replay evals/adversarial.jsonl
+python -m evals.replay evals/adversarial.jsonl --offline-evaluator --as-of 2026-01-05
 ```
 
 ### INR per verified recovery
 
-Using an illustrative conversion of **₹85 per US dollar**, the prior 16-case hybrid sample cost an estimated **₹0.00328 in inference per fixture-verified recovery** (US$0.00026997 × 85 ÷ 7). Its three Groq starts served a mix of deterministic and model-assisted turns. Two separate OpenRouter diagnostics had no recovery denominator and are excluded. Both new offline runs incurred ₹0 external inference charges. The pilot's total cost per verified recovery remains unmeasured. It requires inference, hosting, database, channel, monitoring and operator costs over the same period divided by verified recoveries. The ₹10 finance threshold cannot be assessed from inference alone.
+Using an illustrative conversion of **₹85 per US dollar**, the prior 16-case hybrid sample cost an estimated **₹0.00328 in inference per fixture-verified recovery** (US$0.00026997 × 85 ÷ 7). Its three Groq starts served a mix of deterministic and model-assisted turns. Two separate OpenRouter diagnostics had no recovery denominator and are excluded. The offline runs incurred ₹0 external inference charges. The pilot's total cost per verified recovery remains unmeasured. It requires inference, hosting, database, channel, monitoring and operator costs over the same period divided by verified recoveries. The ₹10 finance threshold cannot be assessed from inference alone.
 
 ## Phase 7B.4 regression
 
@@ -81,7 +111,7 @@ All 11 labeled malformed pins were rejected before correction. A separate Postgr
 
 The Saturday anchor produced **253/300 action matches (84.3%)** and **238/300 exact matches (79.3%)**. All 47 additional mismatches were Sunday targets blocked by policy. The other 50 re-attempts verified. Gold offsets were preserved. A targeted test also sets the clock to Saturday UTC and Sunday IST to verify the local day boundary.
 
-There were **183 fixture-verified recoveries** on the Monday anchor across re-attempt, address and prepaid. Zero requests, metered tokens and provider cost on the offline run give US$0 per fixture-verified recovery under that test setup. The report also counts the gold-exact subset for cost per gold-exact recovery. A payment-link request, address update or scheduled attempt does not establish payment settlement or delivery. RTO and STOP are excluded from the recovery cost denominator. The existing synthetic fixture passed 12/12 in a separate run. The measured Monday replay median was 386 ms and p95 was 1,192 ms per case on the local test database while checks shared the host.
+There were **183 fixture-verified recoveries** on the Monday anchor across re-attempt, address and prepaid. Zero requests, metered tokens and provider cost on the offline run give US$0 per fixture-verified recovery under that test setup. The report also counts the gold-exact subset for cost per gold-exact recovery. A payment-link request, address update or scheduled attempt does not establish payment settlement or delivery. RTO and STOP are excluded from the recovery cost denominator. The existing synthetic fixture passed 12/12 in a separate run. An earlier controlled Monday replay median was 386 ms and p95 was 1,192 ms per case on the local test database while checks shared the host.
 
 ## Live evidence
 

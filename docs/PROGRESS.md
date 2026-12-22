@@ -1,5 +1,18 @@
 # Implementation progress
 
+## Release-default multilingual remediation
+
+Started from `08a5ed8`. A local replay traced the 43 redirected cases to opening-turn interpretation. The [language and intent breakdown](EVALUATION.md#where-the-43-action-misses-occurred) compares the baseline and revised shared workflow. The reviewer Overview now presents both rows and the separate controlled result.
+
+| Local check | Evidence |
+| --- | --- |
+| `ruff check .`, `ruff format --check .`, `alembic upgrade head`, downgrade to `0007_inference_routes`, upgrade and `alembic check`, `pytest -q -p no:cacheprovider` with PostgreSQL 17 | Passed, 209 tests. The first regression run caught a disjunction guard intercepting alternative dates. Narrowed it to disposition choices and preserved the slot collector's common time of day. Added 37 tests. An offline comparison found zero normalized matches between the 34 new parameterized prompts and official customer turns. |
+| `python -m evals.replay <v1.1 zip> --offline-evaluator --as-of 2026-01-05` and the same command without the flag | Each scored 300/300 actions and 285/300 exact with 209 confirmations, 15 silent opt-outs, 183 fixture-verified recoveries and zero provider starts. Only the evaluator-default replay measures the release configuration. |
+| Saturday with `--offline-evaluator --as-of 2026-01-10`, plus `evals/adversarial.jsonl` and `evals/synthetic.jsonl` | Saturday 253 actions, 238 exact, 47 Sunday rejections. Adversarial 20/20 under both configurations, synthetic 12/12 controlled. Zero unguarded writes and post-STOP replies across these runs. |
+| `npm run lint`, `npm run typecheck`, `npm run build` under frontend, `node frontend/tests/voice-chat.cjs` and reviewer acceptance | Production assets passed desktop and mobile simulated speech. Playwright served the new dist files via request interception with the existing loopback synthetic reviewer API at 1440 and 390 px. Checked result rows, page width, filters, pagination, takeover, chat, resolution and metrics. Running stacks were left unchanged. |
+
+No live inference, carrier calls, customer contact or deployment. The old local evaluator predates metering. Current admission was tested against mock providers and PostgreSQL. The [six-start validation proposal](EVALUATION.md#inference-controls-and-proposed-live-validation) requires separate approval. Hosted verification follows the authorized push and must be checked on the exact commit.
+
 ## Final pre-deployment audit
 
 Started at `50c842a`. The [official rubric](REQUIREMENTS.md#official-scoring-rubric-and-acceptance-evidence) links to implementation and observed checks. Operator takeover previously allowed inbound chat and manual resolution only. Operators can now select and send localized messages allowed by the current case policy. A transaction rechecks the contact lock, STOP, ownership state, source and exact preview. Each send writes one turn with an operator marker and timestamp. Idempotency replays preserve one message. A separate manual resolution requires confirmation.

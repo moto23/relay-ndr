@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## Multilingual disposition proposals
+
+Keep refusal, payment and direct-abuse evidence in the shared domain interpreter. Treat negation of ordering separately from negation of cancellation. Preserve a separate confirmation turn for every shipment change. Repeated ambiguous dispositions go to operations after one clarification. Keep date alternatives and partially collected address fields in their existing collectors. Provider settings, masking and evaluator contracts remain unchanged.
+
 ## Phase 7B.4
 
 - Resolve exact brand names from authenticated TMS events against validated deployment settings. Snapshot policy on creation and preserve the pilot default for unconfigured brands.

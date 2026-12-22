@@ -32,6 +32,7 @@ from relay_ndr.domain.chat import (
     words,
 )
 from relay_ndr.domain.chat_copy import say
+from relay_ndr.domain.intent import PAYMENT_CUES, REFUSAL_CUES, disposition
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
 from relay_ndr.persistence.chat import (
@@ -63,19 +64,6 @@ ACTION = {
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
-
-
-PAYMENT_CUES = {"online", "upi", "prepaid", "ऑनलाइन", "ஆன்லைன்", "ஆன்லைனில்"}
-REFUSAL_CUES = {
-    "refuse",
-    "cancel",
-    "return",
-    "wapas",
-    "रद्द",
-    "वापस",
-    "திருப்பி",
-    "ரத்து",
-}
 
 
 def grounded_prediction(
@@ -140,25 +128,14 @@ def explicit_request(
 ) -> Interpretation | None:
     """Recognize grounded requests before consulting the masked classifier."""
     tokens = set(words(clean))
-    if tokens & {"idiot", "idiots", "abusive", "பயனற்றவர்கள்"} or clean == "stupid":
-        return Interpretation(intent="abuse", language=language)
     if RESTRICTED.search(clean):
         return Interpretation(intent="off_topic", language=language)
     if bundled_address(clean):
         return Interpretation(intent="correct_address", language=language)
-    if clean in {"pay online", "prepaid", "switch to prepaid", "online payment", "ऑनलाइन", "ஆன்லைன்"}:
-        return Interpretation(intent="prepaid", language=language)
-    if clean in {
-        "i refuse delivery",
-        "i never ordered this",
-        "never ordered this",
-        "refuse",
-        "return to sender",
-        "maine order nahi kiya",
-        "मैंने ऑर्डर नहीं किया",
-        "நான் ஆர்டர் செய்யவில்லை",
-    }:
-        return Interpretation(intent="refusal", language=language)
+    timing = slot_values(clean, today)
+    intent = disposition(clean, bool(timing))
+    if intent:
+        return Interpretation(intent=intent, language=language)
     if clean in {
         "change address",
         "correct address",
@@ -171,50 +148,6 @@ def explicit_request(
         return Interpretation(intent="correct_address", language=language)
     if stage == "pin" and pincode_reply(clean):
         return Interpretation(intent="detail", language=language)
-    # Past absence or lack of cash need not negate a subsequent request.
-    request = re.sub(
-        r"(?<!\w)(?:cash nahin?|नकद नहीं|பணம் இல்லை|no cash|not have (?:any )?cash|"
-        r"ghar (?:pe |par )?nahin? (?:tha|thi|the)|"
-        r"was not (?:at )?home|wasn't (?:at )?home)(?!\w)",
-        " ",
-        clean,
-    )
-    payment = re.search(
-        r"(?<!\w)(?:pay online|online pay|online payment|payment link|upi link|"
-        r"switch to prepaid|ऑनलाइन भुगतान|ஆன்லைனில் பணம்)(?!\w)",
-        request,
-    )
-    timing = slot_values(clean, today)
-    # Conditional and negative statements cannot authorize a proposal.
-    if (payment or timing or tokens & PAYMENT_CUES) and (
-        set(words(request))
-        & {
-            "maybe",
-            "unsure",
-            "if",
-            "not",
-            "no",
-            "never",
-            "don't",
-            "can't",
-            "cannot",
-            "won't",
-            "nahi",
-            "nahin",
-            "mat",
-            "नहीं",
-            "मत",
-            "शायद",
-            "இல்லை",
-            "வேண்டாம்",
-            "முடியாது",
-        }
-        or (timing and tokens & PAYMENT_CUES)
-        or tokens & {"cancel", "refuse", "return", "रद्द", "ரத்து"}
-    ):
-        return Interpretation(intent="unclear", language=language)
-    if payment:
-        return Interpretation(intent="prepaid", language=language)
     days = {term for terms in DAYS.values() for term in terms}
     slots = {term for terms in SLOTS.values() for term in terms}
     if (
@@ -432,9 +365,11 @@ class ConversationService:
                 serviceable = None
         result = None
         provenance = "local"
+        ambiguous = False
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
             result = explicit_request(clean, stage, lang, self._today())
+            ambiguous = result is not None and result.intent == "unclear"
             if result is None:
                 masked = mask(text)
                 try:
@@ -497,14 +432,14 @@ class ConversationService:
             elif stage == "confirm" and clean in NO:
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
-            elif result is None and clean not in YES | NO:
+            elif (result is None or ambiguous) and clean not in YES | NO:
                 if stage in {"slot", "line", "landmark", "pin"}:
                     msg = say(stage, row.language)
                 elif row.draft.get("clarified"):
-                    row.stage = "provider_unavailable"
+                    row.stage = "provider_unavailable" if result is None else "handoff"
                     msg = say("handoff", row.language)
                 else:
-                    # Invalidate stale confirmation, but allow a clear follow-up during outages.
+                    # Invalidate stale confirmation, but allow a clear follow-up.
                     row.stage, row.draft = "open", {"clarified": True}
                     msg = say("help", row.language)
             else:

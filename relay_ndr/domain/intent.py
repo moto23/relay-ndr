@@ -1,0 +1,140 @@
+"""Local evidence for disposition changes. No customer text leaves this module."""
+
+import re
+
+from relay_ndr.domain.chat import Intent, words
+
+PAYMENT_CUES = {"online", "upi", "prepaid", "ऑनलाइन", "ஆன்லைன்", "ஆன்லைனில்"}
+REFUSAL_CUES = {"refuse", "cancel", "return", "wapas", "रद्द", "वापस", "திருப்பி", "ரத்து"}
+
+
+# Match complete space-delimited terms. A Unicode regex word boundary can split
+# a Devanagari or Tamil word at a combining mark.
+def _terms(pattern: str) -> re.Pattern[str]:
+    return re.compile(r"(?<!\S)(?:" + pattern + r")(?!\S)")
+
+
+_INSULT = _terms(
+    r"idiots?|abusive|go to hell|you (?:are |people are )?(?:useless|stupid)|"
+    r"(?:tum|aap)(?: log)? (?:bekaar|bekar|pagal)|pagal ho|"
+    r"(?:तुम|आप)(?: लोग)? (?:बेकार|पागल)|பயனற்றவர்கள்|நீங்கள் முட்டாள்கள்"
+)
+_REPORTED = _terms(
+    r"said|called|quoted?|says|told|asked|example|means?|translate|reported|"
+    r"bola|kaha|कहा|बोला|சொன்னார்|என்றார்"
+)
+_UNCERTAIN = _terms(
+    r"maybe|perhaps|might|unsure|why|when|how|failed|broken|expired|unable|instead of|"
+    r"without|if|unless|whether|not|no|never|don't|dont|didn't|"
+    r"can't|cannot|won't|wouldn't|didnt|avoid|policy|status|already|paid|"
+    r"nahi|nahin|mat|agar|shayad|नहीं|नही|मत|शायद|अगर|यदि|न|"
+    r"இல்லை|வேண்டாம்|முடியாது|என்றால்|செய்யாதீர்கள்|அனுப்பாதீர்கள்|செலுத்திவிட்டேன்"
+)
+# A denial of ordering or wanting the parcel is itself refusal evidence.
+# Remove only that span before looking for a *second* negation of the action.
+_DENIAL = _terms(
+    r"i (?:did not|didn't|didnt) order|never ordered|"
+    r"(?:maine )?order (?:hi )?nahin? kiya|"
+    r"ऑर्डर (?:ही )?नहीं (?:किया|दिया|किया था)|"
+    r"ஆர்டர் செய்யவில்லை"
+)
+_UNWANTED = _terms(
+    r"i (?:do not|don't|dont) want (?:it|this|the (?:parcel|package|order))|"
+    r"nahin? chahiye|नहीं चाहिए|வேண்டாம்"
+)
+_RETURN = _terms(
+    r"(?:return|cancel) (?:it|this|that|(?:(?:my|the) )?(?:order|shipment|parcel|package))|"
+    r"return to (?:the )?sender|send (?:it|this|the parcel) back|"
+    r"(?:i )?refuse (?:this |the )?(?:delivery|parcel|package|order)|"
+    r"(?:cancel|wapas) (?:kar ?do|karo|kijiye|bhej ?do|bhejo)|"
+    r"(?:रद्द|वापस) (?:करें|करो|कर दो|कीजिए|कीजिये|भेजें|भेज दो|भेजिए)|"
+    r"ரத்து (?:செய்யவும்|செய்யுங்கள்)|திருப்பி (?:அனுப்பவும்|அனுப்புங்கள்)"
+)
+_PAYMENT = _terms(
+    r"pay (?:online|(?:by |via |using )?upi)|online pay|online payment|"
+    r"(?:payment|upi) link|(?:switch|convert)(?: it)? to prepaid|"
+    r"ऑनलाइन भुगतान|ऑनलाइन पेमेंट|यूपीआई से भुगतान|"
+    r"ஆன்லைனில் (?:பணம் )?(?:செலுத்தலாமா|செலுத்துகிறேன்|செலுத்த|கட்டலாமா|கட்டுகிறேன்)|ஆன்லைனில் பணம்"
+)
+_CIRCUMSTANCE = _terms(
+    r"cash nahin?|नकद नहीं|பணம் இல்லை|காசு இல்லை|ரொக்கம் இல்லை|கேஷ் இல்லை|no cash|not have (?:any )?cash|"
+    r"ghar (?:pe |par )?nahin? (?:tha|thi|the)|was not (?:at )?home|wasn't (?:at )?home"
+)
+
+
+def disposition(clean: str, timed: bool) -> Intent | None:
+    """Return a proposal, a safe redirect, or None for other interpretation."""
+    phrase = " ".join(words(clean.replace("’", "'").replace("।", " ")))
+    tokens = set(phrase.split())
+    insult = _INSULT.search(phrase) or phrase == "stupid"
+    denied = _DENIAL.search(phrase)
+    unwanted = _UNWANTED.search(phrase)
+    directive = _RETURN.search(phrase)
+    returning = bool(tokens & REFUSAL_CUES or directive)
+    payment = bool(tokens & PAYMENT_CUES or _PAYMENT.search(phrase))
+    if not (insult or denied or unwanted or returning or payment or timed):
+        return None
+    if _REPORTED.search(phrase) or re.search(r"""["“”‘]|(?<!\w)'""", clean):
+        return "unclear"
+    if insult:
+        if tokens & {
+            "not",
+            "never",
+            "isn't",
+            "nahi",
+            "नहीं",
+            "இல்லை",
+            "driver",
+            "courier",
+            "rider",
+            "report",
+            "behaviour",
+        }:
+            return "unclear"
+        return "abuse"
+
+    # Alternative dates belong to the slot collector, which can keep a
+    # common time of day while asking which date the customer meant.
+    if (returning or denied or payment) and tokens & {"or", "ya", "या", "அல்லது"}:
+        return "unclear"
+    if (payment and (returning or denied or unwanted)) or (
+        timed and (returning or payment or denied)
+    ):
+        return "unclear"
+    if returning or denied:
+        # A refusal before a return verb can reinforce it. A negative
+        # following that verb may be rejecting cancellation itself.
+        remainder = _DENIAL.sub(" ", phrase)
+        rejected = unwanted and (
+            (directive and directive.start() >= unwanted.end())
+            or set(phrase[unwanted.end() :].split()) & {"wapas", "वापस"}
+        )
+        if rejected:
+            remainder = _UNWANTED.sub(" ", remainder, count=1)
+        if _UNCERTAIN.search(remainder) or tokens & {
+            "deliver",
+            "reschedule",
+            "address",
+            "reattempt",
+            "pickup",
+            "subscription",
+            "membership",
+            "payment",
+            "call",
+        }:
+            return "unclear"
+        if directive or clean == "refuse" or denied or rejected:
+            return "refusal"
+        # An isolated denial or a mention of a return is not a request.
+        return "unclear"
+
+    request = _CIRCUMSTANCE.sub(" ", phrase)
+    if (
+        unwanted
+        or _UNCERTAIN.search(request)
+        or (payment and tokens & {"cancel", "address", "deliver", "reschedule"})
+    ):
+        return "unclear"
+    if _PAYMENT.search(request) or clean in {"prepaid", "ऑनलाइन", "ஆன்லைன்"}:
+        return "prepaid"
+    return None

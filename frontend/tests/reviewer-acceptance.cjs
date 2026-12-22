@@ -28,7 +28,14 @@ async function exercise(browser, width) {
     assert.equal(await values.nth(2).innerText(), "4");
     assert.match(await values.nth(4).innerText(), /Median/);
     await page.getByText("Evaluation results", {exact: true}).click();
-    await page.getByText("Evaluator, AI off", {exact: true}).waitFor();
+    const results = page.getByRole("table", {name: "Correct outcomes out of 300"});
+    await results.waitFor();
+    assert.deepEqual(await results.locator("tbody tr").allInnerTexts(), [
+      "Evaluator, AI off\t300\t285",
+      "Previously, AI off\t257\t242",
+      "Fixture classifier\t300\t285",
+    ]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await navigate("Cases");
     await page.getByText("Showing 1–10 of 20").waitFor();
     await button("Next").click();
