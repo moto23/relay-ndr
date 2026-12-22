@@ -2,6 +2,10 @@
 
 ## Phase 7B.5 · Hosted CI and sandbox verification
 
+**Authorized live sandbox run · 2026-12-22.** Ran the bounded runner once from `6a3bec5` using the existing isolated tenant and fresh PostgreSQL ledger. The open-feed GET returned 200 and committed 50 event identities. The first candidate event lookup during conversation preparation returned HTTP 500. The transport latched closed. Wire counts were two GETs and zero POSTs against limits of 24 requests and two mutations. The cause of the upstream error is unknown.
+
+A local count after the stop found 50 events, zero conversations, zero chat turns, zero write operations and zero audit entries. Reminder, handoff, STOP, duplicate suppression and operation-specific read-back were therefore unreached live. Their fixture results below remain separate. The stopped local container retains the ledger on volume `relay_7b5_live_ledger`. The one-run authorization was consumed. No additional sandbox request, tenant creation, inference or deployment followed.
+
 Pushed `c4ac90a` to main after checking the empty index, clean tracked tree and 27 outgoing files for configured credentials and common key signatures. The scan found zero matches. Existing untracked tooling stayed outside the commit.
 
 **Hosted GitHub Actions.** Both jobs passed on `c4ac90afa1e1cb7176098cdd24922873a79ae327`. The backend ran Ruff, migrated PostgreSQL 17, found no schema drift and passed 164 tests in 14.38 seconds. The frontend ran npm ci, lint, typecheck and production build. GitHub reported a non-blocking Node runtime deprecation annotation for v4 actions. [Hosted run 50956500501](https://github.com/moto23/relay-ndr/actions/runs/50956500501)

@@ -2,6 +2,8 @@
 
 ## Phase 7B.5
 
+With subsequent explicit approval, Codex executed one bounded sandbox run, counted HTTP methods and status codes, and checked aggregate local ledger counts after the stop. No response bodies, credentials or shipment identifiers are included in the evidence. The upstream 500 prevented live workflow verification beyond ingestion.
+
 Codex checked outgoing scope and secret signatures, pushed the authorized checkpoint and verified both hosted jobs and the backend test count. Codex inspected the unattended verification runner and requested bounded authorization. GitHub ran the tests with fixture TMS responses.
 
 ## Phase 7B.4
