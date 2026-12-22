@@ -387,10 +387,9 @@ export function RelayLine(props: RelayLineProps) {
   const stages = deriveStatusStages(props.status, props.timeline, props.demo);
   return (
     <div
-      className={`rounded-[var(--radius-control)] border border-border-subtle bg-canvas/55 px-3 py-2.5 ${props.className ?? ""}`}
-      aria-label="Case recovery stage progress"
+      className={`recovery-path py-1 ${props.className ?? ""}`}
     >
-      <ol className="grid grid-cols-5 gap-1.5">
+      <ol aria-label="Case recovery stage progress" className="grid grid-cols-5 gap-1.5">
         {stages.map((stage, idx) => {
           const palette = NODE_COLORS[stage.tone];
           const isTerminalFail = stage.state === "failed" || stage.state === "stopped";
@@ -399,24 +398,27 @@ export function RelayLine(props: RelayLineProps) {
           return (
             <li
               key={stage.id}
+              data-state={stage.state}
+              aria-current={isActive ? "step" : undefined}
+              aria-label={`${stage.label}, ${stage.state}`}
               title={stage.label}
               className="relative flex min-w-0 flex-col gap-1.5"
             >
               <div className="flex items-center gap-1">
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${palette.ring} ${palette.bg} ${palette.icon}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${palette.ring} ${palette.bg} ${palette.icon}`}
                 >
                   {isPending ? (
-                    <Clock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                    <Clock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                   ) : isTerminalFail ? (
-                    <ShieldAlert className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                    <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                   ) : (
-                    <StageGlyph kind={stage.icon} className="h-3 w-3" />
+                    <StageGlyph kind={stage.icon} className="h-3.5 w-3.5" />
                   )}
                 </span>
                 {idx < stages.length - 1 ? (
                   <span
-                    className={`h-px flex-1 rounded-full ${
+                    className={`h-0.5 flex-1 rounded-full ${
                       stage.state === "done"
                         ? stage.tone === "coral"
                           ? "bg-coral-border"
@@ -430,7 +432,7 @@ export function RelayLine(props: RelayLineProps) {
                 ) : null}
               </div>
               <span
-                className={`truncate text-[0.6875rem] leading-tight ${
+                className={`break-words text-[0.6875rem] leading-tight ${
                   isActive || isPending || isTerminalFail || stage.state === "done"
                     ? `font-medium ${palette.text}`
                     : "text-ink-muted"

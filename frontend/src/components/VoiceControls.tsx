@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Volume2 } from "lucide-react";
+import { AudioLines, ChevronDown, LoaderCircle, Mic, Square, Volume2 } from "lucide-react";
 
 interface Recognition {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
   onstart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onspeechend: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((event: { error: string }) => void) | null;
@@ -24,9 +25,9 @@ const speechWindow = window as Window & {
 };
 const locales = { English: "en-IN", Hindi: "hi-IN", Hinglish: "hi-IN", Tamil: "ta-IN" };
 type Language = keyof typeof locales;
-type Phase = "inactive" | "starting" | "listening" | "processing";
+type Phase = "inactive" | "starting" | "listening" | "speech" | "processing";
 
-const control = "inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-control bg-surface px-3 text-xs font-medium text-ink-primary hover:border-accent disabled:opacity-50";
+const control = "btn-press inline-flex min-h-10 justify-center items-center gap-1.5 rounded-[var(--radius-control)] border border-border-control bg-surface px-3 text-xs font-medium text-ink-primary hover:border-accent disabled:opacity-50";
 
 export function VoiceControls({ appendDraft, reply }: {
   appendDraft: (text: string) => void;
@@ -74,6 +75,10 @@ export function VoiceControls({ appendDraft, reply }: {
       let received = false;
       session.onstart = () => {
         if (active.current === session) setPhase("listening");
+      };
+      session.onspeechstart = () => {
+        if (active.current === session)
+          setPhase(current => current === "listening" ? "speech" : current);
       };
       session.onspeechend = () => {
         if (active.current === session) setPhase("processing");
@@ -148,8 +153,8 @@ export function VoiceControls({ appendDraft, reply }: {
   }
 
   return (
-    <div className="mb-2 text-xs text-ink-secondary">
-      <button type="button" aria-expanded={open} className="inline-flex min-h-8 items-center gap-2 rounded px-1 font-medium hover:text-accent"
+    <div className="voice-tools mb-2 text-xs text-ink-secondary" data-phase={phase}>
+      <button type="button" aria-expanded={open} className="inline-flex min-h-10 items-center gap-2 rounded px-1 font-medium hover:text-accent"
         onClick={() => {
           cancelInput();
           setPhase("inactive");
@@ -157,18 +162,19 @@ export function VoiceControls({ appendDraft, reply }: {
           setOpen(!open);
         }}>
         <Mic size={15} aria-hidden="true" /> Voice assistance
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="space-y-2 rounded-[var(--radius-card)] border border-border-subtle bg-canvas p-3">
+        <div className="voice-options space-y-2 rounded-[var(--radius-panel)] bg-rail p-3">
           <p>Your browser may send audio to its speech provider. RelayNDR does not record audio. Only the message you send enters chat.</p>
           <div className="flex flex-wrap items-center gap-2">
             <select aria-label="Speech language" value={language} className={control} disabled={phase !== "inactive"}
               onChange={e => { setLanguage(e.target.value as Language); setNotice(""); }}>
               {Object.keys(locales).map(name => <option key={name}>{name}</option>)}
             </select>
-            {phase === "listening" ? (
+            {phase === "listening" || phase === "speech" ? (
               <button type="button" className={control} onClick={() => { setPhase("processing"); active.current?.stop(); }}>
-                <Square size={12} className="text-accent motion-safe:animate-pulse" /> Finish listening
+                <Square size={12} className="text-accent" /> Finish listening
               </button>
             ) : (
               <button type="button" className={control} disabled={!Constructor || phase !== "inactive" || speaking} onClick={start}>
@@ -180,8 +186,13 @@ export function VoiceControls({ appendDraft, reply }: {
             </button>}
           </div>
           {language === "Hinglish" && <p>Uses Hindi recognition. Check mixed English words and script before sending.</p>}
-          <p role="status">{phase === "starting" ? "Starting microphone…" : phase === "listening" ? "Listening…" :
-            phase === "processing" ? "Processing speech…" : notice || (Constructor ? "Microphone off." : "Voice input unavailable in this browser. Type below.")}</p>
+          <p role="status" className="voice-status">
+            {(phase === "processing" || phase === "starting") && (
+              <LoaderCircle size={15} aria-hidden="true" className="motion-safe:animate-spin" />
+            )}
+            {phase === "speech" && <AudioLines size={16} aria-hidden="true" />}
+            {phase === "starting" ? "Starting microphone…" : phase === "listening" ? "Listening…" :
+            phase === "speech" ? "Speech detected" : phase === "processing" ? "Processing speech…" : notice || (Constructor ? "Microphone off." : "Voice input unavailable in this browser. Type below.")}</p>
         </div>
       )}
     </div>

@@ -180,6 +180,7 @@ export function WorkspacePage() {
                 type="button"
                 role="tab"
                 id={`pane-tab-${tab.id}`}
+                aria-controls={`panel-${tab.id}`}
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setMobilePane(tab.id)}
@@ -199,7 +200,7 @@ export function WorkspacePage() {
                     }
                   }
                 }}
-                className={`h-8 cursor-pointer rounded-[0.375rem] px-2 text-xs font-medium transition-colors duration-150 ${
+                className={`min-h-10 cursor-pointer rounded-[0.375rem] px-2 text-xs font-medium transition-colors duration-150 ${
                   active
                     ? "bg-surface-elevated text-ink-primary"
                     : "text-ink-secondary hover:text-ink-primary"
@@ -213,9 +214,10 @@ export function WorkspacePage() {
       </div>
 
       {/* Three-panel investigation grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)_356px] xl:grid-cols-[316px_minmax(0,1fr)_380px]">
+      <div className="investigation grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)_356px] xl:grid-cols-[316px_minmax(0,1fr)_380px]">
         {/* Panel 1: Case Queue */}
         <aside
+          id="panel-queue"
           aria-label="Case queue"
           className={`flex min-h-0 flex-col border-e border-border-subtle bg-rail ${
             mobilePane === "queue" ? "flex" : "hidden lg:flex"
@@ -318,14 +320,14 @@ export function WorkspacePage() {
                         to={`/workspace/${item.id}`}
                         onClick={() => setMobilePane("conversation")}
                         aria-current={selected ? "page" : undefined}
-                        className={`block rounded-[var(--radius-card)] border px-3 py-2.5 no-underline transition-colors duration-150 ${
+                        className={`block rounded-[var(--radius-card)] border px-3 py-3 no-underline transition-colors duration-150 ${
                           selected
                             ? "border-accent-border bg-accent-soft"
-                            : "border-transparent bg-surface/45 hover:border-border-subtle hover:bg-surface"
+                            : "border-transparent bg-transparent hover:border-border-subtle hover:bg-surface"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono text-xs font-semibold text-ink-primary">
+                          <span className="truncate text-sm font-semibold text-ink-primary">
                             {shipmentName(item.awb, reviewer)}
                           </span>
                           <span className="shrink-0 text-[0.6875rem] font-medium text-ink-muted">
@@ -380,6 +382,7 @@ export function WorkspacePage() {
 
         {/* Panel 2: Multilingual Conversation */}
         <section
+          id="panel-conversation"
           aria-label="Conversation transcript"
           className={`flex min-h-0 min-w-0 flex-col bg-canvas ${
             mobilePane === "conversation" ? "flex" : "hidden lg:flex"
@@ -416,11 +419,11 @@ export function WorkspacePage() {
           ) : detail ? (
             <>
               {/* Case header */}
-              <div className="border-b border-border-subtle bg-surface/90 px-4 py-3.5 sm:px-5">
+              <div key={detail.id} className="case-header border-b border-border-subtle bg-surface/90 px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-mono text-sm font-semibold text-ink-primary">
+                      <h2 className="break-all text-base font-semibold tracking-tight text-ink-primary">
                         {shipmentName(detail.awb, reviewer)}
                       </h2>
                       <StatusBadge status={detail.status} />
@@ -493,7 +496,7 @@ export function WorkspacePage() {
               </div>
 
               {/* Plain-text multilingual transcript */}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+              <div className="chat-backdrop min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
                 {detail.history.length === 0 ? (
                   <EmptyState
                     icon={<MessageSquare className="h-5 w-5" strokeWidth={1.75} />}
@@ -519,7 +522,7 @@ export function WorkspacePage() {
                               {isCustomer ? "Customer" : "RelayNDR assistant"}
                             </span>
                             <div
-                              className={`max-w-[88%] rounded-[0.875rem] border px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${
+                              className={`message-bubble max-w-[88%] rounded-[0.875rem] border px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${
                                 isCustomer
                                   ? "rounded-be-[0.25rem] border-chat-outgoing-border bg-chat-outgoing text-ink-primary"
                                   : "rounded-bs-[0.25rem] border-chat-incoming-border bg-chat-incoming text-ink-primary"
@@ -543,6 +546,7 @@ export function WorkspacePage() {
 
         {/* Panel 3: Resolution & Audit Timeline */}
         <aside
+          id="panel-resolution"
           aria-label="Resolution controls and audit timeline"
           className={`flex min-h-0 flex-col border-s border-border-subtle bg-surface ${
             mobilePane === "resolution" ? "flex" : "hidden lg:flex"

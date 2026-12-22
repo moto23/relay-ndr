@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Route,
   ArrowUpRight,
   CircleHelp,
   Clock3,
@@ -171,6 +172,7 @@ export function CommandCenterPage() {
       )}
       {identity?.demo && metrics.data?.resolved === 0 && first && (
         <div className="first-action">
+          <Route aria-hidden="true" size={25} />
           <div>
             <h2>Start a recovery</h2>
             <p>
@@ -191,6 +193,14 @@ export function CommandCenterPage() {
               All cases <ArrowUpRight size={16} />
             </Link>
           </div>
+          {!!queue.length && (
+            <div className="queue-columns" aria-hidden="true">
+              <span>Shipment &amp; reason</span>
+              <span>Language</span>
+              <span>Opened</span>
+              <span>Status</span>
+            </div>
+          )}
           {cases.isLoading && <Skeleton className="h-40" />}
           {cases.data && !queue.length && (
             <p className="p-6">No shipments in the queue.</p>
@@ -244,11 +254,17 @@ export function CommandCenterPage() {
                 <span>{getStatusMeta(status).label}</span>
                 <strong>{count}</strong>
               </div>
-              <progress
+              <div
+                className="status-track"
+                role="meter"
                 aria-label={getStatusMeta(status).label}
-                value={count}
-                max={items.length}
-              />
+                aria-valuemin={0}
+                aria-valuemax={items.length}
+                aria-valuenow={count}
+                aria-valuetext={`${count} of ${items.length}`}
+              >
+                <span style={{ transform: `scaleX(${count / items.length})` }} />
+              </div>
             </div>
           ))}
           {first && (

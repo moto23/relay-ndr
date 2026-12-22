@@ -198,7 +198,7 @@ export function RouteMap() {
       role="img"
     >
       <CityDefs />
-      <g mask="url(#vignette)">
+      <g id="delivery-district" mask="url(#vignette)">
         <rect width="800" height="620" fill="#e8eae3" />
         <rect width="800" height="620" fill="url(#roads)" />
         {Array.from({ length: 10 }, (_, i) =>
@@ -274,7 +274,7 @@ export function RouteMap() {
         strokeDasharray="9 125"
         fill="none"
       />
-      <Van />
+      <g className="route-van"><Van /></g>
       <ellipse cx="95" cy="318" rx="24" ry="14" fill="#e78e4f" opacity=".23" />
       <circle
         cx="95"
@@ -294,18 +294,37 @@ export function RouteMap() {
         stroke="#268772"
         strokeWidth="2"
       />
-      <path
-        fill="url(#pin)"
-        d="M635 318C630 314 592 274 592 246a43 43 0 0 1 86 0c0 28-38 68-43 72Z"
-      />
-      <circle cx="635" cy="246" r="24" fill="white" />
-      <path
-        d="m625 246 7 7 14-16"
-        stroke="#207864"
-        strokeWidth="5"
-        strokeLinecap="round"
-        fill="none"
-      />
+      <g className="route-pin">
+        <path
+          fill="url(#pin)"
+          d="M635 318C630 314 592 274 592 246a43 43 0 0 1 86 0c0 28-38 68-43 72Z"
+        />
+        <circle cx="635" cy="246" r="24" fill="white" />
+        <path
+          d="m625 246 7 7 14-16"
+          stroke="#207864"
+          strokeWidth="5"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </g>
+    </svg>
+  );
+}
+
+// A second camera on the same street plan, with no duplicate city geometry.
+export function JourneyMap() {
+  return (
+    <svg className="journey-map" viewBox="20 124 700 372" aria-hidden="true">
+      <use href="#delivery-district" />
+      <path d={route} fill="none" stroke="white" strokeWidth="18" />
+      <path d={route} fill="none" stroke="#9eb8ad" strokeWidth="5" strokeDasharray="8 8" />
+      <path className="journey-trace" d={route} fill="none" stroke="currentColor"
+        strokeWidth="9" strokeLinecap="round" pathLength="1" strokeDasharray="1" />
+      <circle cx="95" cy="318" r="13" fill="#c65e33" stroke="white" strokeWidth="5" />
+      <circle cx="635" cy="318" r="17" fill="white" stroke="currentColor" strokeWidth="6" />
+      <circle className="journey-marker" r="12" fill="currentColor" stroke="white" strokeWidth="4"
+        style={{ offsetPath: `path('${route}')` }} />
     </svg>
   );
 }

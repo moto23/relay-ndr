@@ -11,6 +11,7 @@ const dist = path.join(__dirname, "../dist");
 async function exercise(browser, supported) {
   const context = await browser.newContext({
     viewport: supported ? { width: 1440, height: 900 } : { width: 390, height: 844 },
+    reducedMotion: supported ? "no-preference" : "reduce",
     serviceWorkers: "block",
   });
   const page = await context.newPage();
@@ -71,8 +72,14 @@ async function exercise(browser, supported) {
       await draft.fill("Draft");
       await start.click();
       await page.getByText("Listening…", { exact: true }).waitFor();
+      assert.equal(await page.getByText("Speech detected").count(), 0);
+      await page.evaluate(() => window.sessionFixture.onspeechstart());
+      await page.getByText("Speech detected", { exact: true }).waitFor();
+      assert.equal(await draft.inputValue(), "Draft");
       assert.equal(await page.evaluate(() => window.sessionFixture.lang), locale);
       await button("Finish listening").click();
+      await page.getByText("Processing speech…", { exact: true }).waitFor();
+      await page.evaluate(() => window.sessionFixture.onspeechstart());
       await page.getByText("Processing speech…", { exact: true }).waitFor();
       await page.evaluate(text => {
         const result = { results: [{ isFinal: true, 0: { transcript: text } }] };
@@ -101,6 +108,7 @@ async function exercise(browser, supported) {
   } else {
     await page.getByText(/Voice input unavailable in this browser/).waitFor();
     assert.ok(await start.isDisabled());
+    assert.equal(await page.locator(".voice-options").evaluate(el => el.getAnimations().length), 0);
   }
   await draft.fill("STOP");
   await button("Send message").click();

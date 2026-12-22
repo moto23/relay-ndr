@@ -240,7 +240,7 @@ export function ResolutionPanel({
     (latestWrite !== null && PENDING_LEDGER_STATES.has(latestWrite.state));
 
   return (
-    <div className="space-y-4">
+    <div className="resolution-controls space-y-5">
       {/* Write-back verification status card */}
       {hasPendingLedger ? (
         <div
@@ -358,7 +358,7 @@ export function ResolutionPanel({
               aria-hidden="true"
             />
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-ink-primary">
+              <p className="text-sm font-semibold text-ink-primary">
                 Viewer access (read-only)
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
@@ -400,10 +400,10 @@ export function ResolutionPanel({
 
       {/* Operator takeover action */}
       {showTakeover ? (
-        <div className="space-y-2.5 rounded-[var(--radius-card)] border border-border-subtle bg-surface-elevated/60 p-3.5">
+        <div className="space-y-3 rounded-[var(--radius-panel)] bg-rail p-4">
           <div className="flex items-center gap-2">
             <Headphones className="h-4 w-4 text-accent" strokeWidth={2} aria-hidden="true" />
-            <h3 className="text-xs font-semibold text-ink-primary">
+            <h3 className="text-sm font-semibold text-ink-primary">
               Human takeover
             </h3>
           </div>
@@ -443,7 +443,7 @@ export function ResolutionPanel({
           className="space-y-4 rounded-[var(--radius-card)] border border-border-default bg-surface-elevated/50 p-4"
         >
           <div>
-            <h3 className="text-xs font-semibold text-ink-primary">
+            <h3 className="text-sm font-semibold text-ink-primary">
               Manual resolution
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
@@ -602,10 +602,10 @@ export function ResolutionPanel({
 
       {/* Customer chat token rotation */}
       {isOperator && detail.status !== "stopped" ? (
-        <div className="space-y-2.5 rounded-[var(--radius-card)] border border-border-subtle bg-surface-elevated/40 p-3.5">
+        <div className="space-y-2.5 px-1 py-1">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-ink-secondary" strokeWidth={1.75} aria-hidden="true" />
-            <h3 className="text-xs font-semibold text-ink-primary">
+            <h3 className="text-sm font-semibold text-ink-primary">
               Customer chat access
             </h3>
           </div>

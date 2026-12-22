@@ -126,7 +126,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+    el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`;
   }, []);
 
   async function handleConnect(event: FormEvent<HTMLFormElement>) {
@@ -392,8 +392,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
 
   return (
     <div className="flex h-dvh flex-col bg-canvas text-ink-primary">
-      {/* Centered sleek WhatsApp-inspired shell on wide screens, full-bleed on mobile */}
-      <div className="mx-auto flex h-full w-full max-w-3xl flex-col border-border-subtle sm:border-x">
+      <div className="chat-shell mx-auto flex h-full w-full max-w-3xl flex-col border-border-subtle sm:border-x">
         {/* Chat header */}
         <header className="glass-chrome sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
@@ -556,9 +555,9 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
                   return (
                     <motion.div
                       key={`turn-${idx}-${turn.role}`}
-                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+                      initial={reducedMotion ? false : { opacity: 0.45, x: isCustomer ? 6 : -6, y: 4 }}
+                      animate={{ opacity: 1, x: 0, y: 0 }}
+                      transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
                       className={`flex flex-col ${isCustomer ? "items-end" : "items-start"} ${
                         showSpeaker && idx > 0 ? "pt-1.5" : ""
                       }`}
@@ -569,7 +568,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
                         </span>
                       ) : null}
                       <div
-                        className={`max-w-[88%] rounded-[1rem] border px-3.5 py-2.5 text-[0.90625rem] sm:max-w-[76%] ${
+                        className={`message-bubble max-w-[88%] rounded-[1rem] border px-3.5 py-2.5 text-[0.90625rem] sm:max-w-[76%] ${
                           isCustomer
                             ? "rounded-be-[0.25rem] border-chat-outgoing-border bg-chat-outgoing text-ink-primary"
                             : "rounded-bs-[0.25rem] border-chat-incoming-border bg-chat-incoming text-ink-primary"
@@ -594,7 +593,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
                     key={msg.key}
                     initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+                    transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
                     className="flex flex-col items-end gap-1"
                   >
                     <div
@@ -670,7 +669,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
         </main>
 
         {/* Composer */}
-        <footer className="border-t border-border-subtle bg-rail px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <footer className="composer border-t border-border-subtle bg-surface px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
           {chatData && !chatQuery.isError && !isStopped && !isSending && (
             <VoiceControls
               key={status}
@@ -705,7 +704,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
                     ? "Messaging disabled"
                     : "Write a message…"
                 }
-                className="script-copy block max-h-32 min-h-[2.75rem] w-full resize-none rounded-[0.875rem] border border-border-control bg-canvas px-3.5 py-2.5 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                className="script-copy block max-h-32 min-h-[2.75rem] w-full resize-none rounded-[0.875rem] border border-border-control bg-surface px-3.5 py-2.5 text-base text-ink-primary placeholder:text-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
               />
             </div>
 

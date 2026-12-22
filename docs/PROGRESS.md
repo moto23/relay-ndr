@@ -1,5 +1,22 @@
 # Implementation progress
 
+## Phase 7C · Local visual review · 2026-12-22
+
+Started from `84cbb86`. The previous 8081 image was tagged `4727cf2`. The frontend tree matched the checkpoint. Only the reviewer web container was rebuilt with the production Dockerfile and existing demo routes. The reviewer API and databases stayed up, and the separate 8080 web container remained healthy. The homepage and rebuilt JavaScript returned HTTP 200 on [8081](http://127.0.0.1:8081/).
+
+The homepage follows one route from a missed stop to carrier verification. The scroll sequence reuses the existing SVG street plan. Browsers without scroll timelines show a static journey. The console separates metrics from queue actions. Case and audit animations follow reported states, and the microphone distinguishes listening from browser-detected speech. No new libraries, backend changes or deployment.
+
+| Check | Local evidence |
+| --- | --- |
+| Frontend | `npm --prefix frontend run lint`, `typecheck`, `build` and `node frontend/tests/voice-chat.cjs` passed. The browser test adds speech-start, late event and reduced-motion assertions. |
+| Rendered review | Edge screenshots at 1440×900 and 390×844 before and after, plus 320×844 reduced motion. Critique identified a hard map crop, small link targets and a residual 0.01 ms text field transition. Softened the crop, enlarged the targets and disabled CSS animations and transitions under reduced motion. |
+| Accessibility | Local Playwright checks at 320, 360, 390, 768, 825, 1024, 1100, 1280 and 1440 px covered horizontal overflow, visible control names and bounds, and opaque text contrast. Keyboard checks covered metric help dismissal, shipment activation and arrow navigation between workspace panes. No running animations in the final 320 px reduced-motion captures. Manual screen reader and physical device checks remain open. |
+| Synthetic reviewer | Edge exercised the production UI and local reviewer API at 1440 and 390 px with injected browser speech events and at 360 px with typed fallback. An edited draft stayed local until Send. A separate confirmation produced five simulated audit events and a console update from zero to one resolved case. No real TMS write, external inference, microphone capture or audible output was tested. |
+| Performance | Matched local Edge runs using both production bundles, three alternating 2.4 s scrolls through 2.4 viewport heights per build at each of 1440 and 390 px. Median 145 animation frames and 16.8 ms p95 frame interval for both versions at both widths. The slowest new desktop run had 135 frames and two intervals over 34 ms. Combined uncompressed JS and CSS grew from 555,474 to 563,738 bytes (+1.49%). Local measurements only. |
+| Regression | `ruff check .`, `ruff format --check .` (251 files), `alembic upgrade head` and `alembic check` passed. With `RELAY_TEST_POSTGRES=true`, `python -m pytest -q -p no:cacheprovider --tb=short --basetemp <fresh-directory>` passed 171 tests on a disposable PostgreSQL 17 instance. |
+
+Local artifacts under ignored `inputs/phase7c/` include `Visual-review.html`, `RelayNDR-screens.zip` and the silent 1280×800 `RelayNDR-7C.mp4`. Awaiting visual approval. No push, hosted CI run or deployment for this phase.
+
 ## Phase 7B.5 · Hosted CI and sandbox verification
 
 ### Retry fix and authorized verification · 2026-12-22

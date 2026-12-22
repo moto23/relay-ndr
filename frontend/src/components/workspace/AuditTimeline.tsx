@@ -67,7 +67,7 @@ function stateBadgeTone(state: string): string {
 export function AuditTimeline({ items, showIds }: { items: TimelineItem[]; showIds: boolean }) {
   if (items.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-dashed border-border-default bg-canvas/40 px-4 py-6 text-center">
+      <div className="px-4 py-5 text-center">
         <History
           className="mx-auto mb-2 h-5 w-5 text-ink-muted"
           strokeWidth={1.75}
@@ -84,7 +84,7 @@ export function AuditTimeline({ items, showIds }: { items: TimelineItem[]; showI
   }
 
   return (
-    <ol className="relative space-y-4">
+    <ol className="audit-trail relative space-y-4">
       {items.map((item, idx) => {
         const isLast = idx === items.length - 1;
         return (

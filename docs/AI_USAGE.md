@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7C
+
+Codex refined the existing React, Motion, CSS and SVG presentation and extended the voice browser regression. It compared production builds in Edge, reviewed desktop and mobile captures, checked keyboard interaction and reduced motion, and recorded a synthetic reviewer flow. Browser speech events and playback were simulated. Human visual approval, screen reader review and physical microphone and speaker checks remain pending. [Local evidence](PROGRESS.md)
+
 ## Phase 7B.5
 
 Codex corrected premature failure handling and added controlled retry, rate-limit and lost-acknowledgement tests. After 171 local tests passed, Codex used separate authorization for one fresh synthetic sandbox run. A read-only ledger check confirmed both writes and the audit sequence. The run used an advanced service clock. Human review of the results remains pending.

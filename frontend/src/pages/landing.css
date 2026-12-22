@@ -27,7 +27,6 @@
 .launch,
 .hero-actions,
 .hero-actions a,
-.kicker,
 .site footer,
 .site footer a {
   display: flex;
@@ -47,7 +46,9 @@
   font-weight: 500;
   border: 1px solid transparent;
   background: var(--color-canvas);
+  backdrop-filter: blur(0) saturate(100%);
   transition:
+    backdrop-filter 0.36s,
     width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     top 0.32s,
     height 0.32s,
@@ -63,10 +64,10 @@
   padding: 0 14px 0 25px;
   top: 14px;
   border-radius: 38px;
-  background: rgb(255 255 252/0.84);
+  background: rgb(255 255 252 / 0.86);
   border-color: #d8e0d9;
   backdrop-filter: blur(16px) saturate(125%);
-  box-shadow: 0 10px 35px #153d3217;
+  box-shadow: 0 12px 32px #153d3217, inset 0 1px white;
 }
 .site-nav a:hover { color: var(--color-accent-bright); }
 .site-nav nav {
@@ -81,7 +82,7 @@
 .wordmark {
   gap: 9px;
   font-size: 23px;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   font-weight: 650;
 }
 .site .launch {
@@ -133,27 +134,18 @@
   z-index: 2;
   width: 53%;
 }
-.kicker {
-  color: var(--green);
-  gap: 10px;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-weight: 600;
-  margin-bottom: 25px;
-}
 .site h1,
 .site h2 {
   font-weight: 530;
   line-height: 1.055;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
 }
 .site h1 {
-  font-size: clamp(49px, 5.55vw, 86px);
+  font-size: clamp(49px, 5.5vw, 86px);
 }
 .site em {
   font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: -0.052em;
+  letter-spacing: -0.04em;
   font-weight: 400;
   font-size: 1.085em;
   color: var(--green);
@@ -225,7 +217,7 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  animation: arrive 0.52s ease-out both;
+  animation: arrive 0.44s var(--ease-relay) both;
 }
 .map-event svg {
   width: 20px;
@@ -268,8 +260,10 @@
   }
 }
 .baseline {
+  position: relative;
   background: white;
   border-block: 1px solid #dfe4dd;
+  box-shadow: 0 -10px 36px #14232206;
 }
 .figures {
   display: grid;
@@ -297,7 +291,7 @@
 .figures strong {
   font-size: clamp(30px, 3.15vw, 52px);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   line-height: 1.22;
 }
 .figures p {
@@ -348,7 +342,6 @@
 .capabilities p {
   color: #c5d3cf;
 }
-.product .kicker,
 .product em,
 .capabilities svg {
   color: #a1d7c8;
@@ -552,11 +545,7 @@
     width: 100%;
   }
   .site h1 {
-    font-size: clamp(41px, 10.9vw, 70px);
-  }
-  .kicker {
-    font-size: 10px;
-    margin-bottom: 18px;
+    font-size: clamp(35px, 11.5vw, 70px);
   }
   .hero-text .lead {
     max-width: 46ch;
@@ -670,7 +659,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site * {
+  .site *, .site *::after, .site *::before {
     animation: none !important;
     transition: none !important;
   }
@@ -688,29 +677,132 @@
 .map-event:is(.contact,.accepted,.routing) svg { color: var(--green); }
 @keyframes story-beat {
   0%, 100% { opacity: 0; transform: translateY(3px); }
-  15%, 86% { opacity: 1; transform: translateY(0); }
+  18%, 82% { opacity: 1; transform: translateY(0); }
 }
 .journey { position: relative; isolation: isolate; }
 .journey::before, .journey::after {
-  content: ""; position: absolute; left: 13px; top: 32px; bottom: 44px;
+  content: ""; position: absolute; left: 13px; top: 40px; bottom: 0;
   width: 2px; background: var(--color-border-default); z-index: -1;
 }
 .journey::after { background: var(--green); transform-origin: top; }
-.story .journey li { border: 0; padding-block: 17px; gap: 20px; }
+.story .journey li { position: relative; border: 0; padding-block: 26px; gap: 20px; }
 .story .journey-stop {
   display: grid; place-items: center; padding: 0; flex: 0 0 28px; height: 28px;
   border: 1px solid #9eb8ad; background: var(--color-canvas); border-radius: 50%;
 }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .journey { view-timeline-name: --journey; }
-    .journey::after {
-      animation: journey-progress linear both;
-      animation-timeline: --journey; animation-range: entry 20% exit 60%;
-    }
-    @keyframes journey-progress { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .map-event:is(.contact,.accepted,.routing) { display: none; }
+}
+
+.site-nav nav a { position: relative; }
+.site-nav nav a:not(.mobile-only), .hero-actions a, .site footer a { min-height: 40px; }
+.site-nav nav a:not(.mobile-only) { display: flex; align-items: center; }
+@media (min-width: 821px) {
+  .site-actions > a { display: flex; align-items: center; min-height: 40px; }
+}
+.site-nav nav a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 3px;
+  height: 2px;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms var(--ease-relay);
+}
+.site-nav nav a:is(:hover, :focus-visible)::after { transform: scaleX(1); }
+.site-nav.is-open nav a::after { display: none; }
+.site :is(#how-it-works, #product, #capabilities) { scroll-margin-top: 1.5rem; }
+.product :focus-visible { outline-color: var(--color-accent-border); }
+.thread { box-shadow: 0 26px 56px #06171455; }
+.story-intro { align-self: start; }
+.journey-map {
+  color: var(--green);
+  width: 100%;
+  max-width: 510px;
+  margin: 20px 0 0 -3%;
+  mask-image: linear-gradient(transparent, black 22% 78%, transparent),
+    linear-gradient(to right, transparent, black 10% 88%, transparent);
+  mask-composite: intersect;
+}
+.journey-marker { offset-distance: 100%; }
+.journey li:last-child::before {
+  content: "";
+  position: absolute;
+  inset: 40px 0 0;
+  background: var(--color-canvas);
+  z-index: -1;
+}
+.story .journey-stop { font: 600 14px var(--font-sans); }
+@media (min-width: 821px) and (min-height: 680px) {
+  .story-intro { position: sticky; top: max(106px, 16vh); }
+  .journey-map { max-height: 32vh; }
+  .story .journey li { padding-block: clamp(30px, 5vh, 64px); }
+  .journey::before, .journey::after, .journey li:last-child::before {
+    top: calc(clamp(30px, 5vh, 64px) + 14px);
+  }
+}
+@media (max-width: 820px) {
+  .journey-map { display: none; }
+  .hero-inner { padding-top: 36px; }
+  .languages button { min-height: 44px; }
+}
+@media (max-width: 375px) {
+  .site-nav, .site-nav.is-compact { padding-inline: 10px; }
+  .site-nav .launch svg { display: none; }
+  .site-nav .launch { padding-inline: 9px; }
+  .site-nav .wordmark { font-size: 17px; }
+  .hero-actions { flex-wrap: wrap; gap: 14px; }
+  .hero-actions .launch { padding-inline: 14px; }
+  .figures strong { font-size: 26px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route-van { animation: approach 1.4s var(--ease-relay) both; }
+  .route-pin {
+    transform-origin: 635px 318px;
+    animation: drop-pin 480ms 3.95s var(--ease-relay) both;
+  }
+  .site-nav.is-open nav { animation: surface-enter 180ms var(--ease-relay); }
+  @keyframes approach {
+    from { opacity: 0; transform: translate(-103px, 59px); }
+    22% { opacity: 1; }
+  }
+  @keyframes drop-pin {
+    from { transform: translateY(-34px) scale(.88); opacity: 0; }
+    65% { transform: scale(1.035, .97); opacity: 1; }
+  }
+  @supports (animation-timeline: view()) {
+    .hero { view-timeline: --departure; }
+    .route-map, .hero-text {
+      animation: depart linear both;
+      animation-timeline: --departure;
+      animation-range: exit 0% exit 100%;
+    }
+    .hero-text { --depth: 6%; --zoom: 1; }
+    .route-map { --depth: 12%; --zoom: 1.08; }
+    @keyframes depart { to { transform: translateY(var(--depth)) scale(var(--zoom)); } }
+    #how-it-works { timeline-scope: --delivery; }
+    .journey {
+      view-timeline: --delivery;
+      view-timeline-inset: 45% 45%;
+    }
+    .journey::after, .journey-trace, .journey-marker {
+      animation: journey-progress linear both;
+      animation-timeline: --delivery;
+      animation-range: cover 9% cover 83%;
+    }
+    .journey-trace { animation-name: draw-route; }
+    .journey-marker { animation-name: follow-route; }
+    .story .journey-stop {
+      animation: reach-stop steps(1, end) both;
+      animation-timeline: view();
+      animation-range: entry 36vh entry 46vh;
+    }
+    @keyframes reach-stop {
+      to { color: white; background: var(--green); border-color: var(--green); }
+    }
+    @keyframes journey-progress { from { transform: scaleY(0); } }
+    @keyframes draw-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes follow-route { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+  }
 }

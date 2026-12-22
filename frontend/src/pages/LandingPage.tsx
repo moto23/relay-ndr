@@ -22,7 +22,7 @@ import {
   postReviewerSession,
 } from "../lib/api";
 import { BrandMark } from "../components/BrandMark";
-import { RouteMap } from "../components/landing/RouteMap";
+import { JourneyMap, RouteMap } from "../components/landing/RouteMap";
 import "./landing.css";
 
 const steps = [
@@ -211,10 +211,6 @@ export function LandingPage() {
         <section className="hero">
           <div className="outer hero-inner">
             <div className="hero-text">
-              <p className="kicker">
-                <Route size={18} />
-                Last-mile delivery recovery
-              </p>
               <h1>
                 Missed delivery.
                 <br />
@@ -270,8 +266,7 @@ export function LandingPage() {
           </div>
         </section>
         <section className="outer story" id="how-it-works">
-          <motion.div {...reveal}>
-            <p className="kicker">How it works</p>
+          <div className="story-intro">
             <h2>
               From a missed stop
               <br />
@@ -282,27 +277,23 @@ export function LandingPage() {
               starts a conversation while there’s still time to change the
               delivery.
             </p>
-          </motion.div>
+            <JourneyMap />
+          </div>
           <ol className="journey">
             {steps.map(([title, copy], i) => (
-              <motion.li
-                key={title}
-                {...reveal}
-                transition={{ duration: 0.45, delay: i * 0.045 }}
-              >
+              <li key={title}>
                 <span className="journey-stop">{i + 1}</span>
                 <div>
                   <h3>{title}</h3>
                   <p>{copy}</p>
                 </div>
-              </motion.li>
+              </li>
             ))}
           </ol>
         </section>
         <section className="product" id="product">
           <div className="outer story">
             <motion.div {...reveal}>
-              <p className="kicker">Customer conversations</p>
               <h2>
                 One question,
                 <br />
