@@ -2,6 +2,8 @@
 
 ## Phase 8A.1 upgrade
 
+The [live application](https://relay-ndr.172-105-40-196.sslip.io/) runs `811c280` at 0009. See [hosted verification](PROGRESS.md#phase-8a1-hosted-verification). Retain the 0008 rollback pair `20261222T113106Z` and the verified 0009 pair `20261222T113456Z`. The older pair predates the hosted tests. Preserve subsequent activity and reconcile it before any rollback.
+
 Before rollout, set `RELAY_REVIEW_ORIGIN` to the local production build and run `node frontend/tests/landing-story.cjs`. Repeat against the public URL after rollout. This check uses only same-origin reads. For manual review, pause and resume the van with the keyboard, scroll through the parcel handoff, replay the customer replies, switch languages and expand the payment policy. The homepage is illustrative. For persisted evidence open Shipment 01, draft a request in customer chat, send it, confirm and return to the investigation.
 
 Keep the same hostname, networks, credentials, cost ceilings and proxy. Build from the allowlisted release archive and retain the previous images. Check for active evaluation and pending operations. Quiesce web and both APIs, take and transfer the encrypted pair, then switch the release and run both migrators with Compose. Expect `0009_workflow_decision` in each public schema, 12 reviewer tables in the private demo schema and no demo schema tables on the evaluator. Older turns have no retrospective classifier labels.
@@ -16,7 +18,7 @@ For rollback from 0009 to 0008, follow the **incompatible schema** procedure bel
 
 ### Operating the host
 
-- The reviewed release is `87bfe78`. The Docker build context came from an allowlisted Git archive. No developer env, pilot files, tests, logs, agent directories or repository metadata were transferred. Use the same immutable commit for both APIs and their migrators.
+- The original baseline was `87bfe78`. The current release is `811c280`. The Docker build contexts came from allowlisted Git archives. They exclude developer env, pilot files, tests, logs, agent directories and repository metadata. Use the same immutable commit for both APIs and their migrators.
 - Use the pinned host key and existing SSH agent. The non-root deployment login stages the archive and can read encrypted snapshots. Only the separate administrative login can elevate. Neither login belongs to the Docker group. Both use the owner's existing key, so compromise of that key also compromises administrative access. Root SSH, forwarding and passwords are disabled. Preserve console access and verify another login before rotating keys or changing ingress.
 - The owner confirmed the cloud firewall drops unsolicited inbound traffic, restricts SSH to the owner's IP and permits public TCP 80 and 443. Outbound default is accept. UFW denies other ingress. The host's IPv4 SSH rule relies on the upstream source restriction. Check Cloud Manager before changing that restriction.
 - Host Nginx redirects HTTP reads, rejects plaintext writes and serves HTTP-01. TLS 1.2/1.3 fronts only loopback port 8080. Both proxies disable access logging. The outer proxy limits evaluator requests per IP to 3/s with an eight-request burst. Other API calls allow 12/s with a burst of 36. These limits supplement application budgets. The free wildcard DNS depends on the current address and third-party resolution.

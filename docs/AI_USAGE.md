@@ -2,7 +2,9 @@
 
 ## Phase 8A.1
 
-Codex used the installed Impeccable layout, motion and UI guidance to refine the existing product. It implemented workflow evidence, admission handling, browser checks and synthetic utterances, then ran local offline replays. The new utterances are developer tests, with no independent blind scoring. The LLM provenance tests substitute controlled responses. No hosted inference, gold edits or carrier transactions were authorized or performed. Human visual approval, physical input testing and native-speaker review remain open.
+The owner approved the final visual gallery and animation recordings. Codex then backed up both databases, deployed application commit `811c280`, verified the hosted flows and restored both snapshot pairs in isolated databases. The evaluator success cases used an offline mock carrier on the same server. No production evaluator keys or provider calls were used.
+
+Codex used the installed Impeccable layout, motion, accessibility and UI guidance to refine the existing product. It implemented workflow evidence, admission handling, browser checks and synthetic utterances, then ran local offline replays. The new utterances are developer tests, with no independent blind scoring. The LLM provenance tests substitute controlled responses. No hosted inference, gold edits or live carrier transactions were authorized or performed. Physical input testing and native-speaker review remain open.
 
 ## Phase 8A hosted verification
 

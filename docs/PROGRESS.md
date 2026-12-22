@@ -1,8 +1,25 @@
 # Implementation progress
 
+## Phase 8A.1 hosted verification
+
+22 December 2026 · [Public application](https://relay-ndr.172-105-40-196.sslip.io/) · Application commit `811c280d1745fadd91bc57796631c7a751ba0596`
+
+The owner approved the desktop and mobile visuals before rollout. The allowlisted archive SHA-256 matched `578dec3bf6a5b257f2fbb8bd1bc944643f1d8aac95e4b85898fb7f0cfd68fdc6` on the existing VPS. Five prior image tags matched the running baseline. The evaluator had no conversations and no operations were pending. Services were stopped for the encrypted backup at 11:31:05 UTC. The off-server pair passed checksum verification before switching releases. Both migrators exited 0 and five services reported healthy by 11:31:30. Both databases reported 0009 with no Alembic drift. The private reviewer schema had 12 tables on reviewer and zero on evaluator. Only the loopback web socket was published.
+
+| Check | Observed result |
+| --- | --- |
+| HTTPS | curl verified TLS, IP, home 200, ready and HTTP 308. CSP, HSTS and nosniff headers present. The deployed SVG had CRLF line endings and a different asset name. All six referenced assets matched the approved build after normalizing the SVG line endings and its single path in the JS entry. |
+| Evaluator and isolation | Both public evaluator POSTs rejected empty bodies with 422. Unknown session returned 404. Reviewer API rejected evaluator requests with 404. Evaluator rejected reviewer admission with 404. Disabled identity returned 503. Both model gates were disabled, ceilings zero and no API keys configured. |
+| Controlled evaluator success | On the VPS the exact deployed evaluator image served both contracts over Uvicorn loopback in a network-disabled namespace with a temporary PostgreSQL 17 database and synthetic carrier transport. Prepaid, STOP and lost acknowledgement each returned 200 and verified. STOP was silent. Partial evidence returned 409 and escalated. Identical retries produced one fixture write per case. Conflicting prepaid retry returned 409. No live carrier success claim. |
+| Browser | Ran all four frontend browser scripts against HTTPS. Both automated and specialist journeys passed at 1440 and 390 px, including the payment draft, confirmation, timeline, takeover, replies, console totals and scrolling. Voice used intercepted speech and chat. Playback and keyboard checks passed at all six tested widths. Captured both hosted viewports in the ignored `inputs/phase8a1/Hosted.html` comparison with pre-upgrade images. The recordings are from the visually approved local build. |
+| Hosted load | `deploy/review_probe.py --load` verified isolation, multilingual responses, STOP, takeover and duplicate handling. Admission took 407 and 379 ms. From 11:31:57–11:32:06 UTC, 40/40 authenticated reads passed at concurrency four. Median/p95 for metrics were 42.4/56.2 ms and for cases 47.4/65.6 ms, 20 each. The overlapping 45 one-second samples starting 11:31:53 included other health checks. Host CPU averaged 29.70% with an 89.45% peak. Memory averaged 834 MiB and peaked at 889 MiB. Disk used 5.2 GiB, 7%, with 70 GiB available. This short run does not quantify sustained capacity. |
+| Recovery | The encrypted 11:31:06 UTC pre-upgrade and 11:34:56 post-upgrade pairs both passed transfer checks and isolated Windows restore drills. The first pair restored empty application tables at 0008. The second restored 24 reviewer and 12 evaluator tables at 0009. Counts matched 160 reviewer conversations, 302 turns, 290 workflow decisions, 39 operations and two specialist replies. Production evaluator conversations, writes and inference reservations remained at zero. Backup and monitoring services reported success. Prior images and releases retained. No destructive live rollback. |
+
+The approved simulation is ready for review. Native speaker and physical device checks, independent accessibility review and real tenant integration remain open. No paid infrastructure, external inference or live carrier mutations were used. Stop at Phase 8A.1.
+
 ## Phase 8A.1 local verification
 
-22 December 2026. Resumed from local operations commit `2696878`. `git ls-remote origin refs/heads/main` and the protected production symlink both identified `87bfe78`. HTTPS readiness returned 200 with normal TLS verification. Both hosted databases were at 0008. Deployment and GitHub push require visual acceptance first. This section records local evidence.
+22 December 2026. Resumed from local operations commit `2696878`. Before rollout, `git ls-remote origin refs/heads/main` and the protected production symlink both identified `87bfe78`. HTTPS readiness returned 200 with normal TLS verification. Both hosted databases were at 0008. This section records pre-approval local evidence.
 
 ### Pilot and safety
 
@@ -30,7 +47,7 @@ Offline and controlled adversarial runs scored 20/20 each. Controlled synthetic 
 - `python deploy/review_probe.py <local-origin> --load` passed gates, isolation, four languages, duplicate/conflicting messages, takeover and STOP. Admission took 951 and 1,308 ms. Twenty reads per endpoint gave median/p95 of 65.7/139.4 ms for metrics and 77.7/165.5 ms for cases. This is a bounded local sample.
 - `node frontend/tests/landing-story.cjs` passed at 320, 390, 768, 821, 1024 and 1440 px. It exercised keyboard pause, resume, replay, offscreen suspension, reduced motion, all language controls and disclosure controls. Retimed the mobile slip stamp after observing that the desktop scroll range triggered too late. Rechecked the corrected viewport and captured both playback sequences.
 - Two local headless Edge runs with PerformanceObserver and animation frame sampling measured first and largest contentful paint at 2,836–2,868 ms on desktop and 720–768 ms in the subsequent phone viewport. These are sequential runs on the same computer with different warmup states. Layout shift was 0, median frame interval 16.7 ms and p95 16.8–17.0 ms. Startup included a 418 ms long task. No time-based hero animation remained running after Replay appeared. No field, GPU or physical device measurement is implied.
-- The ignored local review folder `inputs/phase8a1` contains `Review.html` and a checked archive of 40 PNG captures and two H.264 recordings, each about 29 seconds. Only the HTML, image and video files are in the review archive. Captures pair the previous public release with the local candidate. Production release checks remain gated on final visual approval.
+- The ignored local review folder `inputs/phase8a1` contains `Review.html` and a checked archive of 40 PNG captures and two H.264 recordings, each about 29 seconds. Only the HTML, image and video files are in the review archive. Captures pair the previous public release with the local candidate. The owner approved these visuals.
 
 ## Phase 8A hosted verification
 

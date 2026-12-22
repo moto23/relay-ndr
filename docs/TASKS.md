@@ -2,7 +2,7 @@
 
 ## Phase 8A.1 review boundary
 
-- Obtain visual approval for the connected customer, investigation and console flows before 8B. Check a physical touchpad, mobile keyboard, microphone and native-language copy with human reviewers.
+- Visual approval received for Phase 8A.1. Phase 8B remains outside this release. Check a physical touchpad, mobile keyboard, microphone and native-language copy with human reviewers.
 - Keep inference disabled. For a separately authorized experiment, freeze a larger unseen multilingual set first. Compare grounded intent, clarification, unsafe actions, latency and spend against the offline baseline with masked inputs, fixed provider and cost ceilings, fixture writes and an immediate stop on safety failures. Do not change STOP or scheduling rules to raise the score.
 - Recheck reviewer traffic before judging. Retain the 2 February 2027 hosting continuation review and leave the server running.
 
