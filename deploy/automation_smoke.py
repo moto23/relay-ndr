@@ -69,8 +69,8 @@ class SmokeDellivery(Dellivery):
             self.transport.failed = True
             raise
 
-    async def send(self, op, action, body):
-        outcome = await super().send(op, action, body)
+    async def send(self, op, action, body, *, authorized):
+        outcome = await super().send(op, action, body, authorized=authorized)
         if outcome in {WriteOutcome.DEFINITELY_REJECTED, WriteOutcome.RETRYABLE_NOT_APPLIED}:
             self.transport.failed = True
         return outcome

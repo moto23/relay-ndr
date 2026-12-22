@@ -6,14 +6,22 @@ from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, valid_day
-from relay_ndr.domain.recovery import CorrectAddress, Evidence, Operation, Reattempt, WriteOutcome
+from relay_ndr.domain.recovery import (
+    CorrectAddress,
+    Evidence,
+    Operation,
+    Reattempt,
+    State,
+    WriteOutcome,
+)
 from relay_ndr.integrations.dellivery import IST, Dellivery, Shipment, matches
 from relay_ndr.integrations.tms import TmsReadError
-from relay_ndr.persistence.chat import AddressSnapshot, Conversation
+from relay_ndr.persistence.chat import AddressSnapshot, Contact, Conversation
+from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.ingestion import Page, ingest_feed
 
 
@@ -106,7 +114,31 @@ class ShipmentWriter:
             return WriteOutcome.DEFINITELY_REJECTED
         if action == "payment-mode" and current.payment_mode != "COD":
             return WriteOutcome.DEFINITELY_REJECTED
-        return await self.client.send(op, action, body)
+        return await self.client.send(op, action, body, authorized=lambda: self._authorized(op))
+
+    def _authorized(self, op: Operation) -> bool:
+        """Revalidate the committed operation after all preflight reads and rate waits."""
+        opt_out = op.command.kind == "opt_out"
+        with Session(self.engine) as db:
+            return (
+                db.scalar(
+                    select(Conversation.id)
+                    .join(Contact)
+                    .join(LedgerEntry, LedgerEntry.key == Conversation.operation)
+                    .where(
+                        Conversation.source == op.source,
+                        Conversation.ndr_id == LedgerEntry.ndr_id,
+                        Conversation.stage == ("stopped" if opt_out else "submitted"),
+                        Contact.stopped.is_(opt_out),
+                        LedgerEntry.source == op.source,
+                        LedgerEntry.awb == op.awb,
+                        LedgerEntry.key == op.key,
+                        LedgerEntry.state == State.SENDING,
+                        LedgerEntry.eligible_at > func.clock_timestamp(),
+                    )
+                )
+                is not None
+            )
 
     def verify(self, op: Operation, *, current: Shipment | None = None) -> Evidence:
         _, body = self._payload(op)

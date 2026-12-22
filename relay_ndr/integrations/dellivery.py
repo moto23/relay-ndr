@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 from typing import Literal
@@ -195,12 +196,16 @@ class Dellivery:
         result = await self._get(Serviceability, f"/v1/pincodes/{pin}")
         return result.pincode.get_secret_value() == pin and result.valid and result.serviceable
 
-    async def send(self, op: Operation, action: str, body: dict) -> WriteOutcome:
+    async def send(
+        self, op: Operation, action: str, body: dict, *, authorized: Callable[[], bool]
+    ) -> WriteOutcome:
         check_awb(op.awb)
         if self.source != op.source:
             raise ValueError("Source mismatch")
         async with asyncio.timeout(15), self.client() as client:
-            return await client.post_once(f"/v1/shipments/{op.awb}/{action}", body, str(op.key))
+            return await client.post_once(
+                f"/v1/shipments/{op.awb}/{action}", body, str(op.key), authorized=authorized
+            )
 
 
 def matches(shipment: Shipment, op: Operation, body: dict) -> Evidence:

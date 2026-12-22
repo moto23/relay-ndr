@@ -1648,3 +1648,158 @@ def test_unrelated_action_consent_cannot_submit_reattempt(scenario, affirmation)
     s.send("deliver tomorrow evening")
     s.send(affirmation)
     assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "rest is same but pincode is wrong",
+        "rest unchanged except flat number",
+        "baaki sab same but don't send",
+    ],
+)
+def test_context_prefix_cannot_keep_disputed_authority(scenario, reply):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("56 Parcel Lane, Test Clock, 411001")
+    s.send(reply, "unavailable")
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_takeover_while_inference_is_outstanding(scenario):
+    from relay_ndr.services.conversations import RetryTurn
+    from relay_ndr.services.operator import takeover
+
+    s = scenario
+    s.start()
+
+    def paused(**kwargs):
+        takeover(s.service, s.chat)
+        return Interpretation(intent="prepaid", language="en")
+
+    s.agent.interpret = paused
+    with pytest.raises(RetryTurn):
+        s.send("upi chalega kya")
+    assert not s.send("yes") and not s.ops()
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "human"
+
+
+@pytest.mark.parametrize("ack", ["சரி", "சரிங்க", "seri", "sari"])
+@pytest.mark.parametrize("action", ["pay online", "return my order"])
+def test_ambiguous_assent_never_changes_payment_or_disposition(scenario, ack, action):
+    s = scenario
+    s.start(lang="ta")
+    assert say("confirm", "ta") in s.send(action)[0]
+    s.send(ack)
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_payment_acknowledging_parcel_needs_new_summary(scenario):
+    s = scenario
+    s.start(lang="hinglish")
+    s.send("pay online")
+    assert s.send("haan parcel mujhe milega") == [say("payment_clarify", "hinglish")]
+    s.send("yes")
+    assert not s.ops()
+    s.send("pay online")
+    s.send("yes")
+    assert s.ops() == [{"kind": "prepaid"}]
+
+
+def test_hesitation_retains_address_without_confirmation(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE", "hi")
+    s.send("14 East Lane, Orange House, 411001")
+    assert s.send("हम्म") == [say("address_paused", "hi")]
+    with Session(s.engine) as db:
+        row = db.get_one(Conversation, s.chat)
+        assert row.draft["landmark"] == "Orange House" and "expires" not in row.draft
+    revised = s.send("landmark: South Arch")
+    assert "South Arch" in revised[0] and "14 East Lane" in revised[0]
+    assert not s.ops()
+
+
+def test_summary_replay_cannot_extend_or_redisplay_expired_offer(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    delivery = uuid4()
+    address = "18 Park Row, Example Store, 411001"
+    first = s.send(address, key=delivery)
+    s.now += timedelta(seconds=1799)
+    assert s.send("rest is unchanged") == first
+    s.now += timedelta(seconds=1)
+    assert s.send(address, key=delivery) == []
+    assert s.send("rest unchanged") == [say("help", "en")]
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize("ack", ["baki details same rahega", "बाकी पता वही है", "baaki sab same है"])
+def test_mixed_context_repeats_summary_without_extending_authority(scenario, ack):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("18 Park Row, Example Store, 411001")
+    s.now += timedelta(seconds=1798)
+    answer = s.send(ack)
+    assert "Example Store" in answer[0] and not s.ops()
+    s.now += timedelta(seconds=2)
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "lang,request_text,marker",
+    [
+        ("en", "ExampleAlias often asks about UPI", "examplealias"),
+        ("hi", "परीक्षणमित्र को यूपीआई बताओ", "परीक्षणमित्र"),
+        ("hinglish", "ExampleAlias ko upi chalega kya", "examplealias"),
+        ("ta", "கற்பனைநபர் உதவி கேட்கிறார்", "கற்பனைநபர்"),
+        ("ta", "ExampleAlias konjam pesanum", "examplealias"),
+    ],
+)
+def test_private_marker_excluded_from_mock_provider_and_logs(
+    scenario, caplog, lang, request_text, marker
+):
+    import json
+    import logging
+
+    from relay_ndr.integrations.recovery_agent import (
+        FallbackAgent,
+        OpenRouterAgent,
+        classification_prompt,
+    )
+
+    caplog.set_level(logging.INFO)
+    hosts = []
+
+    def handle(request):
+        payload = json.loads(request.content)
+        hosts.append(request.url.host)
+        content = payload["messages"][0]["content"]
+        assert marker not in content.casefold()
+        assert content == classification_prompt(
+            mask(request_text), "open", language_hint(request_text, lang)
+        )
+        return httpx.Response(503, json={"error": {"message": request_text}})
+
+    transport = httpx.MockTransport(handle)
+    s = scenario
+    s.service.agent = FallbackAgent(
+        GroqAgent(AgentSettings(groq_api_key=SecretStr("fixture")), transport=transport),
+        OpenRouterAgent(SecretStr("other"), transport=transport),
+    )
+    s.start(lang=lang)
+    s.send(request_text)
+    assert hosts == ["api.groq.com", "openrouter.ai"]
+    assert marker not in caplog.text.casefold() and not s.ops()
+
+
+def test_private_name_fragment_stays_local(scenario, caplog):
+    s = scenario
+    s.start(lang="hi")
+    s.send("कल्पनामित्र को यूपीआई बताओ")
+    assert not s.agent.inputs and not s.ops()
+    assert "कल्पनामित्र" not in caplog.text

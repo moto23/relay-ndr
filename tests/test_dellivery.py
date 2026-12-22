@@ -627,3 +627,91 @@ async def test_automation_lifespan_gates_and_launch(tenants, monkeypatch):
     with pytest.raises(ValueError, match="dedicated live operations"):
         async with app.router.lifespan_context(app):
             pytest.fail("Mixed runtime must fail closed")
+
+
+@pytest.mark.parametrize("phase", ["waiting", "sent"])
+def test_stop_across_payment_dispatch_boundary(tenants, monkeypatch, phase):
+    """Pause at a permit wait or after upstream success, then deliver STOP."""
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.automation import maintain
+
+    engine, a, b = tenants
+    a.reason = "COD_NOT_READY"
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    rt = evaluation.sandbox_runtime(engine)
+    session, _ = rt.open("parcel", a.key)
+    chat = rt.sessions[session].chat_id
+    rt.service.receive(chat, uuid4(), "pay online")
+    rt.service.receive(chat, uuid4(), "yes")
+    with Session(engine) as db:
+        payment = db.get_one(Conversation, chat).operation
+    budget = shared_budget(a.client.source)
+    acquire = budget.acquire
+    triggered = []
+
+    def stop():
+        triggered.append(True)
+        assert rt.service.receive(chat, uuid4(), "stop contacting me") == []
+
+    async def wait(*, max_wait=None):
+        await acquire(max_wait=max_wait)
+        if max_wait is not None and phase == "waiting" and not triggered:
+            stop()
+
+    def wire(request):
+        reply = a.handle(request)
+        if request.url.path.endswith("/payment-mode") and phase == "sent":
+            stop()
+            raise httpx.ReadTimeout("fixture lost acknowledgement")
+        return reply
+
+    monkeypatch.setattr(budget, "acquire", wait)
+    a.client.transport = httpx.MockTransport(wire)
+    for _ in range(7):
+        maintain(rt.service, bindings=rt.active_bindings())
+    assert triggered == [True]
+    assert not b.requests
+    assert [w[1].split("/")[-1] for w in a.writes] == (
+        ["payment-mode"] if phase == "sent" else []
+    ) + ["opt-out"]
+    with Session(engine) as db:
+        row = db.get_one(Conversation, chat)
+        assert row.stage == "stopped" and row.operation != payment
+        assert db.get_one(LedgerEntry, payment).state == (
+            "verified" if phase == "sent" else "rejected"
+        )
+        assert db.get_one(LedgerEntry, row.operation).state == "verified"
+        assert (
+            len(
+                db.scalars(
+                    select(ChatTurn).where(ChatTurn.chat_id == chat, ChatTurn.outbound.is_not(None))
+                ).all()
+            )
+            == 3
+        )
+    assert rt.reply(session, uuid4(), "yes") == []
+
+
+def test_pin_lost_between_confirmation_and_dispatch(tenants, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.services.automation import maintain
+
+    engine, a, b = tenants
+    a.reason = "ADDRESS_ISSUE"
+    a.shipment["address"]["landmark"] = "Old Gate"
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    rt = evaluation.sandbox_runtime(engine)
+    session, _ = rt.open("parcel", a.key)
+    binding = rt.sessions[session]
+    offer = rt.reply(session, uuid4(), "landmark: Library Gate")
+    assert "1 Street" in offer[0] and "Library Gate" in offer[0]
+    rt.service.receive(binding.chat_id, uuid4(), "yes", serviceable_lookup=binding.serviceable)
+    a.available = False
+    maintain(rt.service, bindings=rt.active_bindings())
+    assert not a.writes and not b.requests
+    assert a.requests.count("/v1/pincodes/411001") == 2
+    with Session(engine) as db:
+        row = db.get_one(Conversation, binding.chat_id)
+        assert db.get_one(LedgerEntry, row.operation).state == "rejected"

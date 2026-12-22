@@ -138,12 +138,18 @@ class TmsReadClient:
         ):
             raise ValueError("Expected a relative endpoint path")
 
-    async def post_once(self, path: str, body: dict, key: str) -> WriteOutcome:
+    async def post_once(
+        self, path: str, body: dict, key: str, *, authorized: Callable[[], bool]
+    ) -> WriteOutcome:
         self._validate_path(path)
         try:
             await self._budget.acquire(max_wait=3)
         except TmsReadError:
             return WriteOutcome.RETRYABLE_NOT_APPLIED
+        # The permit wait is interruptible by a concurrent STOP. Check once more
+        # immediately before the single POST. Never hold a contact lock across HTTP.
+        if not authorized():
+            return WriteOutcome.DEFINITELY_REJECTED
         try:
             response = await self._client.post(path, json=body, headers={"Idempotency-Key": key})
         except httpx.RequestError:

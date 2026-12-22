@@ -4,6 +4,18 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "address_paused": (
+        "No change sent. Which address detail should we check again?",
+        "बदलाव नहीं भेजा गया है। पते का कौन सा हिस्सा फिर से जाँचें?",
+        "Koi change nahi bheja. Address ka kaunsa hissa dobara check karein?",
+        "மாற்றம் அனுப்பப்படவில்லை. முகவரியில் எதை மீண்டும் சரிபார்க்க வேண்டும்?",
+    ),
+    "payment_clarify": (
+        "No change sent. To switch from cash, please ask to pay online.",
+        "बदलाव नहीं भेजा है। नकद की जगह ऑनलाइन भुगतान चाहिए तो साफ़ लिखें।",
+        "Koi change nahi bheja. Cash ki jagah online payment chahiye toh bataiye.",
+        "மாற்றம் அனுப்பப்படவில்லை. இணையத்தில் பணம் செலுத்த விரும்பினால் தெரிவிக்கவும்.",
+    ),
     "payment_review": (
         "I can’t verify that payment here. Please check with support before paying again.",
         "भुगतान की पुष्टि यहाँ नहीं हो सकती। दोबारा भुगतान से पहले सहायता टीम से जाँच करें।",

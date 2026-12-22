@@ -23,7 +23,7 @@ def affirmative(text: str, action: str | None = None) -> bool:
             r"(?:ji )?haa?n(?: ji| sahi hai| kar (?:do|dijiye))?|"
             r"(?:th[ei]+k|tik) hai kar (?:do|dijiye)|"
             r"(?:जी )?हा[ँं](?: ?जी)?(?: सही है| कर दीजिए| ठीक है| पक्का)?|पुष्टि|"
-            r"ஆம்(?: சரி)?|ஆமா(?: ஓகே)?|சரி(?:ங்க)?(?: அதுதான்)?|உறுதி|"
+            r"ஆம்(?: சரி)?|ஆமா(?: ஓகே)?|சரி(?:ங்க)? அதுதான்|உறுதி|"
             r"aama+m?(?: s[ea]ri(?:nga)?)?",
             value,
         )
@@ -40,7 +40,7 @@ _ACTION_CONFIRM = {
     "correct_address": re.compile(
         r"correct|yes add (?:it|that)|(?:जी )?हा[ँं] लिख लीजिए|ஆம் சேர்த்துடுங்க"
     ),
-    "reattempt": re.compile(r"sari|seri"),
+    "reattempt": re.compile(r"sari|seri|சரி(?:ங்க)?"),
 }
 
 

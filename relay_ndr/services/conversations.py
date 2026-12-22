@@ -452,6 +452,7 @@ class ConversationService:
             )
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
             consent = affirmative(text, row.draft.get("action") if stage == "confirm" else None)
+            pending = row.draft.get("action") if stage == "confirm" else None
             expires = row.draft.get("expires", 0)
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
         lookup = serviceable_lookup or self.serviceable
@@ -483,13 +484,26 @@ class ConversationService:
                 clean,
             )
         )
+        # A prefix cannot override a trailing correction, condition or withdrawal.
         retain = stage == "confirm" and bool(
-            re.search(
-                r"^(?:rest (?:is )?(?:unchanged|same)|baaki .{0,16}same|बाकी .{0,16}वही)", clean
+            re.fullmatch(
+                r"rest (?:is )?(?:unchanged|same)|"
+                r"(?:baaki|baki|बाकी) (?:(?:sab|सब|address|पता|details) )?"
+                r"(?:same|वही)(?: (?:hai|है|रहेगा|rahega))?",
+                clean,
             )
         )
+        hesitant = stage == "confirm" and clean in {"हम्म", "हूँ", "hmm", "umm"}
         patch = {}
         conversational = information_request(clean, stage)
+        if (
+            pending == "prepaid"
+            and not consent
+            and re.match(r"^(?:yes|yep|haan?|ji|हाँ|ஆம்|aama)\s", clean)
+            and set(words(clean)) & {"order", "parcel", "package", "ऑर्डर", "ஆர்டர்"}
+        ):
+            # Agreement about the shipment is not payment-switch consent.
+            conversational = "payment_clarify"
         if not (
             suppress
             or stopped
@@ -499,6 +513,7 @@ class ConversationService:
             or escalate
             or abandon
             or retain
+            or hesitant
             or conversational
             or (consent or clean in NO)
         ):
@@ -553,7 +568,11 @@ class ConversationService:
                 if prior.outbound and any(
                     prior.outbound.endswith(say("confirm", lang)) for lang in LANGS
                 ):
-                    if row.stage != "confirm" or prior.outbound != self._summary(row):
+                    if (
+                        row.stage != "confirm"
+                        or row.draft.get("expires", 0) <= self.clock().timestamp()
+                        or prior.outbound != self._summary(row)
+                    ):
                         return []
                 return [prior.outbound] if prior.outbound else []
             if contact.stopped:
@@ -617,11 +636,17 @@ class ConversationService:
                 outcome, subject = "declined", "message"
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
-            elif stage == "confirm" and clean in {"हम्म", "हूँ", "hmm", "umm"}:
+            elif hesitant:
                 # Keep the draft but revoke authority after a hesitant acknowledgement.
                 outcome, subject = "clarify", row.draft["action"]
                 row.stage = "open"
                 row.draft = {k: v for k, v in row.draft.items() if k != "expires"}
+                msg = say(
+                    "address_paused" if subject == "correct_address" else "help", row.language
+                )
+            elif retain and not promise and expires <= decided_at.timestamp():
+                row.stage, row.draft = "open", {}
+                outcome, subject = "clarify", "message"
                 msg = say("help", row.language)
             elif retain and not promise:
                 # Never extend a proposal lease for context or an acknowledgement.
