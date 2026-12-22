@@ -1317,3 +1317,334 @@ def test_separate_consent_delivery_ids_only_submit_once(scenario):
         list(workers.map(lambda _: s.service.receive(s.chat, uuid4(), "yes please"), range(3)))
     assert len(s.ops()) == 1
     assert s.ops()[0]["kind"] == "reattempt"
+
+
+@pytest.mark.parametrize("elapsed,submitted", [(1799, True), (1800, False), (1801, False)])
+def test_lease_after_restart(scenario, elapsed, submitted):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("14 Demo Park, near West Arch, 411001")
+    s.now += timedelta(seconds=elapsed)
+    restarted = ConversationService(
+        s.engine,
+        s.agent,
+        clock=lambda: s.now,
+        reminder_delay=timedelta(minutes=5),
+        handoff_delay=timedelta(minutes=5),
+    )
+    calls = []
+    restarted.receive(
+        s.chat, uuid4(), "yes please", serviceable_lookup=lambda pin: calls.append(pin) or True
+    )
+    assert bool(s.ops()) == submitted == bool(calls)
+    assert len(calls) <= 1
+
+
+@pytest.mark.parametrize("change", ["No more calls please", "tomorrow morning"])
+def test_classifier_cannot_overwrite_a_newer_turn(scenario, change):
+    from threading import Event
+
+    from relay_ndr.services.conversations import RetryTurn
+
+    s = scenario
+    s.start()
+    ready, release = Event(), Event()
+
+    def delayed(**kwargs):
+        ready.set()
+        assert release.wait(8)
+        return Interpretation(intent="prepaid", language="en")
+
+    s.agent.interpret = delayed
+    with ThreadPoolExecutor(1) as workers:
+        reply = workers.submit(s.service.receive, s.chat, uuid4(), "upi chalega kya")
+        try:
+            assert ready.wait(8)
+            s.send(change)
+        finally:
+            release.set()
+        if "calls" in change:
+            assert reply.result() == [] and s.ops() == [{"kind": "opt_out"}]
+        else:
+            with pytest.raises(RetryTurn):
+                reply.result()
+            assert not s.ops()
+            s.send("yes")
+            assert s.ops()[0]["kind"] == "reattempt"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My name is FixtureName, contact alternate 9898989898",
+        "Flat 72 Cedar Road, Example Park, 410011",
+        "VPA demo@fixture.test",
+        "AWB ABC7788",
+        "email demo@example.invalid",
+        "மேற்கு தெரு 24",
+        "என் பெயர் Example",
+        "mujhe veedu 52 ke paas milna",
+        "मेरा नाम Example, गली 14",
+        "payment reference 1234-9876",
+        "call 98765 12345 or 87654 12345",
+        "near Demo Museum",
+    ],
+)
+def test_sensitive_inputs_are_local(scenario, text, caplog):
+    s = scenario
+    s.start()
+    s.send(text, "prepaid")
+    assert not s.agent.inputs and not s.ops()
+    assert text not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "lang,text,keep",
+    [
+        ("en", "FixtureName wants to pay online", "pay online"),
+        ("hi", "उदाहरण सुबह नकद भुगतान", "सुबह नकद भुगतान"),
+        ("hinglish", "Example ko kal subah nahi", "kal subah nahi"),
+        ("ta", "புனைவு நாளை காலை", "நாளை காலை"),
+        ("ta", "Example venam naalai kaalai", "venam naalai kaalai"),
+    ],
+)
+def test_mask_retains_delivery_words(lang, text, keep):
+    from relay_ndr.integrations.recovery_agent import classification_prompt
+
+    projected = mask(text)
+    assert projected.startswith("_") and keep in projected
+    prompt = classification_prompt(projected, "open", lang)
+    assert text.split()[0] not in prompt
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Please erase my number now",
+        "इस नम्बर पर कुछ भी मत भेजना",
+        "எந்த செய்தியும் வரக்கூடாது",
+        "sms pannadheenga please",
+        "not one more call!",
+    ],
+)
+def test_suppression_in_later_turn(scenario, text):
+    s = scenario
+    s.start()
+    assert s.send("prepaid")
+    assert s.send(text) == [] and not s.send("yes")
+    assert s.ops() == [{"kind": "opt_out"}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This SIM previously belonged to someone else",
+        "मैंने नया नम्बर लिया, पहले किसी और का था",
+        "I am her flatmate, please return this",
+        "rong number sir",
+    ],
+)
+def test_reassigned_contact_is_held(scenario, text):
+    s = scenario
+    s.start()
+    assert not s.send(text)
+    assert not s.ops() and not s.start(event="second")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["I need a supervisor now", "agent se baat please", "ஆள் கூட பேசணும்", "पैसे कट गए, अब क्या करूँ?"],
+)
+def test_direct_escalation_ends_automation(scenario, text):
+    s = scenario
+    s.start()
+    s.send("prepaid")
+    assert s.send(text) == [say("handoff", language_hint(text, "en"))]
+    assert not s.send("yes") and not s.ops()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't want an agent",
+        "the driver said contact a supervisor",
+        "do not erase my number",
+        "no need to talk to a human",
+        "this is not a wrong number",
+    ],
+)
+def test_negated_support_requests_do_not_close(scenario, text):
+    s = scenario
+    s.start()
+    s.send(text, "unavailable")
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "open"
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "text,slot",
+    [
+        ("send it 2 days from today post lunch", "afternoon"),
+        ("wednsday mornings please", "morning"),
+        ("bring it day after evening", "evening"),
+        ("நாளன்னைக்கு காலையில அனுப்பவும்", "morning"),
+    ],
+)
+def test_slot_aliases_need_fresh_consent(scenario, text, slot):
+    s = scenario
+    s.start()
+    assert "2026-01-07" in s.send(text, "unavailable")[0]
+    assert not s.ops()
+    s.send("yep please")
+    assert s.ops() == [dict(kind="reattempt", day="2026-01-07", slot=slot)]
+
+
+@pytest.mark.parametrize(
+    "request_text,consent,kind",
+    [
+        ("Please let me pay on my mobile", "yes switch it", "prepaid"),
+        (
+            "I bought another yesterday so this parcel can go back",
+            "yes return the parcel",
+            "return_to_origin",
+        ),
+        ("order nahi lena", "haan return kar do", "return_to_origin"),
+        ("UPI la pay panren", "ஆமா மாத்துங்க", "prepaid"),
+    ],
+)
+def test_action_specific_affirmation(scenario, request_text, consent, kind):
+    s = scenario
+    s.start()
+    s.send(request_text, "unavailable")
+    assert not s.ops()
+    s.send(consent)
+    assert s.ops() == [{"kind": kind}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I can't pay on my mobile",
+        "I could go back",
+        "he said it can go back",
+        "cash or pay on phone tomorrow",
+        "if it can go back",
+        "don't change the PIN to 411001",
+    ],
+)
+def test_unclear_or_conditional_disposition_never_authorizes(scenario, text):
+    s = scenario
+    s.start()
+    s.send(text, "unavailable")
+    s.send("yes")
+    assert not s.ops()
+
+
+def test_labelled_edits_retain_latest_fields(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    original = dict(line="45 Mock Lane", landmark="Old Hall", pin="411002")
+
+    def turn(text):
+        return s.service.receive(s.chat, uuid4(), text, existing_address=original)
+
+    assert "Old Hall" in turn("pincode: 411001")[0]
+    assert "New Library" in turn("landmark: New Library")[0]
+    assert not s.ops()
+    turn("yes please")
+    with Session(s.engine) as db:
+        snapshot = db.get_one(AddressSnapshot, UUID(s.ops()[0]["address_ref"]))
+        assert (snapshot.line, snapshot.landmark, snapshot.pincode) == (
+            "45 Mock Lane",
+            "New Library",
+            "411001",
+        )
+
+
+def test_missing_context_does_not_guess(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("tell the driver to use the west gate", "unavailable")
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize("line", ["Flat 23 North Row", "Door 16 Sample Place"])
+def test_bundled_address_takes_precedence(scenario, line):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    summary = s.send(f"{line}, Near Example Hall, PIN 411001")[0]
+    assert line in summary and "Example Hall" in summary and "411001" in summary
+    assert not s.ops()
+    s.send("yes")
+    assert s.ops()[0]["kind"] == "correct_address"
+
+
+@pytest.mark.parametrize("message", ["The bus stop is nearby", "My agent called earlier"])
+def test_classifier_cannot_suppress_innocuous_contact(scenario, message):
+    s = scenario
+    s.start()
+    assert s.send(message, "stop")
+    assert s.agent.inputs
+    assert s.start(event="another") and not s.ops()
+    with Session(s.engine) as db:
+        assert (
+            db.scalar(
+                select(Conversation.stage).where(
+                    Conversation.source == s.source, Conversation.ndr_id == "event"
+                )
+            )
+            == "open"
+        )
+
+
+@pytest.mark.parametrize(
+    "message", ["pincode 411003 is wrong", "old pincode was 411002, please change"]
+)
+def test_disputed_pin_not_reused(scenario, message):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    reply = s.service.receive(
+        s.chat,
+        uuid4(),
+        message,
+        existing_address=dict(line="8 Model St", landmark="Main Hall", pin="411001"),
+    )
+    assert say("confirm", "en") not in reply[0]
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize("correction", [None, "landmark: Fresh Gate"])
+def test_lease_crosses_deadline_during_lookup(scenario, correction):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("19 Sample Park, East Stair, 411001")
+    s.now += timedelta(seconds=1799)
+    key = uuid4()
+
+    def lookup(pin):
+        assert pin == "411001"
+        s.now += timedelta(seconds=1)
+        if correction:
+            assert "Fresh Gate" in s.send(correction)[0]
+        return True
+
+    s.service.receive(s.chat, key, "yes", serviceable_lookup=lookup)
+    s.send("yes", key=key)
+    assert not s.ops()
+    if correction:
+        s.send("yes")
+        assert len(s.ops()) == 1
+
+
+@pytest.mark.parametrize(
+    "affirmation", ["yes return it", "yes switch it", "correct", "yes add that"]
+)
+def test_unrelated_action_consent_cannot_submit_reattempt(scenario, affirmation):
+    s = scenario
+    s.start()
+    s.send("deliver tomorrow evening")
+    s.send(affirmation)
+    assert not s.ops()

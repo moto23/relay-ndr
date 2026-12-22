@@ -108,21 +108,46 @@ HINGLISH = {
     "parso",
 }
 SLOTS = {
-    "morning": ("morning", "subah", "subha", "kaalai", "kalai", "सुबह", "காலை"),
-    "afternoon": ("afternoon", "dopahar", "mathiyam", "दोपहर", "மதியம்"),
-    "evening": ("evening", "shaam", "sham", "maalai", "शाम", "மாலை"),
+    "morning": (
+        "morning",
+        "mornings",
+        "காலையில",
+        "kaalaila",
+        "subah",
+        "subha",
+        "kaalai",
+        "kalai",
+        "सुबह",
+        "காலை",
+    ),
+    "afternoon": ("afternoon", "madhiyam", "dopahar", "mathiyam", "दोपहर", "மதியம்"),
+    "evening": ("evening", "shm", "shaam", "sham", "maalai", "शाम", "மாலை"),
 }
 DAYS = {
     0: ("today", "aaj", "innaiku", "आज", "இன்று"),
-    1: ("tomorrow", "tommorow", "tomorow", "naalai", "nalaiku", "naalaikku", "kal", "कल", "நாளை"),
-    2: ("day after tomorrow", "parso", "parson", "परसों", "நாளை மறுநாள்"),
+    1: (
+        "tomorrow",
+        "tmrw",
+        "tmr",
+        "kl",
+        "naalaiku",
+        "tommorow",
+        "tomorow",
+        "naalai",
+        "nalaiku",
+        "naalaikku",
+        "kal",
+        "कल",
+        "நாளை",
+    ),
+    2: ("day after tomorrow", "நாளன்னைக்கு", "parso", "parson", "परसों", "நாளை மறுநாள்"),
 }
 WEEKDAYS = (
     ("monday", "somvar", "सोमवार", "திங்கள்", "திங்கட்கிழமை"),
     ("tuesday", "mangalvar", "मंगलवार", "செவ்வாய்", "செவ்வாய்க்கிழமை"),
-    ("wednesday", "budhvar", "बुधवार", "புதன்", "புதன்கிழமை"),
+    ("wednesday", "wednsday", "budhvar", "बुधवार", "புதன்", "புதன்கிழமை"),
     ("thursday", "guruwar", "गुरुवार", "வியாழன்", "வியாழக்கிழமை"),
-    ("friday", "shukravar", "शुक्रवार", "வெள்ளி", "வெள்ளிக்கிழமை"),
+    ("friday", "velliikizhamai", "vellikizhamai", "shukravar", "शुक्रवार", "வெள்ளி", "வெள்ளிக்கிழமை"),
     ("saturday", "shanivar", "शनिवार", "சனி", "சனிக்கிழமை"),
     ("sunday", "ravivar", "रविवार", "ஞாயிறு", "ஞாயிற்றுக்கிழமை"),
 )
@@ -142,6 +167,8 @@ mat matlb शायद मत दोबारा फिर अब बदलन�
 morning afternoon evening
 incorrect fix update error cancelled paid already cash unavailable instead denial
 gpay paytm phonepe decline parcel nahin temporarily
+venam vendaam maathunga pesanum kaasu panam anuppunga illai iruppen
+நாளன்னைக்கு மதியம் இல்லை பணம் வேண்டும் பேச உதவி फिर बाद अभी नहीं चाहिए
 contact calls calling messages messaging text stop never without if unless don't dont
 mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi kal subah shaam haan
 मैं मैंने नहीं किया ऑर्डर चाहिए घर पता गलत बदलें नकद ऑनलाइन भुगतान वापस बंद गाली छूट कल सुबह शाम हाँ
@@ -157,6 +184,19 @@ mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi k
 
 def words(text: str) -> list[str]:
     return re.findall(r"[a-z']+|[\u0900-\u097f]+|[\u0b80-\u0bff]+", normalize(text))
+
+
+def private_material(text: str) -> bool:
+    # Refuse classification of contact or identifier spans even if a piece resembles
+    # a vocabulary word. Local collectors run before the classifier boundary.
+    return bool(
+        re.search(
+            r"[\d@]|://|\b(?:street|road|lane|flat|apartment|near|landmark|postal|"
+            r"pincode|house|awb|phone|mobile|email|name|account|vpa|ifsc|card|pin)\b|"
+            r"नाम|मोबाइल|मकान|गली|தெரு|முகவரி|பெயர்|veedu|peyar|naam",
+            normalize(text),
+        )
+    )
 
 
 def mask(text: str) -> str:
@@ -190,6 +230,27 @@ def language_hint(text: str, previous: Language) -> Language:
 
 def resolved_timing(clean: str) -> str:
     # Only drop a negated date when an explicit replacement follows.
+    # A rejected day or payment method may precede a distinct delivery request.
+    clean = re.sub(r"^(?:please )?(?:don't|do not) stop (?:the |my )?delivery[, ]+", "", clean)
+    clean = re.sub(r"^cancel mat karna[!,. ]+", "", clean)
+    # Dates of earlier purchases and moves do not specify delivery dates.
+    clean = re.sub(r"\b(?:shifted|moved|relocated) (?:yesterday|last week)\b", "moved", clean)
+    clean = re.sub(r"^(?:i )?(?:bought|ordered) [^,]{1,75} yesterday so ", "", clean)
+    split = re.split(r"[,।.!]+\s*", clean)
+    if (
+        not re.search(
+            r"\b(?:return|cancel|if|maybe|said|address|refund)\b|रद्द|अगर|वापस|ரத்து", clean
+        )
+        and len(split) > 1
+        and re.search(
+            r"आज नहीं|இன்று வேண்டாம்|innaiku .{0,12}venam|नकद|cash (?:de|thaan)|"
+            r"online.{0,20}theriyadhu",
+            " ".join(split[:-1]),
+        )
+    ):
+        tail = split[-1]
+        if re.search(r"कल|naalai|naalaiku|शुक्रवार|parso|velli|நாளை|tomorrow", tail):
+            clean = tail
     return re.sub(
         r"^not tomorrow[, ]+(?:but )?(?:the )?day after(?: tomorrow)?(?=$|[ ,])",
         "day after tomorrow",
@@ -200,6 +261,12 @@ def resolved_timing(clean: str) -> str:
 def slot_values(text: str, today: date) -> dict[str, str]:
     clean = resolved_timing(normalize(text))
     days = set()
+    clean = re.sub(r"\b(?:post|after) lunch\b|lunch ke baad", "afternoon", clean)
+    clean = re.sub(r"\bday after(?! tomorrow)\b", "day after tomorrow", clean)
+    relative = r"\b([0-9]{1,3}) days? from (?:now|today)\b"
+    for offset in re.findall(relative, clean):
+        days.add((today + timedelta(days=int(offset))).isoformat())
+    clean = re.sub(relative, " ", clean)
     tokens = set(words(clean))
     if re.search(
         r"\b(?:next week|last week|yesterday|next month|"

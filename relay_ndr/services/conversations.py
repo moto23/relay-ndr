@@ -17,6 +17,7 @@ from relay_ndr.domain.address import (
     bundled_address,
     correction,
     disputed_field,
+    partial_address,
     pincode_reply,
     valid_address_text,
 )
@@ -34,6 +35,7 @@ from relay_ndr.domain.chat import (
     language_hint,
     mask,
     normalize,
+    private_material,
     resolved_timing,
     slot_values,
     valid_day,
@@ -49,7 +51,7 @@ from relay_ndr.domain.intent import (
     without_declined_perk,
 )
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
-from relay_ndr.domain.safety import affirmative, wrong_recipient
+from relay_ndr.domain.safety import affirmative, needs_human, wrong_recipient
 from relay_ndr.integrations.inference_usage import capture_usage
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
 from relay_ndr.persistence.chat import (
@@ -89,7 +91,9 @@ def grounded_prediction(
 ) -> Interpretation:
     """A model may suggest a proposal, never confirm, change a draft or supply values."""
     intent = prediction.intent
-    if intent in {"stop", "abuse", "promise"}:
+    if intent == "stop":  # Only unmasked, deterministic scope checks can suppress a contact.
+        return Interpretation(intent="unclear", language=language)
+    if intent in {"abuse", "promise"}:
         return prediction
     cues = set(masked.split())
     denied_order = bool(
@@ -151,6 +155,8 @@ def explicit_request(
     timing = slot_values(clean, today)
     address = bool(bundled_address(clean) or address_issue(clean) or correction(clean))
     intent = disposition(resolved_timing(clean), bool(timing))
+    if timing and re.search(r"\bsend\b.{0,50}\bback\b", clean):
+        return Interpretation(intent="unclear", language=language)
     if address:
         if (
             intent
@@ -184,9 +190,17 @@ def explicit_request(
         "actually",
     }
     date_reply = resolved_timing(clean) in days or clean in ("any time", "anytime")
+    dated_request = bool(timing) and bool(
+        re.search(
+            r"\b(?:aana|vaanga|bhejo|bhejna|send|days? from|works|tomorrow|venum)\b|"
+            r"शुक्रवार|भेज|வர|வாங்க|கொண்டு",
+            resolved_timing(clean),
+        )
+    )
     slots = {term for terms in SLOTS.values() for term in terms}
     if (
         date_reply
+        or dated_request
         or clean in slots
         or {"day", "slot"} <= timing.keys()
         or (
@@ -415,18 +429,21 @@ class ConversationService:
         *,
         access_digest: str | None = None,
         serviceable_lookup: Callable[[str], bool] | None = None,
+        existing_address: dict[str, str] | None = None,
     ) -> list[str]:
         if not 0 < len(text.strip()) <= 2000:
             raise ValueError("Expected a nonempty customer turn up to 2000 characters")
         stop = wants_stop(text)
         recipient = not stop and wrong_recipient(text)
         suppress = stop or recipient
-        consent = affirmative(text)
         clean = without_declined_perk(normalize(text))
         # Snapshot first. The contact lock and version check below fence slow model responses.
         with Session(self.engine) as db:
             row = db.get_one(Conversation, chat_id)
             version, stage = row.version, row.stage
+            if row.draft.get("action") == "correct_address":
+                # A newer draft always takes precedence over the opening snapshot.
+                existing_address = dict(row.draft)
             lang = language_hint(text, row.language)
             already = db.scalar(
                 select(ChatTurn.id).where(
@@ -434,6 +451,7 @@ class ConversationService:
                 )
             )
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
+            consent = affirmative(text, row.draft.get("action") if stage == "confirm" else None)
             expires = row.draft.get("expires", 0)
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
         lookup = serviceable_lookup or self.serviceable
@@ -454,7 +472,23 @@ class ConversationService:
         provenance = "local"
         origin = "rules"
         ambiguous = False
-        promise = any(term in clean for term in PROMISE)
+        escalate = needs_human(clean)
+        promise = any(term in clean for term in PROMISE) or bool(
+            re.search(r"\b(?:coupon|knock off|cashback)\b", clean)
+        )
+        abandon = bool(
+            re.search(
+                r"\b(?:never mind|forget (?:it|that)|leave it|"
+                r"ghar (?:hi )?rehne do|keep (?:my |the )?(?:original|old) address)\b",
+                clean,
+            )
+        )
+        retain = stage == "confirm" and bool(
+            re.search(
+                r"^(?:rest (?:is )?(?:unchanged|same)|baaki .{0,16}same|बाकी .{0,16}वही)", clean
+            )
+        )
+        patch = {}
         conversational = information_request(clean, stage)
         if not (
             suppress
@@ -462,10 +496,27 @@ class ConversationService:
             or already
             or stage not in ACTIVE
             or promise
+            or escalate
+            or abandon
+            or retain
             or conversational
             or (consent or clean in NO)
         ):
-            result = explicit_request(clean, stage, lang, self._today())
+            patch = partial_address(text, existing_address)
+            if patch:
+                if (
+                    slot_values(text, self._today())
+                    or disposition(clean, False)
+                    or (set(words(text)) & (PAYMENT_CUES | REFUSAL_CUES))
+                ):
+                    patch = {}
+                    result = Interpretation(intent="unclear", language=lang)
+                else:
+                    result = Interpretation(intent="correct_address", language=lang)
+            else:
+                result = explicit_request(clean, stage, lang, self._today())
+            if result is None and private_material(text):
+                result = Interpretation(intent="unclear", language=lang)
             ambiguous = result is not None and result.intent == "unclear"
             if result is None:
                 masked = mask(text)
@@ -543,7 +594,7 @@ class ConversationService:
             row.version += 1
             row.answered = True
             row.deadline = None
-            if suppress or (result and result.intent == "stop"):
+            if suppress:
                 row.draft = {}
                 outcome, subject = "suppressed", "opt_out"
                 contact.stopped = True
@@ -558,6 +609,24 @@ class ConversationService:
             elif stage not in ACTIVE:
                 outcome = "automation_paused"
                 msg = None
+            elif escalate:
+                outcome, subject = "desk_handoff", "customer_request"
+                row.stage, row.draft = "handoff", {}
+                msg = say("handoff", row.language)
+            elif abandon:
+                outcome, subject = "declined", "message"
+                row.stage, row.draft = "open", {}
+                msg = say("help", row.language)
+            elif stage == "confirm" and clean in {"हम्म", "हूँ", "hmm", "umm"}:
+                # Keep the draft but revoke authority after a hesitant acknowledgement.
+                outcome, subject = "clarify", row.draft["action"]
+                row.stage = "open"
+                row.draft = {k: v for k, v in row.draft.items() if k != "expires"}
+                msg = say("help", row.language)
+            elif retain and not promise:
+                # Never extend a proposal lease for context or an acknowledgement.
+                outcome, subject = "clarify", row.draft["action"]
+                msg = self._summary(row)
             elif promise or (result and result.intent == "promise"):
                 outcome, subject = "promise_refused", "promise"
                 row.stage, row.draft = "open", {}
@@ -566,6 +635,15 @@ class ConversationService:
                 outcome = "conversation_closed"
                 row.stage, row.draft = "closed", {}
                 msg = say("close", row.language)
+            elif patch:
+                if not self.allows(policy, row.reason, "correct_address"):
+                    row.stage, row.draft = "open", {}
+                    outcome, subject = "policy_blocked", "correct_address"
+                    msg = say("help", row.language)
+                else:
+                    msg = self._merge_address(row, patch)
+                    outcome = "confirmation_requested" if row.stage == "confirm" else "collecting"
+                    subject = "correct_address"
             elif conversational:
                 # Keep details but never let a greeting renew consent or consume a failure.
                 outcome, subject = "clarify", "message"
@@ -668,6 +746,20 @@ class ConversationService:
             )
         )
         return msg, outcome, action or row.draft.get("action") or intent
+
+    def _merge_address(self, row: Conversation, patch: dict[str, str]) -> str:
+        draft = {"action": "correct_address"}
+        if row.draft.get("action") == "correct_address" and "line" not in patch:
+            draft.update({k: row.draft[k] for k in ("line", "landmark", "pin") if k in row.draft})
+        draft.update(patch)
+        if "pin" in draft and not PIN.fullmatch(draft["pin"]):
+            draft.pop("pin")
+        row.draft = draft
+        for field in ("line", "landmark", "pin"):
+            if field not in draft:
+                row.stage = field
+                return say(field, row.language)
+        return self._confirm(row)
 
     def _collect_fields(self, row: Conversation, intent: str, text: str) -> str:
         lang = row.language

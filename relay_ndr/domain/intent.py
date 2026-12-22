@@ -100,14 +100,48 @@ def disposition(clean: str, timed: bool) -> Intent | None:
     """Return a proposal, a safe redirect, or None for other interpretation."""
     phrase = " ".join(words(clean.replace("’", "'").replace("।", " ")))
     tokens = set(phrase.split())
+    # Strip only explicit COD replacement, never a cancellation of the order itself.
+    switch = re.search(r"\bcod (?:cancel|hata) (?:karke|kar ke)\b", phrase)
+    if switch and re.search(r"\b(?:upi|online|paytm) se (?:le|pay)", phrase):
+        phrase = phrase[: switch.start()] + " pay online " + phrase[switch.end() :]
+        tokens = set(phrase.split())
     if _DECLINE.fullmatch(clean):
         return "refusal"
     insult = _INSULT.search(phrase) or phrase == "stupid"
     denied = _DENIAL.search(phrase)
     unwanted = _UNWANTED.search(phrase)
     directive = _RETURN.search(phrase)
+    if not (
+        timed
+        or _REPORTED.search(phrase)
+        or _PAYMENT.search(phrase)
+        or tokens
+        & (PAYMENT_CUES | {"if", "maybe", "unless", "not", "never", "don't", "mat", "अगर", "मत"})
+    ):
+        if re.search(
+            r"\b(?:it|this|one|parcel|package|order) (?:can|should|must) go back$|"
+            r"\b(?:nahi|nahin) lena$|"
+            r"वापस (?:ले जाओ|ले जाएँ)$|\b(?:parcel|order) venda+m\b.*\bthiruppi\b",
+            phrase,
+        ):
+            return "refusal"
     returning = bool(tokens & REFUSAL_CUES or directive)
     payment = bool(tokens & PAYMENT_CUES or _PAYMENT.search(phrase))
+    mobile = bool(
+        re.search(
+            r"\b(?:pay|do it) (?:on|using|with) (?:my )?(?:phone|mobile)\b|"
+            r"मोबाइल से (?:ही )?भुगतान|\bupi (?:ல|la) (?:கட்டி|pay)",
+            phrase,
+        )
+    )
+    if "do it" in phrase and "cash" not in tokens:
+        mobile = False
+    if mobile and not (timed or returning or denied or unwanted or _REPORTED.search(phrase)):
+        rest = re.sub(r"(?:dont|don't) have .{0,20}cash|छुट्टे पैसे नहीं|காசு இல்ல", " ", phrase)
+        if not _UNCERTAIN.search(rest) and not re.search(
+            r"paid|dont|can't|unable|ना |முடியாது", rest
+        ):
+            return "prepaid"
     if not (insult or denied or unwanted or returning or payment or timed):
         return None
     if _REPORTED.search(phrase) or re.search(r"""["“”‘]|(?<!\w)'""", clean):
@@ -203,6 +237,8 @@ def information_request(clean: str, stage: str) -> str | None:
         clean,
     ):
         return "status"
+    if re.search(r"^(?:hmm+|umm+|maybe|perhaps)(?: ok)?(?: whatever)?$|सोचकर|सोच के", clean):
+        return "help"
     if stage != "open" or RESTRICTED.search(clean):
         return None
     if re.search(

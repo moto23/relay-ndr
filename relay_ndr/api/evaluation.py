@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from threading import Lock
 from time import monotonic, sleep
@@ -44,6 +44,7 @@ class EvaluationShipment:
     policy: BrandPolicy
     writer: WriteAdapter
     serviceable: Callable[[str], bool] | None = None
+    address: dict[str, str] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Binding:
     writer: WriteAdapter
     expires: float
     serviceable: Callable[[str], bool] | None
+    address: dict[str, str] | None = field(default=None, repr=False)
 
 
 class EvaluationRuntime:
@@ -86,7 +88,7 @@ class EvaluationRuntime:
             )
             session_id = uuid4()
             self.sessions[session_id] = Binding(
-                chat_id, shipment.writer, monotonic() + 3600, shipment.serviceable
+                chat_id, shipment.writer, monotonic() + 3600, shipment.serviceable, shipment.address
             )
         return session_id, msg
 
@@ -98,7 +100,11 @@ class EvaluationRuntime:
                 raise HTTPException(404, "Evaluation session unavailable")
         try:
             messages = self.service.receive(
-                binding.chat_id, delivery_id, text, serviceable_lookup=binding.serviceable
+                binding.chat_id,
+                delivery_id,
+                text,
+                serviceable_lookup=binding.serviceable,
+                existing_address=binding.address,
             )
         except RetryTurn:
             raise HTTPException(409, "Retry the turn") from None
@@ -185,6 +191,13 @@ def sandbox_runtime(engine: Engine) -> EvaluationRuntime:
             brands.resolve(event.brand),
             writer,
             writer.serviceable,
+            {
+                "line": shipment.address.line1.get_secret_value(),
+                "pin": shipment.address.pincode.get_secret_value(),
+                "landmark": shipment.address.landmark.get_secret_value()
+                if shipment.address.landmark
+                else "",
+            },
         )
 
     return EvaluationRuntime(service, resolve)

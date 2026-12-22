@@ -59,6 +59,12 @@ _ERROR = re.compile(
 
 
 def address_issue(clean: str) -> bool:
+    if re.search(
+        r"\b(?:moved|shifted|relocated|new address|pudhu address|veedu maathi\w*|"
+        r"office ka address)\b",
+        clean,
+    ) and not re.search(r"\b(?:not|don't|didn't|never)\b", clean):
+        return True
     if not (_COMPONENT.search(clean) and _ERROR.search(clean)):
         return False
     return not re.search(
@@ -97,3 +103,84 @@ def disputed_field(text: str) -> str | None:
         if re.search(rf"(?<!\w)(?:{_LABELS[field]})(?!\w)", clean):
             return field
     return None
+
+
+def existing_fields(address: dict[str, str] | None) -> dict[str, str]:
+    """Only complete, validated carrier records can supply unchanged fields."""
+    if not address:
+        return {}
+    if (
+        valid_address_text(address.get("line", ""), house=True)
+        and valid_address_text(address.get("landmark", ""))
+        and PIN.fullmatch(address.get("pin", ""))
+    ):
+        return {k: address[k] for k in ("line", "landmark", "pin")}
+    return {}
+
+
+def partial_address(text: str, current: dict[str, str] | None) -> dict[str, str]:
+    """Extract explicitly delimited edits. Never infer a missing component from a place name."""
+    value = text.strip().rstrip(".।")
+    if bundled_address(value):
+        return {}  # Complete addresses use the ordinary multi-intent and policy checks.
+    clean = normalize(value)
+    if (
+        not value.isprintable()
+        or RESTRICTED.search(clean)
+        or re.search(
+            r"\b(?:cancel|refund|pay|return|don't|do not|maybe|said|if|password|otp)\b|"
+            r"रद्द|भुगतान|வேண்டாம்|ரத்து",
+            clean,
+        )
+    ):
+        return {}
+    base = existing_fields(current)
+    # Explicit replacement of a unit, with an independently matched original unit.
+    unit = re.fullmatch(
+        r"(?:फ्लैट|मकान|flat|unit)(?: नंबर| number)? (\d{1,5}) "
+        r"(?:नहीं|instead use),? (\d{1,5})(?: है)?",
+        clean,
+    )
+    if unit and base and base["line"].startswith(unit[1] + " "):
+        return {**base, "line": unit[2] + base["line"][len(unit[1]) :]}
+    labelled = correction(value)
+    if labelled and labelled[0] in {"pin", "landmark"} and base:
+        key, part = labelled
+        if (key == "pin" and PIN.fullmatch(part)) or (
+            key == "landmark" and valid_address_text(part)
+        ):
+            return {**base, key: part}
+    codes = re.findall(r"(?<!\d)[1-9]\d{5}(?!\d)", value)
+    if len(codes) == 1 and base and re.search(r"pin ?code|पिनकोड|பின்கோடு", clean):
+        if (
+            codes[0] != base["pin"]
+            and re.search(r"change|update|बदल|galat|wrong", clean)
+            and not re.search(
+                r"\d{6}.{0,12}(?:wrong|incorrect|galat|गलत)|\b(?:not|never|old|was)\b", clean
+            )
+            and "," not in value.replace(", " + codes[0], "")
+        ):
+            return {**base, "pin": codes[0]}
+    # Landmark plus PIN supplied after the house and street.
+    pair = re.fullmatch(
+        r"(.+?),\s*(?:pin(?:code)?|पिन(?:कोड)?|பின்கோடு)\s*[: -]?\s*(\d{1,9})", value, re.I
+    )
+    if pair:
+        note = re.sub(r"^(?:landmark(?: is)?|near|पास में|பக்கத்துல)\s+", "", pair[1], flags=re.I)
+        if valid_address_text(note) and not re.search(r"\d", note):
+            return {"landmark": note, "pin": pair[2]}
+    # A location instruction is not authority to replace house or street.
+    if re.search(r"\b(?:rider|driver|courier)\b|डिलीवरी वाले|விநியோக", clean) and re.search(
+        r"\b(?:gate|behind|beside|opposite|near|peeche|paas)\b|सामने|पास|பக்க|கேட்", clean
+    ):
+        if valid_address_text(value) and not re.search(r"\d{5,}", value):
+            return {**base, "landmark": value}
+    tail = re.split(r"[।.!]\s+", value)[-1]
+    if re.match(r"(?:मकान|எண்|house|door|flat)\s+\d", tail, re.I) and "," in tail:
+        if valid_address_text(tail, house=True):
+            return {"line": tail}
+    # A positive unit followed by an explicitly rejected one.
+    fix = re.fullmatch(r"(?:it'?s |new )?(\d+[/\-]\w+) not \d+[/\-]\w+(, .+)", tail, re.I)
+    if fix and valid_address_text(fix[1] + fix[2], house=True):
+        return {"line": fix[1] + fix[2]}
+    return {}

@@ -9,20 +9,39 @@ def normalize(text: str) -> str:
     return " ".join(normalized.split()).strip(" .!?।,")
 
 
-def affirmative(text: str) -> bool:
+def affirmative(text: str, action: str | None = None) -> bool:
     # Do not strip question marks, extra clauses, numbers or arbitrary punctuation.
     raw = unicodedata.normalize("NFKC", text).casefold().strip()
     value = " ".join(raw.rstrip(".!।").replace(",", " ").split())
+    if action and action in _ACTION_CONFIRM and _ACTION_CONFIRM[action].fullmatch(value):
+        return True
     return bool(
         re.fullmatch(
-            r"yes(?: please| confirm| correct| (?:that is|that's) correct| go ahead)?|confirm|"
+            r"(?:yes|yep)(?: please| pls| confirm| sahi| correct| "
+            r"(?:that is|that's|thats) (?:correct|right)| go ahead)?|"
+            r"(?:ok )?confirm|ya go ahead|haa(?:n)? (?:done|sahi|confirm)|"
             r"(?:ji )?haa?n(?: ji| sahi hai| kar (?:do|dijiye))?|"
             r"(?:th[ei]+k|tik) hai kar (?:do|dijiye)|"
-            r"(?:जी )?हा[ँं](?: जी| सही है| कर दीजिए)?|पुष्टि|"
-            r"ஆம்(?: சரி)?|சரி|உறுதி|aama+m?(?: seri| sari)?",
+            r"(?:जी )?हा[ँं](?: ?जी)?(?: सही है| कर दीजिए| ठीक है| पक्का)?|पुष्टि|"
+            r"ஆம்(?: சரி)?|ஆமா(?: ஓகே)?|சரி(?:ங்க)?(?: அதுதான்)?|உறுதி|"
+            r"aama+m?(?: s[ea]ri(?:nga)?)?",
             value,
         )
     )
+
+
+# Only accept a disposition-specific affirmation for that same proposed action.
+_ACTION_CONFIRM = {
+    "prepaid": re.compile(r"yes (?:pls |please )?switch(?: it)?|ஆமா(?:ங்க)? மாத்துங்க"),
+    "return_to_origin": re.compile(
+        r"yes (?:please )?return (?:it|the parcel)|haa?n return (?:maar |kar )?do|"
+        r"हा[ँं](?: भाई)? वापस (?:ही )?करना है|aama return (?:thaan|than)"
+    ),
+    "correct_address": re.compile(
+        r"correct|yes add (?:it|that)|(?:जी )?हा[ँं] लिख लीजिए|ஆம் சேர்த்துடுங்க"
+    ),
+    "reattempt": re.compile(r"sari|seri"),
+}
 
 
 # Scope modifiers to clauses so a separate direct STOP still takes precedence.
@@ -30,7 +49,8 @@ _REPORTED = re.compile(
     r"\b(?:said|told|says?|quoted?|example|translate|bola|kaha|asked|means?)\b|कहा|சொன்னார்"
 )
 _NEGATED = re.compile(
-    r"(?:don't|dont|do not|never|not to)(?: want to)? (?:stop|unsubscribe)|"
+    r"(?:don't|dont|do not|never|not to)(?: want to)? "
+    r"(?:stop|unsubscribe|lose|remove|delete|erase)|"
     r"(?:stop|unsubscribe) (?:mat|nahi)|बंद मत|நிறுத்த வேண்டாம்"
 )
 _CHANNEL = (
@@ -43,6 +63,11 @@ _BLOCK = re.compile(
     rf" (?:ever |any |any more |to receive |receiving |"
     rf"sending (?:me )?|send (?:me )?|all |these )*{_CHANNEL}\b|"
     rf"\b{_CHANNEL} (?:me )?no more\b|\bunsubscribe\b|"
+    r"\b(?:lose|remove|delete|erase) (?:my|this) (?:phone )?number\b|"
+    rf"\bnot (?:one|a single) more {_CHANNEL}\b|"
+    r"(?:नंबर|नम्बर) (?:पर|पे) (?:कुछ भी |कुछ )?मत भेज|"
+    r"(?:மெசேஜ|செய்தி|அழைப்பு)\S* (?:வரக்கூடாது|வேண்டாம்)|"
+    rf"\b{_CHANNEL} (?:panna|anuppa)dh(?:ee|i)nga\b|"
     r"\bstop (?:bhejna band|sending$|all communication|reaching out)\b|"
     r"\b(?:no more|stop|do not send) (?:any )?(?:communication|mails?)\b|"
     r"\b(?:phone|fone) (?:mat|na) (?:kar|kij)\w*\b|"
@@ -80,14 +105,43 @@ def wants_stop(text: str) -> bool:
 
 
 def wrong_recipient(text: str) -> bool:
+    clean = normalize(text)
+    if not _REPORTED.search(clean) and re.search(
+        r"(?:नंबर|नम्बर).{0,20}(?:पहले|पुराना).{0,10}किसी और|"
+        r"(?:number|sim) (?:used to belong to|previously belonged to) someone else",
+        clean,
+    ):
+        return True
     return any(
         not _REPORTED.search(part)
         and not re.search(r"\b(?:not (?:a |the )?wrong|if|is this)\b", part)
         and re.search(
             r"\b(?:wrong (?:number|person|recipient|customer)|not my (?:phone )?number|"
             r"mera number nahin?|galat (?:number|aadmi)|wrong num)\b|गलत (?:नंबर|नम्बर|व्यक्ति)|"
-            r"தவறான (?:எண்|நபர்)",
+            r"தவறான (?:எண்|நபர்)|(?:இது )?என் (?:எண்|பார்சல்) இல்லை|"
+            r"\b(?:his|her|uska|uski) (?:roommate|flatmate|neighbour)\b|"
+            r"\b(?:raang?a?|rang[a]?|rong) number\b|yaaru order .{0,30}theriyadhu",
             part,
         )
         for part in clauses(text)
+    )
+
+
+def needs_human(clean: str) -> bool:
+    """A direct handoff or a disputed debit requires a person, even during a proposal."""
+    if _REPORTED.search(clean) or re.search(
+        r"\b(?:don't|dont|do not|never) (?:need|want|call|connect|transfer|speak)|"
+        r"no need to|baat nahi|பேச வேண்டாம்|"
+        r"\b(?:agent|manager|supervisor) (?:called|spoke|came|visited|left)\b",
+        clean,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:human|agent|supervisor|manager|representative|real person)\b|"
+            r"\b(?:senior|insaan|manager|agent) se baat|किसी से बात|इंसान से बात|"
+            r"(?:ஆள்|மனிதர்|அதிகாரி).{0,18}பேச|(?:aal|agent).{0,18}pesanum|"
+            r"(?:पैसे|राशि).{0,18}कट (?:चुके|गए)|(?:charged|debited) twice",
+            clean,
+        )
     )
