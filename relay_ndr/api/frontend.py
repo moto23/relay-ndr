@@ -20,7 +20,13 @@ from sqlalchemy.schema import CreateSchema
 from relay_ndr.domain.chat import DAYS, SLOTS, BrandPolicy, Interpretation, Language
 from relay_ndr.domain.ndr import NdrIdentity
 from relay_ndr.domain.recovery import ChangeDisposition, Reattempt, State
-from relay_ndr.persistence.chat import ChatTurn, Contact, Conversation, OperatorReply
+from relay_ndr.persistence.chat import (
+    ChatTurn,
+    Contact,
+    Conversation,
+    OperatorReply,
+    WorkflowDecision,
+)
 from relay_ndr.persistence.database import Base
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent, store_page
@@ -532,6 +538,22 @@ def detail(rt: Runtime, _role: Role, case_id: UUID) -> CaseDetail:
         row, awb, status = found
         data = summary(*found).model_dump()
         events = [TimelineItem(**asdict(e)) for e in timeline(rt.service.engine, rt.source, awb)]
+        # Only a source-authorized case reaches this point. Keep the public envelope unchanged.
+        decisions = db.scalars(
+            select(WorkflowDecision)
+            .where(WorkflowDecision.chat_id == row.id)
+            .order_by(WorkflowDecision.id)
+        )
+        events.extend(
+            TimelineItem(
+                at=item.at,
+                action=item.origin,
+                state=item.outcome,
+                reason=f"{item.language}:{item.subject}",
+                key=None,
+            )
+            for item in decisions
+        )
         if row.taken_over_at:
             sent = db.scalars(
                 select(OperatorReply.sent_at).join(ChatTurn).where(ChatTurn.chat_id == case_id)

@@ -143,9 +143,11 @@ class GeminiAgent:
                             or candidate.get("finishReason") != "STOP"
                         ):
                             raise AgentUnavailable("Incomplete classification")
-                        return Interpretation.model_validate_json(
+                        parsed = Interpretation.model_validate_json(
                             candidate["content"]["parts"][-1]["text"]
                         )
+                        usage.outcome = "validated"
+                        return parsed
                     if r.status_code == 429:
                         raise AgentUnavailable("quota", category="quota")
                     if r.status_code not in (500, 502, 503, 504):

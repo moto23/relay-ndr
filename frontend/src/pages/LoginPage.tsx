@@ -43,11 +43,11 @@ export function LoginPage() {
 
   const fromState = (location.state as { from?: string } | null)?.from;
   const destination =
-    typeof fromState === "string" && fromState.startsWith("/") && fromState !== "/login"
+    typeof fromState === "string" && /^\/(console|cases|workspace(?:\/[a-f0-9-]+)?)$/.test(fromState)
       ? fromState
       : "/console";
 
-  async function openSampleWorkspace() {
+  async function openWorkspace() {
     setOpeningDemo(true);
     setAuthError(null);
     setFieldError(null);
@@ -118,10 +118,10 @@ export function LoginPage() {
           <BrandMark size={32} />
           <div>
             <h1 className="text-lg font-semibold tracking-[-0.02em] text-ink-primary">
-              Operator sign in
+              {reviewerEnabled ? "Open the recovery console" : "Operator sign in"}
             </h1>
             <p className="text-xs text-ink-secondary">
-              Access your operations workspace
+              {reviewerEnabled ? "Explore 20 shipments without an access token." : "Access your operations workspace"}
             </p>
           </div>
         </div>
@@ -136,7 +136,23 @@ export function LoginPage() {
 
           {authError ? <ErrorBanner error={authError} className="mb-4" /> : null}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {reviewerEnabled && (
+            <div className="mb-5 space-y-3">
+              <Button className="w-full" loading={openingDemo} disabled={loading || openingDemo}
+                onClick={() => void openWorkspace()}>
+                Explore platform <ArrowRight size={16} />
+              </Button>
+              <p className="text-xs leading-relaxed text-ink-secondary">
+                Your private session lasts 45 minutes. Delivery changes are simulated.
+              </p>
+            </div>
+          )}
+          <details key={String(reviewerEnabled)} open={!reviewerEnabled}
+            className={reviewerEnabled ? "border-t border-border-subtle pt-4" : ""}>
+            <summary className={reviewerEnabled ? "cursor-pointer text-sm font-medium text-accent" : "hidden"}>
+              Sign in with an operator token
+            </summary>
+          <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
             <div>
               <label
                 htmlFor="ops-token-input"
@@ -188,8 +204,7 @@ export function LoginPage() {
               >
                 <Lock className="mt-0.5 h-3 w-3 shrink-0" strokeWidth={1.85} aria-hidden="true" />
                 <span>
-                  Held in memory only and cleared on sign-out or reload. Never
-                  placed in URLs or browser storage.
+                  Your token stays in memory until you reload or sign out.
                 </span>
               </p>
             </div>
@@ -206,27 +221,7 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {reviewerEnabled ? (
-            <div className="mt-5 border-t border-border-subtle pt-4">
-              <div className="flex flex-col gap-2">
-                <p className="text-xs text-ink-secondary">
-                  Try the sample workspace
-                </p>
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  loading={openingDemo}
-                  disabled={loading || openingDemo}
-                  onClick={() => void openSampleWorkspace()}
-                >
-                  <span>Explore platform</span>
-                  {!openingDemo ? (
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                  ) : null}
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          </details>
         </section>
       </main>
     </div>

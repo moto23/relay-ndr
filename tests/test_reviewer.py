@@ -187,6 +187,23 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_simultaneous_reviewers_share_capacity(reviewer_app, monkeypatch):
+    monkeypatch.setattr(reviewer, "STARTS_PER_MINUTE", 3)
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture") as client,
+    ):
+        responses = await asyncio.gather(
+            *[client.post(ROOT + "/reviewer", headers=ENTRY) for _ in range(4)]
+        )
+        assert sorted(r.status_code for r in responses) == [201, 201, 201, 429]
+        sessions = [r.json()["access_token"] for r in responses if r.status_code == 201]
+        assert len(set(sessions)) == 3
+        assert next(r for r in responses if r.status_code == 429).headers["retry-after"] == "60"
+
+
+@pytest.mark.anyio
 async def test_concurrent_admission_is_bounded(reviewer_app, monkeypatch):
     monkeypatch.setattr(reviewer, "MAX_SESSIONS", 1)
     app = reviewer_app
@@ -254,7 +271,12 @@ async def test_human_replies_are_scoped_audited_and_suppressed(reviewer_app):
             await client.post(reply, headers=owner | key, json={"text": data["reply_options"][1]})
         ).status_code == 409
         detail = (await client.get(case, headers=owner)).json()
-        assert [event["action"] for event in detail["timeline"]] == ["takeover", "operator_reply"]
+        assert [event["action"] for event in detail["timeline"]] == [
+            "automation",
+            "takeover",
+            "operator_reply",
+        ]
+        assert detail["timeline"][0]["reason"] == "en:COD_NOT_READY"
         assert detail["history"] == data["history"] + [text | {"role": "operator"}]
         assert (await client.get(chat, headers=customer)).json()["history"] == detail["history"]
         stopped = await client.post(

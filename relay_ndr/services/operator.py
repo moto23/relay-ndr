@@ -47,6 +47,7 @@ def resolve(
             command.day.isoformat(), service._today()
         ):
             raise ValueError("Invalid delivery day")
+        service.record(db, row, "operator_attested", command.kind, origin="operator")
         submit_in_session(db, key, row.source, row.ndr_id, command)
         row.stage, row.operation = "submitted", key
         row.version += 1

@@ -1,7 +1,7 @@
 import { shipmentName } from "../lib/status";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -43,6 +43,7 @@ import { ErrorBanner } from "../components/ui/ErrorBanner";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { RelayLine } from "../components/RelayLine";
+import { ReviewerChatButton } from "../components/ReviewerChatButton";
 import { AuditTimeline } from "../components/workspace/AuditTimeline";
 import { ResolutionPanel } from "../components/workspace/ResolutionPanel";
 
@@ -54,6 +55,7 @@ const DETAIL_POLL_MS = 5_000;
 export function WorkspacePage() {
   const { caseId } = useParams<{ caseId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { token, identity, reviewer, setDemoFlag, signOut } = useAuth();
   const reducedMotion = useReducedMotion();
 
@@ -66,7 +68,11 @@ export function WorkspacePage() {
   const [pollEnabled, setPollEnabled] = useState(true);
   const [latestWrites, setLatestWrites] = useState<Record<string, ManualResult>>({});
 
-  const transcriptEndRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const panel of document.querySelectorAll("#panel-conversation, #panel-resolution")) {
+      panel.scrollTop = 0;
+    }
+  }, [caseId]);
 
   useEffect(() => {
     if (caseId) {
@@ -155,12 +161,14 @@ export function WorkspacePage() {
   async function refreshAll() {
     await Promise.all([
       detail ? detailQuery.refetch() : Promise.resolve(),
-      queueQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: ["cases"] }),
+      queryClient.invalidateQueries({ queryKey: ["metrics"] }),
+      queryClient.invalidateQueries({ queryKey: ["chat", caseId] }),
     ]);
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
+    <div className="workspace-shell flex min-h-0 flex-col">
       {/* Mobile / tablet pane switcher */}
       <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-rail px-3 py-2 lg:hidden">
         <div
@@ -216,11 +224,11 @@ export function WorkspacePage() {
       </div>
 
       {/* Three-panel investigation grid */}
-      <div className="investigation grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)_356px] xl:grid-cols-[316px_minmax(0,1fr)_380px]">
+      <div className="investigation grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[296px_minmax(0,1fr)_356px] xl:grid-cols-[316px_minmax(0,1fr)_380px]">
         {/* Panel 1: Case Queue */}
         <aside
           id="panel-queue"
-          aria-label="Case queue"
+          aria-label="Case queue" tabIndex={0}
           className={`flex min-h-0 flex-col border-e border-border-subtle bg-rail ${
             mobilePane === "queue" ? "flex" : "hidden lg:flex"
           }`}
@@ -295,7 +303,7 @@ export function WorkspacePage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
+          <div className="flex-1 p-2.5">
             {queueQuery.isLoading ? (
               <div className="space-y-2">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -385,7 +393,7 @@ export function WorkspacePage() {
         {/* Panel 2: Multilingual Conversation */}
         <section
           id="panel-conversation"
-          aria-label="Conversation transcript"
+          aria-label="Conversation transcript" tabIndex={0}
           className={`flex min-h-0 min-w-0 flex-col bg-canvas ${
             mobilePane === "conversation" ? "flex" : "hidden lg:flex"
           }`}
@@ -498,7 +506,7 @@ export function WorkspacePage() {
               </div>
 
               {/* Plain-text multilingual transcript */}
-              <div className="chat-backdrop min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+              <div className="chat-backdrop flex-1 px-4 py-5 sm:px-6">
                 {detail.history.length === 0 ? (
                   <EmptyState
                     icon={<MessageSquare className="h-5 w-5" strokeWidth={1.75} />}
@@ -538,10 +546,23 @@ export function WorkspacePage() {
                         );
                       })}
                     </AnimatePresence>
-                    <div ref={transcriptEndRef} />
+
                   </div>
                 )}
               </div>
+              {reviewer && detail.status !== "stopped" && (
+                <div className="recovery-launch">
+                  <div>
+                    <strong>{detail.status === "verified" ? "Review the customer reply"
+                      : detail.status === "human" ? "Continue with the specialist"
+                      : detail.status === "confirm" ? "A decision is waiting" : "Step into customer chat"}</strong>
+                    <p>{detail.status === "open" && detail.reason === "COD_NOT_READY"
+                      ? "Try asking to pay online. You can review the offer before confirming."
+                      : "Return here to see how each reply affects this shipment."}</p>
+                  </div>
+                  <ReviewerChatButton key={detail.id} id={detail.id} />
+                </div>
+              )}
             </>
           ) : null}
         </section>
@@ -549,18 +570,18 @@ export function WorkspacePage() {
         {/* Panel 3: Resolution & Audit Timeline */}
         <aside
           id="panel-resolution"
-          aria-label="Resolution controls and audit timeline"
+          aria-label="Resolution controls and audit timeline" tabIndex={0}
           className={`flex min-h-0 flex-col border-s border-border-subtle bg-surface ${
             mobilePane === "resolution" ? "flex" : "hidden lg:flex"
           }`}
         >
           <div className="border-b border-border-subtle px-4 py-3.5">
             <h2 className="text-sm font-semibold text-ink-primary">
-              Resolution &amp; audit
+              Recovery workspace
             </h2>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4">
+          <div className="flex-1 space-y-5 p-4">
             {!caseId ? (
               <p className="text-xs text-ink-muted">
                 No case selected.
@@ -572,6 +593,9 @@ export function WorkspacePage() {
               </div>
             ) : detail ? (
               <>
+                {reviewer && detail.status !== "stopped" && mobilePane === "resolution" && (
+                  <div className="lg:hidden"><ReviewerChatButton key={detail.id} id={detail.id} /></div>
+                )}
                 <ResolutionPanel
                   key={detail.id}
                   detail={detail}
@@ -583,10 +607,10 @@ export function WorkspacePage() {
                   }}
                 />
 
-                <div className="border-t border-border-subtle pt-5">
+                <div className="border-t border-border-subtle pt-5" key={`timeline-${detail.id}`}>
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-secondary">
-                      Audit timeline
+                      Decision timeline
                     </h3>
                     <span className="tabular-nums text-[0.6875rem] text-ink-muted">
                       {detail.timeline.length} event
@@ -618,7 +642,7 @@ function StateNoticeBanner({
       <div className={`flex items-start gap-2 rounded-[var(--radius-control)] border border-accent-border bg-accent-soft px-3 py-2 text-xs text-ink-primary ${className}`}>
         <Headphones className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
         <span>
-          Human takeover active. Automated replies and reminders are frozen; new customer turns still appear below.
+          A specialist owns this case. Automated replies and reminders are paused.
         </span>
       </div>
     );
@@ -651,7 +675,7 @@ function StateNoticeBanner({
         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
         <span>
           {demo
-            ? "Change verified in the simulation."
+            ? "The requested change was verified."
             : "The carrier verified this change."}
         </span>
       </div>

@@ -14,7 +14,7 @@ export function ModeBadge({
         title="Changes are simulated in this private workspace."
       >
         <Layers className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>{compact ? "Sample" : "Sample workspace"}</span>
+        <span>{compact ? "Simulation" : "Simulated deliveries"}</span>
       </span>
     );
   }

@@ -1,5 +1,15 @@
 # Single-host release runbook
 
+## Phase 8A.1 upgrade
+
+Before rollout, set `RELAY_REVIEW_ORIGIN` to the local production build and run `node frontend/tests/landing-story.cjs`. Repeat against the public URL after rollout. This check uses only same-origin reads. For manual review, pause and resume the van with the keyboard, scroll through the parcel handoff, replay the customer replies, switch languages and expand the payment policy. The homepage is illustrative. For persisted evidence open Shipment 01, draft a request in customer chat, send it, confirm and return to the investigation.
+
+Keep the same hostname, networks, credentials, cost ceilings and proxy. Build from the allowlisted release archive and retain the previous images. Check for active evaluation and pending operations. Quiesce web and both APIs, take and transfer the encrypted pair, then switch the release and run both migrators with Compose. Expect `0009_workflow_decision` in each public schema, 12 reviewer tables in the private demo schema and no demo schema tables on the evaluator. Older turns have no retrospective classifier labels.
+
+Run `node frontend/tests/recovery-journey.cjs` with the HTTPS origin below for two additional reviewer sessions. Test a payment change through chat, then return to the decision timeline and the console. Allow at most 10 new sessions per minute, 60 active sessions over 45 minutes and 90 mutations per session. Reuse an open tab when possible. Wait for capacity after a 429.
+
+For rollback from 0009 to 0008, follow the **incompatible schema** procedure below. The previous migrator cannot resolve the newer revision. The 0009 downgrade refuses a populated public evidence table. Preserve the latest encrypted pair and reconcile any events since the pre-upgrade backup before cutover. Obtain approval before any destructive recovery.
+
 ## Phase 8A production review
 
 [Open RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) and choose **Explore platform**. Use fictional inputs. The evaluator paths use the same HTTPS origin and require an authorized tenant for live operations. The [22 December checks](PROGRESS.md#phase-8a-hosted-verification) used no live keys. Keep the host available through 31 January 2027. Review continuation on 2 February. No automatic shutdown or deletion is scheduled.
@@ -39,7 +49,7 @@ The persistent `relay-backup.timer` runs at 20:30 UTC (02:00 IST). It streams a 
 
 The limited Windows task **RelayNDR Encrypted Backup Pull** runs at logon and 09:00 IST. It runs a private copy of [pull-backups.ps1](../deploy/pull-backups.ps1) under `%LOCALAPPDATA%\RelayNDR\production`. It fetches completed snapshots missing locally through pinned SSH and verifies all three checksums. The client must be signed in, online, on an allowed source address and able to sign via the SSH agent. Task result zero and the latest verified timestamp establish successful transfer. Missed runs extend the off-site recovery window. Preserve the protected Windows profile, encrypted key, DPAPI blob and recipient certificate. Loss of that profile can prevent recovery. No independent key escrow was configured.
 
-Use the following drill from the project root under the owning Windows account with Git OpenSSL, Docker Desktop and the pinned PostgreSQL 17 image present. Substitute the intended UTC snapshot. The [verifier](../deploy/verify_backup.py) checks hashes, decrypts in memory and restores into two new databases on a temporary network-disabled PostgreSQL instance. Compare all counts before reviewer expiry can change them. This drill expects the 0008 schema and small review dumps.
+Use the following drill from the project root under the owning Windows account with Git OpenSSL, Docker Desktop and the pinned PostgreSQL 17 image present. Substitute the intended UTC snapshot. The [verifier](../deploy/verify_backup.py) checks hashes, decrypts in memory and restores into two new databases on a temporary network-disabled PostgreSQL instance. Compare all counts before reviewer expiry can change them. The drill accepts small 0008 or 0009 review dumps.
 
 ```powershell
 $base = Join-Path $env:LOCALAPPDATA 'RelayNDR\production'

@@ -247,5 +247,5 @@ export function isAttentionStatus(status: string): boolean {
 
 export function shipmentName(awb: string, reviewer: boolean): string {
   const sample = reviewer && /^SYNTHETIC-(\d+)$/.exec(awb);
-  return sample ? `Sample shipment ${sample[1]}` : awb;
+  return sample ? `Shipment ${sample[1]?.padStart(2, "0")}` : awb;
 }

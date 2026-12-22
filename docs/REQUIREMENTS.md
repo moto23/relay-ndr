@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## Phase 8A.1 review
+
+| Requirement | Evidence |
+| --- | --- |
+| BrandMark, entry paths, route scrolling and connected review | `frontend/tests/recovery-journey.cjs` checks the decoded icon, document and pane movement, an editable customer request, explicit confirmation, the persisted timeline and console totals. `reviewer-acceptance.cjs` covers specialist takeover and manual resolution. |
+| Truthful automation, consent and resolution | `workflow_decision` records the executed path. Audit events retain independent submission and verification states. See `tests/test_conversations.py` and `tests/test_evaluator_agent.py`. |
+| Private evaluation and availability | See the [8A.1 evidence](PROGRESS.md#phase-8a1-local-verification), `tests/test_reviewer.py` and `deploy/review_probe.py`. Keep official inputs and screenshots outside Git. |
+
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
 | Phase 7C visual experience | Visual design approved at `66aa02a` | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. [Phase 8A hosted desktop and mobile checks](PROGRESS.md#phase-8a-hosted-verification) passed. |

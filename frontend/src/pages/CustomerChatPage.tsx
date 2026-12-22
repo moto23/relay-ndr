@@ -31,7 +31,8 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { ApiError, fetchChat, postChatMessage } from "../lib/api";
+import { ApiError, fetchCaseDetail, fetchChat, postChatMessage } from "../lib/api";
+import { shipmentName, formatReason } from "../lib/status";
 import {
   createUuid,
   formatClock,
@@ -66,6 +67,8 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   const reducedMotion = useReducedMotion();
   const {
     identity,
+    token,
+    reviewer,
     getCustomerToken,
     setCustomerToken,
     clearCustomerToken,
@@ -97,6 +100,11 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   }, [routeCaseId]);
 
   const customerToken = routeCaseId ? getCustomerToken(routeCaseId) : null;
+  const shipment = useQuery({
+    queryKey: ["case", routeCaseId],
+    queryFn: ({ signal }) => fetchCaseDetail(token!, routeCaseId!, signal),
+    enabled: Boolean(reviewer && token && routeCaseId && customerToken),
+  });
 
   const chatQuery = useQuery({
     queryKey: ["chat", routeCaseId],
@@ -117,10 +125,8 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   const isSending = pending.some((m) => m.state === "sending");
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: "end",
-    });
+    if (!endRef.current) return;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion ? "instant" : "smooth" });
   }, [chatData?.history.length, pending.length, reducedMotion]);
 
   const autoResizeTextarea = useCallback(() => {
@@ -392,8 +398,8 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-canvas text-ink-primary">
-      <div className="chat-shell mx-auto flex h-full w-full max-w-3xl flex-col border-border-subtle sm:border-x">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink-primary">
+      <div className="chat-shell mx-auto flex flex-1 w-full max-w-3xl flex-col border-border-subtle sm:border-x">
         {/* Chat header */}
         <header className="glass-chrome sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
@@ -410,7 +416,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-sm font-semibold text-ink-primary">
-                  RelayNDR Support
+                  {reviewer && shipment.data ? shipmentName(shipment.data.awb, true) : "RelayNDR Support"}
                 </h1>
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
@@ -449,6 +455,13 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
           </div>
         </header>
 
+        {identity && (
+          <nav aria-label="Recovery navigation" className="chat-navigation">
+            <Link to={`/workspace/${routeCaseId}`}>Investigation</Link>
+            <Link to="/chat">Switch shipment</Link>
+            <Link to="/console">Console</Link>
+          </nav>
+        )}
         {/* Contextual status banner */}
         {status === "stopped" ? (
           <div
@@ -497,9 +510,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
             <span>
-              {chatData?.demo
-                ? "Your simulated delivery update was verified."
-                : "Your delivery update has been verified."}
+              Your delivery update has been verified.
             </span>
           </div>
         ) : status === "rejected" || status === "escalated" ? (
@@ -515,7 +526,12 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
         ) : null}
 
         {/* Chat stream */}
-        <main className="chat-backdrop min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-5 sm:px-6">
+        <main className="chat-backdrop flex-1 px-3.5 py-5 sm:px-6">
+          {reviewer && shipment.data && (
+            <p className="mb-5 text-center text-xs font-medium text-ink-secondary">
+              {shipment.data.brand} · {formatReason(shipment.data.reason)}
+            </p>
+          )}
           {chatQuery.isLoading ? (
             <div className="space-y-4">
               <Skeleton className="h-16 w-3/4 rounded-2xl" />
@@ -670,7 +686,13 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
         </main>
 
         {/* Composer */}
-        <footer className="composer border-t border-border-subtle bg-surface px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <footer className="composer sticky bottom-0 z-10 border-t border-border-subtle bg-surface px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          {reviewer && shipment.data && status === "open" && shipment.data.reason === "COD_NOT_READY" && !draft && !isSending && (
+            <button type="button" className="draft-suggestion" onClick={() => {
+              setDraft("Can I pay online instead?");
+              textareaRef.current?.focus();
+            }}>Draft a request to pay online</button>
+          )}
           {chatData && !chatQuery.isError && !isStopped && !isSending && (
             <VoiceControls
               key={status}

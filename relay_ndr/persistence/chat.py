@@ -43,6 +43,21 @@ class Conversation(Base):
     operation: Mapped[UUID | None]
 
 
+class WorkflowDecision(Base):
+    """Content-free workflow evidence, committed with its conversation transition."""
+
+    __tablename__ = "workflow_decision"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    chat_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversation.id", ondelete="CASCADE"), index=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    origin: Mapped[str]
+    outcome: Mapped[str]
+    language: Mapped[str]
+    subject: Mapped[str]
+
+
 class ChatTurn(Base):
     __tablename__ = "chat_turn"
     __table_args__ = (UniqueConstraint("chat_id", "delivery_id"),)

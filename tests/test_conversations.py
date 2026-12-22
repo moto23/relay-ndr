@@ -742,3 +742,111 @@ def test_local_proposals_obey_snapshotted_actions_and_cod_reason(scenario):
         assert s.send(message) == [say("help", "en")]
         s.send("yes")
     assert not s.ops() and not s.agent.inputs
+
+
+# Additional synthetic utterances, deliberately separate from the official replay.
+NEW_TURNS = [
+    ("en", "Could you switch this parcel to online payment please?", "yes", "prepaid"),
+    ("hi", "मेरा कैश खत्म है, ऑनलाइन भुगतान कर सकता हूँ?", "हाँ", "prepaid"),
+    ("ta", "பணம் இல்லை, ஆன்லைனில் செலுத்த முடியுமா?", "ஆம்", "prepaid"),
+    ("hinglish", "Aaj cash nahi hai, UPI link bhej do na", "haan", "prepaid"),
+    ("en", "Please send this order back to the sender today", "yes", "return_to_origin"),
+    ("hi", "अब यह पार्सल वापस भेज दो कृपया", "हाँ", "return_to_origin"),
+    ("ta", "தயவுசெய்து இந்த ஆர்டரை ரத்து செய்யவும்", "ஆம்", "return_to_origin"),
+    ("hinglish", "Bhai is order ko wapas bhejo please", "haan", "return_to_origin"),
+]
+
+
+@pytest.mark.parametrize("language, text, consent, expected", NEW_TURNS)
+def test_review_paraphrases(scenario, language, text, consent, expected):
+    s = scenario
+    s.start("COD_NOT_READY" if expected == "prepaid" else "CUSTOMER_REFUSED", language)
+    s.send(text, "unavailable")
+    assert not s.ops()
+    # A day cue with a payment or return request is deliberately ambiguous.
+    # Measure first-pass misses separately and require a fresh, clear proposal.
+    if text.startswith("Aaj ") or text.endswith(" today"):
+        assert decisions(s)[-1][1] == "clarify"
+        s.send(consent)
+        assert not s.ops()
+        s.send("UPI link bhej do" if expected == "prepaid" else "Please return the order")
+        assert not s.ops()
+    s.send(consent)
+    assert [op["kind"] for op in s.ops()] == [expected]
+
+
+def decisions(s):
+    from relay_ndr.persistence.chat import WorkflowDecision
+
+    with Session(s.engine) as db:
+        rows = db.scalars(
+            select(WorkflowDecision)
+            .where(WorkflowDecision.chat_id == s.chat)
+            .order_by(WorkflowDecision.id)
+        )
+        return [(r.origin, r.outcome, r.language, r.subject) for r in rows]
+
+
+def test_decision_evidence_is_atomic_and_idempotent(scenario):
+    s = scenario
+    s.start()
+    key = uuid4()
+    s.send("ऑनलाइन भुगतान", key=key)
+    s.send("ऑनलाइन भुगतान", key=key)
+    with pytest.raises(ValueError):
+        s.send("different", key=key)
+    s.send("हाँ")
+    assert decisions(s) == [
+        ("automation", "opening", "en", "COD_NOT_READY"),
+        ("rules", "language_detected", "hi", "hi"),
+        ("rules", "confirmation_requested", "hi", "prepaid"),
+        ("rules", "customer_confirmed", "hi", "prepaid"),
+    ]
+
+
+def test_language_evidence_distinguishes_policy_fallback(scenario):
+    s = scenario
+    s.policy = s.policy.model_copy(update={"languages": ("en",)})
+    s.start()
+    s.send("ऑनलाइन भुगतान")
+    assert decisions(s)[-2] == ("rules", "language_fallback", "en", "hi")
+    assert decisions(s)[-1][2] == "en"
+
+
+def test_decision_evidence_for_denial_and_stop(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("Can I pay by UPI?")
+    assert decisions(s)[-1] == ("rules", "policy_blocked", "en", "prepaid")
+    s.send("STOP")
+    assert s.send("pay online") == []
+    assert decisions(s)[-1][1] == "suppressed"
+    assert len(decisions(s)) == 3
+
+
+def test_no_llm_claim_for_local_or_unavailable_classifier(scenario):
+    s = scenario
+    s.start()
+    s.send("Hmm, hold on a moment", "unclear")
+    s.send("Let me think that over", "unavailable")
+    assert [origin for origin, *_ in decisions(s)] == [
+        "automation",
+        "local_classifier",
+        "rules_fallback",
+    ]
+
+
+def test_only_validated_inference_can_be_labelled_assisted(scenario, monkeypatch):
+    from relay_ndr.integrations.inference_usage import attempt, capture_usage
+
+    def classify(**kwargs):
+        attempt("fixture", "fixture").outcome = "validated"
+        return Interpretation(intent="unclear", language="en")
+
+    s = scenario
+    s.start()
+    monkeypatch.setattr(s.agent, "interpret", classify)
+    with capture_usage() as attempts:
+        s.send("A moment please")
+    assert len(attempts) == 1
+    assert decisions(s)[-1][0] == "llm_assisted"

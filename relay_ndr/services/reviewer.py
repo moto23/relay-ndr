@@ -1,6 +1,7 @@
 """Public synthetic session storage, admission and cleanup within the demo schema."""
 
 import re
+import time
 from copy import copy
 from datetime import timedelta
 from hashlib import sha256
@@ -99,8 +100,13 @@ class CapacityExhausted(Exception):
 
 
 def admit(conn: Connection):
-    if not conn.scalar(select(func.pg_try_advisory_xact_lock(ADMISSION_LOCK))):
-        raise CapacityExhausted
+    # Concurrent judges can wait for a seed transaction without bypassing either cap.
+    deadline = time.monotonic() + 6
+    while not conn.scalar(select(func.pg_try_advisory_xact_lock(ADMISSION_LOCK))):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise CapacityExhausted
+        time.sleep(min(0.1, remaining))
     purge_expired(conn)
     now = conn.scalar(select(func.clock_timestamp()))
     active, recent = conn.execute(

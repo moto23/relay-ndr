@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 8A.1
+
+Codex used the installed Impeccable layout, motion and UI guidance to refine the existing product. It implemented workflow evidence, admission handling, browser checks and synthetic utterances, then ran local offline replays. The new utterances are developer tests, with no independent blind scoring. The LLM provenance tests substitute controlled responses. No hosted inference, gold edits or carrier transactions were authorized or performed. Human visual approval, physical input testing and native-speaker review remain open.
+
 ## Phase 8A hosted verification
 
 Codex verified the release and SSH trust, configured the approved VPS and automatic HTTPS, ran hosted synthetic checks, tested encrypted restores and service restart, and documented operations. The owner unlocked SSH locally, confirmed the cloud firewall, approved VPS changes and authorized the free ACME account. The carrier success cases were isolated fixtures. Browser speech was simulated. No paid generation or live carrier writes were requested by these tests. Human product acceptance, native-speaker evaluation, device testing, independent security review and account billing verification remain open.

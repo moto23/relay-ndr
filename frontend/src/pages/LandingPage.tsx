@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -10,7 +9,8 @@ import {
   X,
   CalendarCheck2,
   PackageX,
-  Route,
+  MessageCircle,
+  Plus,
   MapPinned,
   CreditCard,
   ShieldCheck,
@@ -22,7 +22,9 @@ import {
   postReviewerSession,
 } from "../lib/api";
 import { BrandMark } from "../components/BrandMark";
-import { JourneyMap, RouteMap } from "../components/landing/RouteMap";
+import { Scene } from "../components/landing/Scene";
+import { Parcel } from "../components/landing/Parcel";
+import { RouteMap } from "../components/landing/RouteMap";
 import "./landing.css";
 
 const steps = [
@@ -86,7 +88,6 @@ const messages = [
 export function LandingPage() {
   const { signIn, identity } = useAuth();
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -123,7 +124,7 @@ export function LandingPage() {
       if (e instanceof ApiError && e.status === 404) return navigate("/login");
       setError(
         e instanceof ApiError && e.status === 429
-          ? "All sample workspaces are busy. Please try again in a minute."
+          ? "All review sessions are busy. Try again in a minute."
           : "Couldn’t open the workspace. Please try again.",
       );
     } finally {
@@ -146,12 +147,6 @@ export function LandingPage() {
       <ArrowUpRight size={18} />
     </button>
   );
-  const reveal = {
-    initial: reduced ? (false as const) : { opacity: 0, y: 20 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.12 },
-    transition: { duration: 0.52 },
-  };
   return (
     <div className="site">
       <header
@@ -185,14 +180,14 @@ export function LandingPage() {
               {label}
             </a>
           ))}
-          <Link className="mobile-only" to="/login">
+          {!identity && <Link className="mobile-only" to="/login">
             Operator sign in
-          </Link>
+          </Link>}
         </nav>
         <div className="site-actions">
-          <Link to="/login" className="desktop-only">
+          {!identity && <Link to="/login" className="desktop-only">
             Sign in
-          </Link>
+          </Link>}
           {action}
           <button
             className="mobile-only"
@@ -217,33 +212,35 @@ export function LandingPage() {
                 <em>Second chance.</em>
               </h1>
               <p className="lead">
-                RelayNDR turns failed deliveries into confirmed re-attempts.
-                Reach customers in their language, fix the issue and verify the
-                change with the carrier.
+                When a delivery fails, find out why in the customer’s language.
+                Confirm a new time, address or payment choice, then check the
+                carrier’s record before closing the case.
               </p>
               <div className="hero-actions">
                 {action}
                 <a href="#how-it-works">
-                  How it works <ArrowDown size={17} />
+                  Follow a delivery <ArrowDown size={17} />
                 </a>
               </div>
             </div>
-            <div className="map-stage" role="img" aria-label="Illustrated recovery: delivery fails, the customer confirms a new time, the route updates and the carrier record is verified.">
-              <RouteMap />
-              <div className="map-event missed">
-                <PackageX />
-                <span>Delivery missed</span>
+            <Scene name="delivery route" className="map-stage">
+              <div role="img" aria-label="In this example a delivery fails, the customer confirms tomorrow morning and RelayNDR verifies the new time.">
+                <RouteMap />
+                <div className="map-event missed">
+                  <PackageX />
+                  <span>Delivery missed</span>
+                </div>
+                <div className="map-event contact"><CheckCheck />Message sent</div>
+                <div className="map-event accepted"><MessageCircle />“Tomorrow morning?”</div>
+                <div className="map-event routing"><CheckCheck />Time confirmed</div>
+                <div className="map-event confirmed">
+                  <CalendarCheck2 />
+                  <span>
+                    New time verified<small>Tomorrow morning</small>
+                  </span>
+                </div>
               </div>
-              <div className="map-event contact"><CheckCheck />Customer contacted</div>
-              <div className="map-event accepted"><CalendarCheck2 />New time confirmed</div>
-              <div className="map-event routing"><Route />Route updated</div>
-              <div className="map-event confirmed">
-                <CalendarCheck2 />
-                <span>
-                  Carrier update verified<small>Re-attempt scheduled</small>
-                </span>
-              </div>
-            </div>
+            </Scene>
           </div>
         </section>
         <section className="baseline">
@@ -277,7 +274,7 @@ export function LandingPage() {
               starts a conversation while there’s still time to change the
               delivery.
             </p>
-            <JourneyMap />
+            <Parcel />
           </div>
           <ol className="journey">
             {steps.map(([title, copy], i) => (
@@ -293,7 +290,7 @@ export function LandingPage() {
         </section>
         <section className="product" id="product">
           <div className="outer story">
-            <motion.div {...reveal}>
+            <div>
               <h2>
                 One question,
                 <br />
@@ -318,29 +315,24 @@ export function LandingPage() {
                   </button>
                 ))}
               </div>
-            </motion.div>
-            <div className="thread">
+            </div>
+            <Scene name="example chat" key={language} className="thread">
               <div>
                 <BrandMark size={28} />
                 Delivery support<small>Example chat</small>
               </div>
               <div
                 aria-live="polite"
-                key={language}
                 lang={["en", "hi", "hi-Latn", "ta"][language]}
               >
                 {messages[language]?.slice(1).map((message, i) => (
-                  <motion.p
-                    key={message}
-                    {...reveal}
-                    transition={{ duration: 0.35, delay: i * 0.11 }}
-                  >
+                  <p key={message}>
                     {message}
                     {i % 2 === 1 && <CheckCheck size={15} />}
-                  </motion.p>
+                  </p>
                 ))}
               </div>
-            </div>
+            </Scene>
           </div>
           <div id="capabilities" className="outer capabilities">
             <h2>What the team can resolve</h2>
@@ -350,24 +342,26 @@ export function LandingPage() {
                   MapPinned,
                   "Address corrections",
                   "Check the pincode, street and landmark before updating the shipment.",
+                  "If the new pincode can’t be verified, the address stays unchanged.",
                 ],
                 [
                   CreditCard,
                   "Payment changes",
                   "Offer prepaid delivery when the brand and shipment allow it.",
+                  "A request to pay online starts a proposal. The customer still has to confirm the switch.",
                 ],
                 [
                   ShieldCheck,
                   "Exceptions",
                   "Take over a conversation, review the history and confirm the next step.",
+                  "Automated replies pause during takeover. An opt-out also blocks further outreach.",
                 ],
               ] as const
-            ).map(([Icon, title, description]) => (
-              <div key={String(title)}>
-                <Icon size={24} />
-                <h3>{String(title)}</h3>
-                <p>{String(description)}</p>
-              </div>
+            ).map(([Icon, title, description, example]) => (
+              <details key={title}>
+                <summary><Icon size={24} /><span>{title}</span><Plus size={20} /></summary>
+                <p>{description} {example}</p>
+              </details>
             ))}
           </div>
         </section>
@@ -383,7 +377,7 @@ export function LandingPage() {
           <BrandMark />
           RelayNDR
         </a>
-        <Link to="/login">Operator sign in</Link>
+        <Link to={identity ? "/console" : "/login"}>{identity ? "Return to console" : "Operator sign in"}</Link>
         <Link to="/chat">Customer chat</Link>
         <a href="https://github.com/moto23/relay-ndr">
           GitHub <ArrowUpRight size={15} />

@@ -42,7 +42,7 @@ function recoveryHint(status: number): string {
     case 422:
       return "Review the submitted values and adjust any invalid fields.";
     case 429:
-      return "Wait a minute before opening a demo, or sign in again if your session has reached its action limit.";
+      return "For a new workspace, try again in a minute. If your action limit is reached, start a new session.";
     case 503:
       return "The frontend API is disabled or unavailable. Check server configuration and retry.";
     default:

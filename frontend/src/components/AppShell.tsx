@@ -180,7 +180,7 @@ export function AppShell() {
         {mobileMenuOpen ? (
           <div
             id="mobile-nav"
-            className="border-b border-border-default bg-rail px-4 py-3 shadow-[var(--shadow-overlay)] lg:hidden"
+            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-b border-border-default bg-rail px-4 py-3 shadow-[var(--shadow-overlay)] lg:hidden"
           >
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
@@ -233,7 +233,7 @@ export function AppShell() {
         tabIndex={-1}
         className={
           isWorkspace
-            ? "flex min-h-0 flex-1 flex-col outline-none"
+            ? "flex min-h-0 flex-col outline-none"
             : "mx-auto w-full max-w-[82rem] flex-1 px-5 py-8 outline-none sm:px-8 lg:py-12"
         }
       >

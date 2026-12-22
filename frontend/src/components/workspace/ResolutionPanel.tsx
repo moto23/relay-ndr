@@ -67,7 +67,7 @@ export function ResolutionPanel({
   onPendingWrite,
   latestWrite,
 }: ResolutionPanelProps) {
-  const { token, identity, reviewer, getCustomerToken, setCustomerToken, signOut } = useAuth();
+  const { token, identity, reviewer, setCustomerToken, signOut } = useAuth();
   const navigate = useNavigate();
   const isOperator = identity?.role === "operator";
 
@@ -145,11 +145,7 @@ export function ResolutionPanel({
     onSuccess: (res, caseId) => {
       setConfirmRotateOpen(false);
       setCustomerToken(caseId, res.access_token);
-      if (reviewer) {
-        navigate(`/chat/${caseId}`, {
-          state: { fromWorkspace: true, caseId },
-        });
-      } else if (caseId === detail.id) {
+      if (caseId === detail.id) {
         setIssuedToken(res.access_token);
       }
     },
@@ -274,7 +270,7 @@ export function ResolutionPanel({
               </p>
               <p className="text-xs leading-relaxed text-ink-primary/90">
                 {detail.demo
-                  ? "Waiting for simulated verification."
+                  ? "Waiting for the verification result."
                   : "Polling the case for carrier verification. Do not assume TMS completion until status reads Verified."}
               </p>
               {latestWrite ? (
@@ -311,10 +307,10 @@ export function ResolutionPanel({
             />
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-accent">
-                {detail.demo ? "Simulated recovery verified" : "TMS write-back verified"}
+                {detail.demo ? "Update verified" : "TMS write-back verified"}
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
-                See the audit timeline for details.
+                See the decision timeline for details.
               </p>
             </div>
           </div>
@@ -647,7 +643,7 @@ export function ResolutionPanel({
       ) : null}
 
       {/* Customer chat token rotation */}
-      {isOperator && detail.status !== "stopped" ? (
+      {isOperator && !reviewer && detail.status !== "stopped" ? (
         <div className="space-y-2.5 px-1 py-1">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-ink-secondary" strokeWidth={1.75} aria-hidden="true" />
@@ -656,26 +652,18 @@ export function ResolutionPanel({
             </h3>
           </div>
           <p className="text-xs leading-relaxed text-ink-secondary">
-            {reviewer
-              ? "Continue as the customer."
-              : "Generate a shipment-scoped token for this chat. Issuing rotates the existing token."}
+            Generate a shipment-scoped token. Issuing a token revokes the previous one.
           </p>
 
           <Button
             variant="secondary"
             size="sm"
             className="w-full"
-            onClick={() => {
-              if (!reviewer) setConfirmRotateOpen(true);
-              else if (getCustomerToken(detail.id)) navigate(`/chat/${detail.id}`);
-              else accessMutation.mutate(detail.id);
-            }}
+            onClick={() => setConfirmRotateOpen(true)}
             loading={accessMutation.isPending}
             icon={<KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />}
           >
-            {reviewer
-              ? "Open customer chat"
-              : issuedToken ? "Rotate customer token" : "Issue customer token"}
+            {issuedToken ? "Rotate customer token" : "Issue customer token"}
           </Button>
 
           {issuedToken ? (

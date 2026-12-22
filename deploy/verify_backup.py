@@ -110,7 +110,8 @@ def verify(stamp: str) -> None:
                 data=archive,
             )
             del archive
-            if query(db, "SELECT version_num FROM alembic_version") != "0008_operator_reply":
+            revision = query(db, "SELECT version_num FROM alembic_version")
+            if revision not in {"0008_operator_reply", "0009_workflow_decision"}:
                 raise SystemExit("Review the release revision before continuing")
             counts = (
                 execute(
@@ -132,9 +133,12 @@ def verify(stamp: str) -> None:
                 .decode()
                 .splitlines()
             )
-            if len(counts) != (22 if db == "reviewer" else 11):
+            expected = 22 if db == "reviewer" else 11
+            if revision == "0009_workflow_decision":
+                expected += 2 if db == "reviewer" else 1
+            if len(counts) != expected:
                 raise SystemExit("Unexpected restored schema")
-            print(db, "0008_operator_reply", *counts, sep="\n")
+            print(db, revision, *counts, sep="\n")
     finally:
         run("docker", "stop", cid)
 

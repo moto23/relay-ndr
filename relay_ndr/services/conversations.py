@@ -34,6 +34,7 @@ from relay_ndr.domain.chat import (
 from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.intent import PAYMENT_CUES, REFUSAL_CUES, disposition
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
+from relay_ndr.integrations.inference_usage import capture_usage
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
 from relay_ndr.persistence.chat import (
     AddressSnapshot,
@@ -42,6 +43,7 @@ from relay_ndr.persistence.chat import (
     Conversation,
     EvaluationChat,
     OperatorReply,
+    WorkflowDecision,
 )
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.writeback import submit_in_session
@@ -188,6 +190,27 @@ class ConversationService:
         self.handoff_delay = handoff_delay
         self.serviceable = serviceable
 
+    def record(
+        self,
+        db: Session,
+        row: Conversation,
+        outcome: str,
+        subject: str,
+        *,
+        origin: str = "automation",
+        at: datetime | None = None,
+    ) -> None:
+        db.add(
+            WorkflowDecision(
+                chat_id=row.id,
+                at=at or self.clock(),
+                origin=origin,
+                language=row.language,
+                outcome=outcome,
+                subject=subject,
+            )
+        )
+
     def start(
         self,
         source: str,
@@ -249,6 +272,16 @@ class ConversationService:
             if contact.stopped:
                 return identity, []
             opening = say(policy.tone, lang) + " " + say(reason, lang)
+            db.add(
+                WorkflowDecision(
+                    chat_id=identity,
+                    at=self.clock(),
+                    origin="automation",
+                    language=lang,
+                    outcome="opening",
+                    subject=reason,
+                )
+            )
             db.add(
                 ChatTurn(chat_id=identity, delivery_id=uuid5(identity, "open"), outbound=opening)
             )
@@ -324,10 +357,12 @@ class ConversationService:
             if row.reminded:
                 row.stage = "handoff"
                 row.deadline = None
+                self.record(db, row, "silent_handoff", "no_response")
                 return []
             row.reminded = True
             row.deadline = self.clock() + self.handoff_delay
             msg = say("reminder", row.language)
+            self.record(db, row, "reminder", "no_response")
             db.add(ChatTurn(chat_id=chat_id, delivery_id=uuid5(chat_id, "reminder"), outbound=msg))
             return [msg]
 
@@ -365,6 +400,7 @@ class ConversationService:
                 serviceable = None
         result = None
         provenance = "local"
+        origin = "rules"
         ambiguous = False
         promise = any(term in clean for term in PROMISE)
         if not (stop or stopped or already or stage not in ACTIVE or promise or clean in YES | NO):
@@ -373,11 +409,19 @@ class ConversationService:
             if result is None:
                 masked = mask(text)
                 try:
-                    prediction = self.agent.interpret(masked=masked, stage=stage, language=lang)
+                    with capture_usage() as attempts:
+                        prediction = self.agent.interpret(masked=masked, stage=stage, language=lang)
                     result = grounded_prediction(prediction, stage, masked, lang)
                     provenance = "classifier" if result == prediction else "policy_override"
+                    if attempts and attempts[-1].outcome == "validated":
+                        origin = "llm_assisted" if result == prediction else "llm_overruled"
+                    else:
+                        origin = (
+                            "local_classifier" if result == prediction else "classifier_overruled"
+                        )
                 except AgentUnavailable:
                     provenance = "unavailable"
+                    origin = "rules_fallback"
                     result = None
         with Session(self.engine) as db, db.begin():
             row, contact = self._locked(db, chat_id)
@@ -397,6 +441,7 @@ class ConversationService:
             if version != row.version and not stop and clean in YES:
                 # A late "yes" cannot approve a proposal changed by a concurrent turn.
                 msg = self._confirm(row) if row.stage == "confirm" else None
+                self.record(db, row, "stale_confirmation", "confirmation", origin="rules")
                 db.add(
                     ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg)
                 )
@@ -407,11 +452,24 @@ class ConversationService:
             detected = lang
             if result and lang == row.language and lang not in {"hi", "ta", "hinglish"}:
                 detected = result.language
+            previous = row.language
             row.language = detected if detected in policy.languages else policy.languages[0]
+            decided_at = self.clock()
+            if detected != previous or detected != row.language:
+                self.record(
+                    db,
+                    row,
+                    "language_detected" if detected == row.language else "language_fallback",
+                    detected,
+                    origin="rules" if lang != previous else origin,
+                    at=decided_at,
+                )
+            subject = result.intent if result else "message"
             row.version += 1
             row.answered = True
             row.deadline = None
             if stop or (result and result.intent == "stop"):
+                outcome, subject = "suppressed", "opt_out"
                 contact.stopped = True
                 row.stage = "stopped"
                 if stop:
@@ -420,16 +478,22 @@ class ConversationService:
                     row.stage = "optout_review"
                 msg = None
             elif stage not in ACTIVE:
+                outcome = "automation_paused"
                 msg = None
             elif promise or (result and result.intent == "promise"):
+                outcome, subject = "promise_refused", "promise"
                 row.stage, row.draft = "open", {}
                 msg = say("promise", row.language)
             elif result and result.intent == "abuse":
+                outcome = "conversation_closed"
                 row.stage, row.draft = "closed", {}
                 msg = say("close", row.language)
             elif stage == "confirm" and clean in YES:
+                subject = row.draft["action"]
                 msg = self._submit(db, row, policy, serviceable)
+                outcome = "customer_confirmed" if row.stage == "submitted" else "recheck_required"
             elif stage == "confirm" and clean in NO:
+                outcome, subject = "declined", row.draft["action"]
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
             elif (result is None or ambiguous) and clean not in YES | NO:
@@ -442,8 +506,14 @@ class ConversationService:
                     # Invalidate stale confirmation, but allow a clear follow-up.
                     row.stage, row.draft = "open", {"clarified": True}
                     msg = say("help", row.language)
+                outcome = (
+                    "desk_handoff"
+                    if row.stage in {"handoff", "provider_unavailable"}
+                    else "clarify"
+                )
             else:
-                msg = self._collect(row, policy, result, text)
+                msg, outcome, subject = self._collect(row, policy, result, text)
+            self.record(db, row, outcome, subject, origin=origin, at=decided_at)
             logging.getLogger("uvicorn.error.recovery").info("turn_decision origin=%s", provenance)
             db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg))
             return [msg] if msg else []
@@ -473,18 +543,30 @@ class ConversationService:
 
     def _collect(
         self, row: Conversation, policy: BrandPolicy, result: Interpretation | None, text: str
-    ) -> str:
-        lang = row.language
+    ) -> tuple[str, str, str]:
         intent = result.intent if result else "unclear"
         if normalize(text) in NO and row.stage == "open" and row.reason == "CUSTOMER_REFUSED":
             intent = "refusal"
+        action = ACTION.get(intent)
+        if action and not self.allows(policy, row.reason, action):
+            row.stage, row.draft = "open", {}
+            return say("help", row.language), "policy_blocked", action
+        msg = self._collect_fields(row, intent, text)
+        outcome = (
+            "confirmation_requested"
+            if row.stage == "confirm"
+            else (
+                "policy_allowed" if action else "clarify" if row.stage == "open" else "collecting"
+            )
+        )
+        return msg, outcome, action or row.draft.get("action") or intent
+
+    def _collect_fields(self, row: Conversation, intent: str, text: str) -> str:
+        lang = row.language
         address = bundled_address(text) if intent == "correct_address" else {}
         action = ACTION.get(intent)
         draft = dict(row.draft)
         if action:
-            if not self.allows(policy, row.reason, action):
-                row.stage, row.draft = "open", {}
-                return say("help", lang)
             if draft.get("action") != action:
                 draft = {"action": action}
             row.draft = draft

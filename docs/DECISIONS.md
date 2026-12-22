@@ -1,5 +1,13 @@
 # Engineering decisions
 
+## 22 December 2026 · Phase 8A.1 decision evidence
+
+Commit a small workflow event with the transition that caused it. Store the conversation reference, time, execution source, language, outcome and a controlled topic. Do not duplicate message bodies, addresses, credentials or prompts. Scope reads through the authorized conversation and delete evidence with its parent. Leave historical gaps visible. The existing timeline transports the source in `action`, outcome in `state` and language and topic in `reason`. Only ledger entries carry write identities. This leaves both evaluator HTTP contracts intact.
+
+Mark an interpretation LLM-assisted only with a validated provider attempt and an accepted grounded proposal. Show overrides, rule decisions and operator attestations separately. Language changes use the actual selection logic. A restricted language records both detection and policy choice. Consent, policy enforcement and write verification stay deterministic. The simulation badge covers the workspace, including the fixture ledger.
+
+Keep the review limits. A bounded six-second retry of the transaction advisory lock absorbs small simultaneous starts. Each query returns promptly under the existing statement timeout. Counters are checked under the lock. A busy database can still return 429 before the quota fills.
+
 ## Phase 8A single-host release
 
 Terminate TLS and apply ingress limits in host Nginx. Keep the existing production and review Compose files unchanged behind the loopback socket. Preserve separate PostgreSQL roles, volumes, migrations and network boundaries. Use the submitted tenant capability only at the evaluator boundary and keep all inference ceilings at zero. Exercise evaluator successes off-network with the deployed image. Encrypt snapshots for the owner's Windows profile before transfer. The [runbook](DEPLOYMENT.md#phase-8a-production-review) records the single-host and key-recovery dependencies.

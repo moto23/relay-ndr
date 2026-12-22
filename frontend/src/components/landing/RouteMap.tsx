@@ -1,5 +1,4 @@
-// An original, fictional street plan. Reuse the city blocks as SVG symbols
-// to keep both first paint and the reduced-motion version independent of WebGL.
+// An original, fictional street plan. City blocks share SVG symbols.
 const route = "M95 318 215 387Q230 396 245 387L485 249Q500 240 515 249L635 318";
 
 function Block({
@@ -194,8 +193,7 @@ export function RouteMap() {
     <svg
       viewBox="0 0 800 620"
       className="route-map"
-      aria-label="Illustrated delivery route from a missed stop to a confirmed address"
-      role="img"
+      aria-hidden="true"
     >
       <CityDefs />
       <g id="delivery-district" mask="url(#vignette)">
@@ -260,7 +258,7 @@ export function RouteMap() {
       />
       <path
         d={route}
-        stroke="#168976"
+        stroke="#a1b9b1"
         strokeWidth="7"
         strokeLinejoin="round"
         fill="none"
@@ -268,10 +266,11 @@ export function RouteMap() {
       <path
         className="route-flow"
         d={route}
-        stroke="#b7fce2"
-        strokeWidth="3.5"
+        stroke="#168976"
+        strokeWidth="7"
+        pathLength="1"
         strokeLinecap="round"
-        strokeDasharray="9 125"
+        strokeDasharray="1"
         fill="none"
       />
       <g className="route-van"><Van /></g>
@@ -308,23 +307,6 @@ export function RouteMap() {
           fill="none"
         />
       </g>
-    </svg>
-  );
-}
-
-// A second camera on the same street plan, with no duplicate city geometry.
-export function JourneyMap() {
-  return (
-    <svg className="journey-map" viewBox="20 124 700 372" aria-hidden="true">
-      <use href="#delivery-district" />
-      <path d={route} fill="none" stroke="white" strokeWidth="18" />
-      <path d={route} fill="none" stroke="#9eb8ad" strokeWidth="5" strokeDasharray="8 8" />
-      <path className="journey-trace" d={route} fill="none" stroke="currentColor"
-        strokeWidth="9" strokeLinecap="round" pathLength="1" strokeDasharray="1" />
-      <circle cx="95" cy="318" r="13" fill="#c65e33" stroke="white" strokeWidth="5" />
-      <circle cx="635" cy="318" r="17" fill="white" stroke="currentColor" strokeWidth="6" />
-      <circle className="journey-marker" r="12" fill="currentColor" stroke="white" strokeWidth="4"
-        style={{ offsetPath: `path('${route}')` }} />
     </svg>
   );
 }

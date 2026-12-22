@@ -130,6 +130,7 @@ def test_evaluator_workflow_inference_provenance_and_local_precedence(meter, mon
         Contact,
         Conversation,
         EvaluationChat,
+        WorkflowDecision,
     )
     from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
     from relay_ndr.persistence.ndr import NdrEvent, store_page
@@ -140,6 +141,7 @@ def test_evaluator_workflow_inference_provenance_and_local_precedence(meter, mon
         Contact,
         Conversation,
         EvaluationChat,
+        WorkflowDecision,
         ChatTurn,
         AddressSnapshot,
         LedgerEntry,
@@ -182,6 +184,13 @@ def test_evaluator_workflow_inference_provenance_and_local_precedence(meter, mon
     ):
         service.receive(chat_id, uuid4(), message)
     assert sent == [1]
+    with meter.connect() as db:
+        evidence = db.scalars(
+            WorkflowDecision.__table__.select()
+            .with_only_columns(WorkflowDecision.origin)
+            .where(WorkflowDecision.chat_id == chat_id)
+        ).all()
+    assert "llm_overruled" in evidence and "llm_assisted" not in evidence
     assert "origin=policy_override" in caplog.text and "origin=unavailable" in caplog.text
     assert "origin=local" in caplog.text and "9876543210" not in caplog.text
     assert service.reminder_delay == timedelta(minutes=30)

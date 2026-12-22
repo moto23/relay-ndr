@@ -129,7 +129,9 @@ export function CommandCenterPage() {
   });
   const items = cases.data?.items ?? [];
   const queue = [...items].sort((a, b) => priority(a) - priority(b));
-  const first = queue.find((item) => priority(item) < 2);
+  const first = reviewer
+    ? items.find(item => item.reason === "COD_NOT_READY" && item.language === "en")
+    : queue.find(item => priority(item) < 2);
   const stats = new Map<string, number>();
   for (const item of items)
     stats.set(item.status, (stats.get(item.status) ?? 0) + 1);
@@ -175,18 +177,22 @@ export function CommandCenterPage() {
       ) : (
         metrics.isLoading && <Skeleton className="h-32" />
       )}
-      {identity?.demo && metrics.data?.resolved === 0 && first && (
+      {identity?.demo && (reviewer || metrics.data?.resolved === 0) && first && (
         <div className="first-action">
           <Route aria-hidden="true" size={25} />
           <div>
-            <h2>Start a recovery</h2>
+            <h2>{first.status === "verified" ? "Review the verified update"
+              : first.status === "confirm" ? "Check the customer’s choice"
+              : first.status === "open" ? "Try a delivery recovery" : "Review the latest decision"}</h2>
             <p>
-              Open a shipment and try the customer conversation. Changes are
-              simulated.
+              {first.status === "open" && first.reason === "COD_NOT_READY"
+                ? "Open customer chat and ask to pay online. Confirm the change, then follow it in the timeline."
+                : first.status === "confirm" ? "Return to chat to confirm or decline the proposed change."
+                : "Follow the conversation, policy checks and outcome in the shipment timeline."}
             </p>
           </div>
           <Link to={`/workspace/${first.id}`}>
-            Open {shipmentName(first.awb, reviewer)} <ArrowRight size={16} />
+            {shipmentName(first.awb, reviewer)} <ArrowRight size={16} />
           </Link>
         </div>
       )}

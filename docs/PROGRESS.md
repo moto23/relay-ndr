@@ -1,5 +1,37 @@
 # Implementation progress
 
+## Phase 8A.1 local verification
+
+22 December 2026. Resumed from local operations commit `2696878`. `git ls-remote origin refs/heads/main` and the protected production symlink both identified `87bfe78`. HTTPS readiness returned 200 with normal TLS verification. Both hosted databases were at 0008. Deployment and GitHub push require visual acceptance first. This section records local evidence.
+
+### Pilot and safety
+
+`python -m evals.replay <private-archive> --validate-only` rechecked 2,000 event identities and 300 conversations. ZIP integrity passed. The original v1.1 archive contains the README and four payloads covering the brief, kickoff, events and conversations. SHA-256 was `29a1c5287bb14d4022de9d16c6a749442c14733f60bb28daef99e2c5bc58c1fb`. The archive stayed local. Aggregate reports from the earlier 8A.1 session were recovered and checked against the following results.
+
+| Language | Cases | Monday action | Monday exact | Saturday action | Saturday exact |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English | 94 | 94 | 87 | 79 | 72 |
+| Hindi | 69 | 69 | 67 | 58 | 56 |
+| Hinglish | 88 | 88 | 85 | 76 | 73 |
+| Tamil | 49 | 49 | 46 | 40 | 37 |
+| Total | 300 | 300 | 285 | 253 | 238 |
+
+Used `python -m evals.replay <private-archive> --offline-evaluator --as-of 2026-01-05` and repeated with `2026-01-10`. Monday scored 100% action and 95% exact, matching the controlled classifier. Fifteen gold acknowledgements conflicted with silent STOP. Saturday also blocked 47 Sunday proposals. There were 209 and 162 confirmation checks respectively, 15 opt-outs per run, zero post-STOP replies, unguarded writes or external provider starts. Fixture-verified recoveries were 183 and 136. No gold or policy changes.
+
+Offline and controlled adversarial runs scored 20/20 each. Controlled synthetic replay scored 12/12. Eight additional multilingual paraphrases were absent from normalized pilot turns. Six led directly to the intended proposal. The two requests mixing a day cue with payment or return required clarification. Both ignored a bare confirmation and succeeded only after a fresh request and consent. These small, authored tests do not establish unseen traffic accuracy. The ambiguity guard executes before inference, so enabling a provider would not address those two misses. Defer any provider comparison pending separate authorization.
+
+### Application and release checks
+
+- `ruff check .` and `ruff format --check .` passed. `python -m pytest -q` passed 223 tests on temporary PostgreSQL 17, including the original 222 and the new policy-language fallback case. The suite covers expiry, tenant separation, replay conflicts, concurrent admission, takeover, confirmation and suppressed outreach. Alembic upgrade, empty downgrade to 0008, re-upgrade and drift check passed.
+- Local production plus reviewer Compose ran five healthy services and two successful migrators. `python deploy/smoke.py review <private-test-env>` passed. No new dependency or public port was added. The reviewer service initially accepted one of five concurrent starts. The final bounded lock retry accepted all five in 4.5 seconds on the local fixture. Five further admissions succeeded and the next three returned 429. This supports a small judging group. Repeated refreshes or sustained traffic above roughly 1.3 new sessions per minute can fill 60 slots in 45 minutes. Keep the caps and reuse sessions.
+- `npm run lint`, `npm run typecheck` and `npm run build` passed in frontend. The production build emits one shared SVG BrandMark. Only the hero uses a map. A scroll-linked parcel and waybill, language examples and expandable policy details carry the rest of the narrative. The hero and example chat pause offscreen and have keyboard playback controls.
+- Ran `node frontend/tests/reviewer-acceptance.cjs`, `recovery-journey.cjs` and `voice-chat.cjs` in Edge. Both 1440 and 390 px flows passed. A duplicate React key had hidden the operator success message after HTTP 204. Separate keys and query invalidation fixed the transition. The payment draft required a send and explicit confirmation. The updated case, decision sources, fixture ledger and refreshed console agreed.
+- Tested coarse and fine wheel input plus PageDown on desktop and emulated touch drags at 390 px across home, operator and customer entry, overview, cases, chooser, queue, conversation, customer chat and resolution history. Used shortened heights to force overflow. Speech was mocked. Physical touchpad, mobile IME, microphone, screen reader, native speaker and human visual checks remain open.
+- `python deploy/review_probe.py <local-origin> --load` passed gates, isolation, four languages, duplicate/conflicting messages, takeover and STOP. Admission took 951 and 1,308 ms. Twenty reads per endpoint gave median/p95 of 65.7/139.4 ms for metrics and 77.7/165.5 ms for cases. This is a bounded local sample.
+- `node frontend/tests/landing-story.cjs` passed at 320, 390, 768, 821, 1024 and 1440 px. It exercised keyboard pause, resume, replay, offscreen suspension, reduced motion, all language controls and disclosure controls. Retimed the mobile slip stamp after observing that the desktop scroll range triggered too late. Rechecked the corrected viewport and captured both playback sequences.
+- Two local headless Edge runs with PerformanceObserver and animation frame sampling measured first and largest contentful paint at 2,836–2,868 ms on desktop and 720–768 ms in the subsequent phone viewport. These are sequential runs on the same computer with different warmup states. Layout shift was 0, median frame interval 16.7 ms and p95 16.8–17.0 ms. Startup included a 418 ms long task. No time-based hero animation remained running after Replay appeared. No field, GPU or physical device measurement is implied.
+- The ignored local review folder `inputs/phase8a1` contains `Review.html` and a checked archive of 40 PNG captures and two H.264 recordings, each about 29 seconds. Only the HTML, image and video files are in the review archive. Captures pair the previous public release with the local candidate. Production release checks remain gated on final visual approval.
+
 ## Phase 8A hosted verification
 
 **22 December 2026 · [Public application](https://relay-ndr.172-105-40-196.sslip.io/) · [Operations and rollback](DEPLOYMENT.md#phase-8a-production-review)**

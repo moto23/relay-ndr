@@ -69,7 +69,7 @@ export function ChatChooser() {
       <div className="mb-10 flex justify-between">
         <Link to="/console" className="flex items-center gap-2 text-sm">
           <ArrowLeft size={15} />
-          Overview
+          Return to console
         </Link>
         <ModeBadge demo={!!identity?.demo} />
       </div>
@@ -86,7 +86,7 @@ export function ChatChooser() {
       ) : (
         <>
           <p className="mb-6 text-ink-secondary">
-            Choose a shipment to open its conversation.
+            Choose a shipment to open its conversation. You can return to the same investigation from chat.
           </p>
           {cases.error || error ? (
             <ErrorBanner

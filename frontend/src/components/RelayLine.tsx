@@ -96,8 +96,8 @@ const ILLUSTRATIVE_STAGES: StageSpec[] = [
   },
   {
     id: "ai",
-    label: "AI conversation",
-    shortLabel: "AI chat",
+    label: "Customer conversation",
+    shortLabel: "Chat",
     tone: "info",
     state: "done",
     icon: "ai",
@@ -144,7 +144,7 @@ function deriveStatusStages(
       item.state === "rejected" ||
       item.state === "escalated",
   );
-  const verifiedLabel = demo ? "Simulated verified" : "Verified recovery";
+  const verifiedLabel = demo ? "Update verified" : "Verified recovery";
 
   const base: StageSpec[] = [
     {
@@ -157,7 +157,7 @@ function deriveStatusStages(
     },
     {
       id: "ai",
-      label: "AI conversation",
+      label: "Customer conversation",
       shortLabel: "Chat",
       tone: "muted",
       state: "upcoming",
@@ -182,7 +182,7 @@ function deriveStatusStages(
     {
       id: "verified",
       label: verifiedLabel,
-      shortLabel: demo ? "Simulated" : "Verified",
+      shortLabel: "Verified",
       tone: "muted",
       state: "upcoming",
       icon: "verified",

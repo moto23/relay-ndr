@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
 import { AppShell } from "./components/AppShell";
@@ -25,10 +25,15 @@ function RequireOpsAuth({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  const { identity } = useAuth();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
   return (
     <Routes>
       <Route index element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={identity ? <Navigate to="/console" replace /> : <LoginPage />} />
       <Route path="/chat" element={<CustomerChatPage />} />
       <Route path="/chat/:caseId" element={<CustomerChatPage />} />
 
