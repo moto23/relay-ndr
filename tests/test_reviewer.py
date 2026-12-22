@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from relay_ndr.main import create_app
 from relay_ndr.persistence.chat import ChatTurn, Conversation
-from relay_ndr.persistence.ledger import AuditEvent
+from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.services import reviewer
 
 ROOT = "/api/frontend"
@@ -59,9 +59,35 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
         cases_a, cases_b = [
             (await client.get(ROOT + "/cases", headers=h)).json()["items"] for h in (a, b)
         ]
-        assert len(cases_a) == len(cases_b) == 3
+        assert len(cases_a) == len(cases_b) == 20
         assert {c["id"] for c in cases_a}.isdisjoint(c["id"] for c in cases_b)
-        case_id = next(c["id"] for c in cases_a if c["reason"] == "COD_NOT_READY")
+        assert len({c["brand"] for c in cases_a}) == 3
+        assert len({(c["reason"], c["language"]) for c in cases_a}) == 20
+        assert {c["status"] for c in cases_a} >= {
+            "open",
+            "confirm",
+            "human",
+            "handoff",
+            "stopped",
+            "verified",
+        }
+        initial = (await client.get(ROOT + "/metrics", headers=a)).json()
+        assert initial["cases"] == 20
+        assert initial["rescued"] == 2 and initial["resolved"] == initial["timed_cases"] == 4
+        assert initial["mean_resolution_seconds"] > 0
+        assert initial["rescued_pct"] == 10
+        pages = [
+            (
+                await client.get(ROOT + "/cases", headers=a, params={"limit": 10, "offset": offset})
+            ).json()["items"]
+            for offset in (0, 10)
+        ]
+        assert pages[0] + pages[1] == cases_a
+        for field in ("brand", "reason", "language", "status"):
+            expected = [c for c in cases_a if c[field] == cases_a[0][field]]
+            page = await client.get(ROOT + "/cases", headers=a, params={field: cases_a[0][field]})
+            assert page.json()["items"] == expected
+        case_id = next(c["id"] for c in cases_a if c["awb"] == "SYNTHETIC-1")
         case, chat = ROOT + "/cases/" + case_id, ROOT + "/chat/" + case_id
         assert (await client.get(case, headers=b)).status_code == 404
         assert (await client.post(case + "/takeover", headers=b)).status_code == 404
@@ -96,7 +122,13 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
         done = await client.post(path, headers=key, json={"text": "yes"})
         assert done.json()["status"] == "verified", done.text
         assert (await client.post(path, headers=key, json={"text": "yes"})).json() == done.json()
-        assert (await client.get(ROOT + "/metrics", headers=b)).json()["resolved"] == 0
+        assert (await client.get(ROOT + "/metrics", headers=b)).json()["resolved"] == initial[
+            "resolved"
+        ]
+        changed = (await client.get(ROOT + "/metrics", headers=a)).json()
+        assert changed["resolved"] == initial["resolved"] + 1
+        assert changed["contacted"] == initial["contacted"] + 1
+        assert changed["rescued"] == initial["rescued"] + 1
 
         engine = app.state.frontend.service.engine
         with engine.begin() as conn:
@@ -118,7 +150,18 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
         with engine.connect() as conn:
             assert conn.scalar(select(func.count()).select_from(AuditEvent)) > 0
         with engine.begin() as conn:
+            source = reviewer.source_for(session_id(a))
+            keys = conn.scalars(select(LedgerEntry.key).where(LedgerEntry.source == source)).all()
+            assert len(keys) == 5
             assert reviewer.purge_expired(conn) == 1
+            assert not conn.scalar(
+                select(func.count())
+                .select_from(AuditEvent)
+                .where(AuditEvent.operation_key.in_(keys))
+            )
+            assert not conn.scalar(
+                select(func.count()).select_from(LedgerEntry).where(LedgerEntry.source == source)
+            )
             assert (
                 conn.scalar(
                     select(func.count())
@@ -133,7 +176,7 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
                     .select_from(Conversation)
                     .where(Conversation.source == reviewer.source_for(session_id(b)))
                 )
-                == 3
+                == 20
             )
             conn.execute(
                 update(reviewer.sessions)

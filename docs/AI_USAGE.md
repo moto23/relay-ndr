@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7D
+
+Codex authored 20 synthetic reviewer scenarios and exercised them through the deterministic conversation service, local writer and UI. The problem owner approved the Phase 7C design and supplied the updated scoring rubric. Codex mapped the criteria to existing evidence and tested the expanded reviewer in Edge. Human acceptance of the dataset and product walkthrough remains pending.
+
 ## Phase 7C
 
 Codex refined the existing React, Motion, CSS and SVG presentation and extended the voice browser regression. It compared production builds in Edge, reviewed desktop and mobile captures, checked keyboard interaction and reduced motion, and recorded a synthetic reviewer flow. Browser speech events and playback were simulated. Human visual approval, screen reader review and physical microphone and speaker checks remain pending. [Local evidence](PROGRESS.md)

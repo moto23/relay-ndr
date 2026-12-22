@@ -1,5 +1,18 @@
 # Implementation progress
 
+## Phase 7D · Expanded reviewer acceptance
+
+The owner approved Phase 7C. Each new public reviewer session now creates 20 independently authored synthetic cases (five reasons × four languages) across three fictional brands within its admission transaction. Opening and reminder times use a synthetic historical clock. Customer turns, reminders, handoff, takeover, STOP, confirmation and simulated write verification pass through the existing services. Existing sessions expire on their original schedule. The protected operator demo retains its own seed.
+
+| Check | Observed evidence |
+| --- | --- |
+| Fresh local session | 20 cases, 8 contacted, 4 resolved including 2 opt-outs, 2 rescued, 10% rescue rate and 4 timed outcomes. The case list showed 11 open, 2 awaiting confirmation, 1 handed off, 2 human-owned, 2 stopped and 2 verified. The local detail API returned Hindi and Tamil assistant text in native script. One loopback admission took 1.09 s during local checks. |
+| Workflow and isolation | PostgreSQL tests compare all four filters and both pages to stored cases. A confirmed customer payment updates only its own session. A second session and the protected demo reject foreign access. Expiry purges seeded and interactive operations and their audit rows. Concurrent admission, 45-minute TTL, 10 starts/minute, 60 sessions and 90 successful mutations remain bounded. At the session cap the initial dataset totals 1,200 cases. |
+| Browser | `node frontend/tests/reviewer-acceptance.cjs` against the 8081 reviewer passed at 1440 and 390 px. Both runs exercised combined filters, page navigation, investigation, takeover, customer chat, explicit confirmation, manual prepaid resolution and verified timeline. API-derived resolved cases increased from 4 to 5, rescue rate from 10% to 15%. The existing reviewer voice check passed at 1440/390 px with simulated speech and at 360 px with typed fallback. Physical microphone, playback and language quality still require device review. |
+| Tooling | Ruff lint and format, Alembic upgrade and drift check, all 171 PostgreSQL-enabled tests, frontend lint, typecheck, production build and the standalone desktop/mobile voice regression passed locally. A fresh offline replay matched all 20 adversarial fixtures with zero provider starts, zero unguarded writes and zero post-STOP replies over eight suppression checks. See [the rubric](REQUIREMENTS.md#official-scoring-rubric-and-acceptance-evidence) for prior offline, bounded provider and live sandbox evidence. |
+| Local load sample | Four clients each alternated 20 case/metric reads with 200 ms pauses against an expanded session. All 80 succeeded, median 26.5 ms and p95 43.3 ms. One post-run container sample measured 4.2 MiB web, 75.2 MiB API and 52.8 MiB database. This sample covers light local traffic. |
+| Local release | Rebuilt the reviewer API and production web image on 8081 with existing demo routes and volumes. The evaluator API and separate 8080 reviewer stayed healthy. Sample changes and seeded verification use the simulated writer. The public HTTPS link and hosted checks on this revision await release approval. |
+
 ## Phase 7C · Local visual review · 2026-12-22
 
 Started from `84cbb86`. The previous 8081 image was tagged `4727cf2`. The frontend tree matched the checkpoint. Only the reviewer web container was rebuilt with the production Dockerfile and existing demo routes. The reviewer API and databases stayed up, and the separate 8080 web container remained healthy. The homepage and rebuilt JavaScript returned HTTP 200 on [8081](http://127.0.0.1:8081/).

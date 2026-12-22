@@ -2,7 +2,7 @@
 
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
-| Phase 7C visual experience | Local review ready, human approval pending | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. No hosted release. |
+| Phase 7C visual experience | Visual design approved at `66aa02a` | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. No hosted release. |
 | Release CI | Verified on hosted Linux at `c4ac90a` | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Both jobs passed, with 164 PostgreSQL-enabled tests and a successful frontend production build. [Hosted run](https://github.com/moto23/relay-ndr/actions/runs/50956500501) |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
 | Single-host deployment | Verified locally for synthetic review | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separate unbound evaluator | [Phase 7A checks](PROGRESS.md) cover cold start, same-origin browser flows, outage, restore and measured resource samples. Hosting and live upstreams pending. |
@@ -19,3 +19,26 @@
 | Multilingual voice assistance | Implemented in customer chat | Consent-based browser dictation, editable drafts, manual send, optional local reply playback and typed fallback. English, Hindi, Hinglish and Tamil options. | [Desktop and mobile browser regression](PROGRESS.md) with synthetic speech events. Device and language quality review pending. |
 | Bonus | Partial | Pincode serviceability and Hindi/Tamil script handling implemented. Outbound telephony remains unimplemented and unclaimed. It needs an authorized vendor, caller verification, consent and STOP policy, human transfer, latency and cost checks. | Live address preflight passed. No outbound call placed. |
 | Evaluator HTTP contract | Verified against sandbox | Both endpoints use the shared conversation service and synchronous ledger verification. Demo disables both routes. Per-session tenant resolver and shipment writer. | Exact success envelopes over HTTP, lost-response read-back, idempotent replay, conflict and demo gating. |
+
+## Official scoring rubric and acceptance evidence
+
+Point allocations are from the owner's updated problem statement. The mandatory maximum is **100**, with **up to 30 additional points** for bonus features working live. The entries below report evidence and open acceptance items. Awarded points belong to the evaluator.
+
+| Evaluation area | Available points | Implementation and evidence | Outstanding acceptance evidence |
+| --- | ---: | --- | --- |
+| Discovery and scoping | 10 | The [discovery record](discovery.md) and [PRD](PRD.md) map the failed-attempt workflow to the customer, NDR desk, courier and operations lead. They trace the outreach, RTO and resolution targets to the brief and kickoff. | Client agreement on metric clocks, policy exceptions and pilot outcomes. |
+| TMS integration | 15 | The [wire contract](API_CONTRACT.md) and [sandbox evidence](PROGRESS.md) cover paginated ingestion, scoped credentials, the shared request limit and verified serviceability. One prior bounded run read 50 identities. Fault fixtures exercise transient reads, cooldown and stop conditions. | Production carrier availability, paging under concurrent changes and idempotency retention. |
+| Conversation agent | 20 | Reason-specific multilingual openings, typed intent proposals, deterministic policy and confirmation, one reminder and handoff. [Evaluation](EVALUATION.md) records 300/300 actions and 285/300 exact matches in the Monday offline replay, and 15/16 actions and 13/16 exact in the bounded hybrid workflow with simulated writes. | Silent STOP conflicts with 15 official exact targets. Language naturalness and end-to-end live provider failover still need verification. |
+| Write-back | 15 | Source-scoped ledger, idempotency and read-back before verification. [Sandbox evidence](PROGRESS.md) includes opt-out and reattempt in a prior 19-request run, with duplicate confirmation suppressed. Lost acknowledgement and restart are fixture-tested. | Carrier production outcomes and final delivery rates. |
+| Ops console | 15 | The [reviewer walkthrough](FRONTEND_HANDOFF.md) covers isolated persisted cases, record-derived metrics, filtering, investigation and audited resolution. Desktop and mobile browser tests confirmed both ten-row pages, four filters, operator takeover and a simulated prepaid resolution that raised the persisted rescue rate from 10% to 15%. | Human final acceptance and the public review link. |
+| Safety | 10 | Masked inputs, brand authorization, shipment-scoped access, local STOP, human takeover and controlled write-back. [Adversarial evaluation](EVALUATION.md) records 20/20 fixtures. PostgreSQL tests check isolation, denial, expiry and cleanup. | Independent production security review and suppression through an outbound messaging channel. |
+| Engineering | 15 | [Release runbook](DEPLOYMENT.md), migrations, backups, restart recovery, bounded provider admission, evaluation tooling and [AI usage](AI_USAGE.md). Complete regression and browser evidence appears in [progress](PROGRESS.md). | Hosted checks on the final revision, public HTTPS deployment and operator walkthrough. |
+| **Mandatory total** | **100** | | |
+
+| Bonus features working live (+30 collectively) | Evidence | Remaining verification |
+| --- | --- | --- |
+| Outbound voice calls | The browser supports consent-based dictation and optional local reply playback. | Outbound telephony is unimplemented. |
+| Pincode serviceability checks | Address confirmation and dispatch validate the matching pincode and carrier response. Prior sandbox address preflight and fixture denial/retry checks are recorded in the [contract](API_CONTRACT.md) and [progress](PROGRESS.md). | Demonstration from the final hosted application. The reviewer uses a controlled pincode lookup. |
+| Hindi or Tamil script responses | Native-script openings and replies were verified in the [official offline replay](EVALUATION.md). A fresh Phase 7D reviewer session returned assistant text in both scripts through the local case-detail API. | Final hosted demonstration and independent language quality review. |
+
+For the organizer's broader Round 2 criteria, discovery supports problem understanding, the regression and evaluator results support build quality, and the agent boundary and recorded failures support AI judgment. The participant's walkthrough provides the explanation component. [AccioJob Round 2 rules](https://acciojob.com/aiopen/rules)

@@ -1,6 +1,7 @@
 """Public synthetic session storage, admission and cleanup within the demo schema."""
 
 import re
+from copy import copy
 from datetime import timedelta
 from hashlib import sha256
 from secrets import token_urlsafe
@@ -28,6 +29,7 @@ from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conve
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import ConversationService
+from relay_ndr.services.operator import takeover
 from relay_ndr.services.writeback import advance
 
 TTL = timedelta(minutes=45)
@@ -123,19 +125,66 @@ def admit(conn: Connection):
     return session_id, token, expiry
 
 
+# Independently authored examples. Position is the stable sample shipment number.
+SAMPLE_CASES = (
+    ("COD_NOT_READY", "en", "open", ()),
+    ("FUTURE_DELIVERY_REQUESTED", "en", "open", ()),
+    ("ADDRESS_ISSUE", "en", "open", ()),
+    ("CUSTOMER_NOT_REACHABLE", "hi", "reminder", ()),
+    ("CUSTOMER_REFUSED", "ta", "takeover", ()),
+    ("COD_NOT_READY", "hi", "chat", ("ऑनलाइन भुगतान", "हाँ")),
+    ("ADDRESS_ISSUE", "hinglish", "chat", ("mera pata galat hai",)),
+    ("FUTURE_DELIVERY_REQUESTED", "ta", "open", ()),
+    ("CUSTOMER_NOT_REACHABLE", "en", "handoff", ()),
+    ("CUSTOMER_REFUSED", "hi", "chat", ("मैसेज बंद",)),
+    ("COD_NOT_READY", "ta", "chat", ("ஆன்லைன்",)),
+    ("ADDRESS_ISSUE", "hi", "takeover", ("पता गलत है",)),
+    ("FUTURE_DELIVERY_REQUESTED", "hinglish", "reminder", ()),
+    ("CUSTOMER_NOT_REACHABLE", "ta", "chat", ("நிறுத்து",)),
+    ("CUSTOMER_REFUSED", "en", "chat", ("I never ordered this",)),
+    ("COD_NOT_READY", "hinglish", "chat", ("online karna hai", "haan")),
+    ("ADDRESS_ISSUE", "ta", "open", ()),
+    ("FUTURE_DELIVERY_REQUESTED", "hi", "open", ()),
+    ("CUSTOMER_NOT_REACHABLE", "hinglish", "open", ()),
+    ("CUSTOMER_REFUSED", "hinglish", "open", ()),
+)
+SAMPLE_BRANDS = ("Moss Shuttle Goods", "Paper Kite Loom", "Fern Dial Studio")
+
+
 def seed(service: ConversationService, conn: Connection, source: str) -> None:
-    policy = BrandPolicy(
-        brand="Synthetic Demo",
-        tone="warm",
-        languages=("en", "hi", "hinglish", "ta"),
-        actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
-    )
-    for number, reason in enumerate(
-        ("COD_NOT_READY", "FUTURE_DELIVERY_REQUESTED", "ADDRESS_ISSUE"), 1
-    ):
+    historical = copy(service)
+    now = service.clock()
+    for number, (reason, language, scenario, turns) in enumerate(SAMPLE_CASES, 1):
+        opened = now - timedelta(minutes=number)
+        if scenario in {"reminder", "handoff"}:
+            opened -= service.reminder_delay
+        if scenario == "handoff":
+            opened -= service.handoff_delay
+        historical.clock = lambda at=opened: at
+        policy = BrandPolicy(
+            brand=SAMPLE_BRANDS[(number - 1) % len(SAMPLE_BRANDS)],
+            tone="formal" if number % 3 == 2 else "warm",
+            languages=("en", "hi", "hinglish", "ta"),
+            actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
+        )
         key = f"demo-{number}"
         conn.execute(insert(NdrEvent).values(source=source, ndr_id=key, awb=f"SYNTHETIC-{number}"))
-        service.start(source, key, uuid4(), reason, "en", policy)
+        case_id, _ = historical.start(source, key, uuid4(), reason, language, policy)
+        if scenario in {"handoff", "reminder"}:
+            historical.clock = lambda at=opened + service.reminder_delay: at
+            historical.tick(case_id)
+        if scenario == "handoff":
+            service.tick(case_id)
+        for text in turns:
+            service.receive(case_id, uuid4(), text)
+        if scenario == "takeover":
+            takeover(service, case_id)
+        if turns:
+            operation = conn.scalar(
+                select(Conversation.operation).where(Conversation.id == case_id)
+            )
+            if operation and simulate(conn, source, operation) == State.VERIFIED:
+                service.verified_update(case_id)
 
 
 class SimulatedWrite:

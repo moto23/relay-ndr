@@ -40,7 +40,7 @@ export function CasesPage() {
   const [brandDraft, setBrandDraft] = useState("");
   const [brandApplied, setBrandApplied] = useState("");
   const [offset, setOffset] = useState(0);
-  const [limit, setLimit] = useState<number>(25);
+  const [limit, setLimit] = useState<number>(reviewer ? 10 : 25);
 
   const query = useQuery({
     queryKey: [
@@ -118,8 +118,8 @@ export function CasesPage() {
         aria-label="Case filters"
         className="rounded-[var(--radius-panel)] border border-border-default bg-surface p-4"
       >
-        <div className={reviewer ? "grid gap-3 sm:grid-cols-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12"}>
-          <div className={reviewer ? undefined : "lg:col-span-3"}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-3">
             <label
               htmlFor="filter-status"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -144,7 +144,7 @@ export function CasesPage() {
             </select>
           </div>
 
-          <div className={reviewer ? undefined : "lg:col-span-3"}>
+          <div className="lg:col-span-3">
             <label
               htmlFor="filter-reason"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -169,7 +169,7 @@ export function CasesPage() {
             </select>
           </div>
 
-          <div className={reviewer ? undefined : "lg:col-span-2"}>
+          <div className="lg:col-span-2">
             <label
               htmlFor="filter-language"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -194,7 +194,7 @@ export function CasesPage() {
             </select>
           </div>
 
-          {!reviewer && <form onSubmit={applyBrand} className="lg:col-span-4">
+          <form onSubmit={applyBrand} className="lg:col-span-4">
             <label
               htmlFor="filter-brand"
               className="mb-1 block text-xs font-medium text-ink-secondary"
@@ -221,7 +221,7 @@ export function CasesPage() {
                 Apply
               </Button>
             </div>
-          </form>}
+          </form>
         </div>
 
         {hasFilters ? (
@@ -310,7 +310,7 @@ export function CasesPage() {
                 <thead className="border-b border-border-subtle bg-rail/60 text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-ink-muted">
                   <tr>
                     <th scope="col" className="px-5 py-2.5 text-start">{reviewer ? "Shipment" : "AWB / NDR ID"}</th>
-                    {!reviewer && <th scope="col" className="px-4 py-2.5 text-start">Brand</th>}
+                    <th scope="col" className="px-4 py-2.5 text-start">Brand</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Delivery issue</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Language</th>
                     <th scope="col" className="px-4 py-2.5 text-start">Status</th>
@@ -336,9 +336,9 @@ export function CasesPage() {
                           {item.ndr_id}
                         </div>}
                       </td>
-                      {!reviewer && <td className="px-4 py-3 text-xs text-ink-secondary">
+                      <td className="px-4 py-3 text-xs text-ink-secondary">
                         {item.brand}
-                      </td>}
+                      </td>
                       <td className="px-4 py-3 text-[0.8125rem] text-ink-primary">
                         {formatReason(item.reason)}
                       </td>
@@ -382,7 +382,7 @@ export function CasesPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                     <span>{formatReason(item.reason)}</span>
-                    {!reviewer && <span>{item.brand}</span>}
+                    <span>{item.brand}</span>
                     <span>{formatLanguageShort(item.language)}</span>
                   </div>
                   <div className="flex items-center justify-between pt-1">

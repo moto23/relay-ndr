@@ -431,7 +431,7 @@ export function WorkspacePage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                       <span>{formatReason(detail.reason)}</span>
-                      {!reviewer && <span>{detail.brand}</span>}
+                      <span>{detail.brand}</span>
                       <span>{formatLanguage(detail.language)}</span>
                       {!reviewer && <span className="inline-flex items-center gap-1 font-mono text-ink-muted">
                         <span title={detail.id}>ID {shortId(detail.id, 8)}</span>
