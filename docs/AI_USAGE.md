@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 7B.5
+
+Codex checked outgoing scope and secret signatures, pushed the authorized checkpoint and verified both hosted jobs and the backend test count. Codex inspected the unattended verification runner and requested bounded authorization. GitHub ran the tests with fixture TMS responses.
+
 ## Phase 7B.4
 
 Codex inspected the pushed Actions run read-only, corrected CI, implemented brand resolution, budget admission and bounded rehearsal, isolated test schemas, updated the runbook, and ran the [local checks](PROGRESS.md). Tests used synthetic wire responses and offline replay. Physical voice review, client policy approval, hosted CI, live unattended TMS writes and production operator sign-off remain outstanding. No new provider, outbound call or deployment evidence was collected.

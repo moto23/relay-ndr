@@ -1,5 +1,13 @@
 # Implementation progress
 
+## Phase 7B.5 · Hosted CI and sandbox verification
+
+Pushed `c4ac90a` to main after checking the empty index, clean tracked tree and 27 outgoing files for configured credentials and common key signatures. The scan found zero matches. Existing untracked tooling stayed outside the commit.
+
+**Hosted GitHub Actions.** Both jobs passed on `c4ac90afa1e1cb7176098cdd24922873a79ae327`. The backend ran Ruff, migrated PostgreSQL 17, found no schema drift and passed 164 tests in 14.38 seconds. The frontend ran npm ci, lint, typecheck and production build. GitHub reported a non-blocking Node runtime deprecation annotation for v4 actions. [Hosted run 50956500501](https://github.com/moto23/relay-ndr/actions/runs/50956500501)
+
+**Controlled integration.** The unattended test in that suite used fixture HTTP responses. Its 15 requests demonstrated one reminder, handoff, STOP silence, duplicate confirmation and two verified fixture writes. Live sandbox evidence is a separate gate. The inspected runner caps the approved run at 24 requests, one existing tenant and two persistent writes. It requires operation-specific read-back and halts on failure. The service clock advances locally. [Runbook](DEPLOYMENT.md#bounded-unattended-verification)
+
 ## Phase 7B.4 · Final integration and release readiness
 
 Started at pushed `4727cf2`. Read-only `gh run view 50860090451` reported a failed push run and likely workflow-file failure. No line annotation was returned. The workflow referenced `job.services` in job-level env, where GitHub excludes that context. A local js-yaml structure check rejected the baseline and passed the new step export and frontend commands. Hosted success requires both jobs on the exact SHA after an authorized push. [Failed run](https://github.com/moto23/relay-ndr/actions/runs/50860090451) · [GitHub context availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability)

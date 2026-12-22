@@ -4,7 +4,7 @@ RelayNDR is a multilingual delivery recovery application for India AI Open Round
 
 For a reviewer-enabled instance, choose **Explore platform**, then **Customer chat** and a shipment. **Voice assistance** adds an editable draft. Send it manually. The browser may forward audio to a speech provider. Playback uses an installed local voice. Outbound calls and external messaging are pending. [Reviewer onboarding](docs/FRONTEND_HANDOFF.md#reviewer-onboarding)
 
-See [feature status](docs/REQUIREMENTS.md), [evaluation evidence](docs/EVALUATION.md), [AI assistance](docs/AI_USAGE.md) and [release checks](docs/PROGRESS.md). Hosted CI on the release commit, production HTTPS and an authorized unattended sandbox run remain release gates.
+See [feature status](docs/REQUIREMENTS.md), [evaluation evidence](docs/EVALUATION.md), [AI assistance](docs/AI_USAGE.md) and [release checks](docs/PROGRESS.md). Both hosted CI jobs passed on the Phase 7B.4 implementation commit. Production HTTPS and live unattended sandbox results are tracked in the release checks.
 
 ## Single-host release
 

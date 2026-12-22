@@ -2,7 +2,7 @@
 
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
-| Release CI | Remediated locally, hosted result pending | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Local workflow structure and commands checked. Require both GitHub jobs on the pushed release SHA. |
+| Release CI | Verified on hosted Linux at `c4ac90a` | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Both jobs passed, with 164 PostgreSQL-enabled tests and a successful frontend production build. [Hosted run](https://github.com/moto23/relay-ndr/actions/runs/50956500501) |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
 | Single-host deployment | Verified locally for synthetic review | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separate unbound evaluator | [Phase 7A checks](PROGRESS.md) cover cold start, same-origin browser flows, outage, restore and measured resource samples. Hosting and live upstreams pending. |
 | M1 discovery | Delivered with evidence gaps | [Discovery](discovery.md) covers users, process, metrics, scope and risks | Brief, kickoff and representative fixture records reviewed. Current sandbox binding evidence appears under M2. |
