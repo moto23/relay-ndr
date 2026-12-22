@@ -1076,3 +1076,244 @@ def test_wrong_number_locks_contact_without_carrier_write(scenario):
     assert s.send("sorry wrong number") == []
     assert not s.send("yes") and not s.ops()
     assert not s.start(event="also-suppressed")
+
+
+@pytest.mark.anyio
+async def test_evaluator_address_report_without_inference(scenario, monkeypatch):
+    from relay_ndr.integrations.recovery_agent import DisabledAgent
+
+    s = scenario
+    s.service.agent = DisabledAgent()
+    store_page(s.engine, s.source, [NdrIdentity(ndr_id="event", awb="synthetic")])
+
+    def resolve(awb, key):
+        return EvaluationShipment(
+            s.source, "event", s.contact, "COD_NOT_READY", "en", s.policy, None
+        )
+
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    app = create_app(evaluation=EvaluationRuntime(s.service, resolve))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://fixture"
+    ) as c:
+        root = "/api/eval/conversations"
+        opened = await c.post(root, json={"awb": "synthetic", "tms_api_key": "fixture-only"})
+        cid = opened.json()["conversation_id"]
+        r = await c.post(f"{root}/{cid}/messages", json={"text": "mera pata galat hai"})
+        assert r.json() == {"messages": [{"text": say("line", "hinglish")}]}
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "paytm kar sakta hu kya",
+        "I'll pay by GPay",
+        "Can I pay with PhonePe?",
+        "gpay la pay panren",
+        "I would like to pay using Google Pay",
+    ],
+)
+def test_payment_methods_require_consent(scenario, message):
+    s = scenario
+    s.start()
+    proposal = s.send(message, "unavailable")
+    assert say("confirm", language_hint(message, "en")) in proposal[0]
+    assert not s.ops()
+    s.send("yes please")
+    assert s.ops() == [{"kind": "prepaid"}]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Don't cancel my order",
+        "I don't want it today",
+        "I'm unavailable tomorrow morning",
+        "my bank already debited me for online payment",
+        "I already paid by phonepe",
+        "how does UPI work?",
+        "UPI PIN 1234 pay online",
+        "GPay or cancel my order",
+        "Do not send the order back",
+        "the driver said cancel my order",
+        "எனக்கு நாளை வர முடியாது",
+        "அவர் சொன்னார் ரத்து செய்யவும்",
+        "नहीं, मेरा ऑर्डर रद्द मत करना",
+        "kal ghar par nahi hoon",
+        "do not change my address",
+        "if you can, switch to prepaid",
+        "yes but send me a refund",
+        "cancel my order and change the address",
+    ],
+)
+def test_reject_unsupported_or_ambiguous_followups(scenario, message):
+    s = scenario
+    s.start()
+    s.send("prepaid")
+    s.send(message, "unavailable")
+    s.send("yes please")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "I don’t want it",
+        "order cancel kar dijiye",
+        "எனக்கு இது தேவையில்லை",
+        "enakku parcel venam",
+        "मुझे यह पार्सल नहीं चाहिए",
+    ],
+)
+def test_permanent_decline_needs_new_confirmation(scenario, phrase):
+    s = scenario
+    s.start()
+    s.send(phrase, "unavailable")
+    assert not s.ops()
+    s.send("haan kar do")
+    assert s.ops() == [{"kind": "return_to_origin"}]
+
+
+def test_followup_changes_only_address_field_and_rechecks(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("22 Demo Road, near Cedar Tower, 411002")
+    s.send("pin: 411001")
+    s.send("landmark: Garden Arch")
+    assert not s.ops()
+    s.send("yes please")
+    with Session(s.engine) as db:
+        address = db.get_one(AddressSnapshot, UUID(s.ops()[0]["address_ref"]))
+        assert (address.line, address.landmark, address.pincode) == (
+            "22 Demo Road",
+            "Garden Arch",
+            "411001",
+        )
+
+
+def test_sunday_offer_never_authorizes_the_alternative(scenario):
+    s = scenario
+    s.now = datetime(2026, 1, 10, 3, tzinfo=UTC)
+    s.start()
+    response = s.send("tomorrow morning")
+    assert "2026-01-12" in response[0] and say("confirm", "en") not in response[0]
+    s.send("yes")
+    assert not s.ops()
+    assert "2026-01-12" in s.send("monday")[0]
+    assert not s.ops()
+    s.send("yes please")
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-12", "slot": "morning"}]
+
+
+@pytest.mark.parametrize(
+    "turns,day,slot",
+    [
+        (["Hello", "when will it come?", "tomorrow morning"], 6, "morning"),
+        (["Tomorrow afternoon", "yes, but make it evening"], 6, "evening"),
+        (["not tomorrow, the day after", "morning"], 7, "morning"),
+        (["I don't want a refund, just deliver tomorrow morning"], 6, "morning"),
+        (["nalaiku evening"], 6, "evening"),
+        (["புதன்கிழமை மாலை"], 7, "evening"),
+        (["anytime tomorrow is fine", "evening"], 6, "evening"),
+        (["I'll be home on Wednesday", "afternoon"], 7, "afternoon"),
+        (["tomorow after 5"], 6, "evening"),
+        (["tomorrow morning", "ok", "actually make it evening"], 6, "evening"),
+    ],
+)
+def test_context_requires_explicit_fresh_summary(scenario, turns, day, slot):
+    s = scenario
+    s.start()
+    for text in turns:
+        msg = s.send(text, "unavailable")
+        assert not s.ops()
+    expected = f"2026-01-{day:02d}"
+    assert expected in msg[0]
+    s.send("yes please")
+    assert s.ops() == [{"kind": "reattempt", "day": expected, "slot": slot}]
+
+
+def test_negated_date_cannot_leak_into_next_proposal(scenario):
+    s = scenario
+    s.start()
+    s.send("tomorrow morning")
+    s.send("not tomorrow")
+    s.send("evening")
+    s.send("yes please")
+    assert not s.ops()
+
+
+def test_local_projection_keeps_intent_without_identity():
+    assert mask("already paid using GPay PersonExample 9876543210") == "already paid _ gpay _"
+
+
+def test_old_proposal_retry_cannot_redisplay_a_replaced_offer(scenario):
+    s = scenario
+    s.start()
+    first = uuid4()
+    s.send("tomorrow morning", key=first)
+    s.send("actually make it evening")
+    assert s.send("tomorrow morning", key=first) == []
+    assert not s.ops()
+
+
+def test_escalate_wrong_number_to_explicit_stop_once(scenario):
+    s = scenario
+    s.start()
+    assert not s.send("wrong person")
+    assert not s.ops()
+    assert not s.send("do not contact me again")
+    assert not s.send("stop texting me")
+    assert s.ops() == [{"kind": "opt_out"}]
+
+
+def test_dispute_one_field_without_recollecting_the_rest(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("72 Test Row, near Green Gate, 411001")
+    assert s.send("the landmark is incorrect") == [say("landmark", "en")]
+    assert not s.ops()
+    summary = s.send("Oak School")[0]
+    assert "72 Test Row, Oak School, 411001" in summary
+    assert "Green Gate" not in summary
+
+
+@pytest.mark.parametrize(
+    "text,key",
+    [
+        ("I already paid by GPay", "payment_review"),
+        ("no cash with me", "payment_help"),
+        ("how does UPI work?", "payment_help"),
+    ],
+)
+def test_information_not_authorization(scenario, text, key):
+    s = scenario
+    s.start()
+    assert s.send(text) == [say(key, "en")]
+    s.send("yes please")
+    assert not s.ops() and not s.agent.inputs
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "do not send any messages",
+        "stop all communication",
+        "do not stop the return and stop calling me",
+        "stop receiving updates please",
+    ],
+)
+def test_separate_contact_instruction(text):
+    from relay_ndr.domain.chat import wants_stop
+
+    assert wants_stop(text)
+
+
+def test_separate_consent_delivery_ids_only_submit_once(scenario):
+    s = scenario
+    s.start()
+    s.send("tomorrow morning")
+    with ThreadPoolExecutor(3) as workers:
+        list(workers.map(lambda _: s.service.receive(s.chat, uuid4(), "yes please"), range(3)))
+    assert len(s.ops()) == 1
+    assert s.ops()[0]["kind"] == "reattempt"

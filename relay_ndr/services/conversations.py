@@ -11,13 +11,22 @@ from sqlalchemy import Connection, Engine, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from relay_ndr.domain.address import PIN, bundled_address, pincode_reply, valid_address_text
+from relay_ndr.domain.address import (
+    PIN,
+    address_issue,
+    bundled_address,
+    correction,
+    disputed_field,
+    pincode_reply,
+    valid_address_text,
+)
 from relay_ndr.domain.chat import (
     DAYS,
     NO,
     PROMISE,
     RESTRICTED,
     SLOTS,
+    WEEKDAYS,
     Agent,
     BrandPolicy,
     Interpretation,
@@ -25,13 +34,20 @@ from relay_ndr.domain.chat import (
     language_hint,
     mask,
     normalize,
+    resolved_timing,
     slot_values,
     valid_day,
     wants_stop,
     words,
 )
-from relay_ndr.domain.chat_copy import say
-from relay_ndr.domain.intent import PAYMENT_CUES, REFUSAL_CUES, disposition
+from relay_ndr.domain.chat_copy import LANGS, say
+from relay_ndr.domain.intent import (
+    PAYMENT_CUES,
+    REFUSAL_CUES,
+    disposition,
+    information_request,
+    without_declined_perk,
+)
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
 from relay_ndr.domain.safety import affirmative, wrong_recipient
 from relay_ndr.integrations.inference_usage import capture_usage
@@ -132,30 +148,55 @@ def explicit_request(
     tokens = set(words(clean))
     if RESTRICTED.search(clean):
         return Interpretation(intent="off_topic", language=language)
-    if bundled_address(clean):
-        return Interpretation(intent="correct_address", language=language)
     timing = slot_values(clean, today)
-    intent = disposition(clean, bool(timing))
+    address = bool(bundled_address(clean) or address_issue(clean) or correction(clean))
+    intent = disposition(resolved_timing(clean), bool(timing))
+    if address:
+        if (
+            intent
+            or timing
+            or tokens & (PAYMENT_CUES | REFUSAL_CUES)
+            or re.search(
+                r"\b(?:not|don't|dont|ignore|instead|if|stop changing|said|says|maybe|mat)\b", clean
+            )
+        ):
+            return Interpretation(intent="unclear", language=language)
+        return Interpretation(intent="correct_address", language=language)
     if intent:
         return Interpretation(intent=intent, language=language)
-    if clean in {
-        "change address",
-        "correct address",
-        "wrong address",
-        "address",
-        "pata galat",
-        "पता बदलें",
-        "முகவரி மாற்ற",
-    }:
+    if not timing and re.search(
+        r"\b(?:don't|dont|not|never|avoid|mat|maybe|nahi)\b|^stop\b", clean
+    ):
+        return Interpretation(intent="unclear", language=language)
+    if clean == "address":
         return Interpretation(intent="correct_address", language=language)
     if stage == "pin" and pincode_reply(clean):
         return Interpretation(intent="detail", language=language)
-    days = {term for terms in DAYS.values() for term in terms}
+    days = {term for terms in (*DAYS.values(), *WEEKDAYS) for term in terms}
+    available = tokens & {
+        "home",
+        "available",
+        "anytime",
+        "fine",
+        "free",
+        "bhejna",
+        "aana",
+        "actually",
+    }
+    date_reply = resolved_timing(clean) in days or clean in ("any time", "anytime")
     slots = {term for terms in SLOTS.values() for term in terms}
     if (
-        clean in days | slots
+        date_reply
+        or clean in slots
         or {"day", "slot"} <= timing.keys()
-        or (timing and (stage == "slot" or tokens & {"deliver", "reschedule", "schedule"}))
+        or (
+            timing
+            and (
+                stage in {"slot", "confirm"}
+                or available
+                or tokens & {"deliver", "reschedule", "schedule"}
+            )
+        )
         or (re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?: (?:morning|afternoon|evening))?", clean))
     ):
         return Interpretation(intent="reattempt", language=language)
@@ -381,7 +422,7 @@ class ConversationService:
         recipient = not stop and wrong_recipient(text)
         suppress = stop or recipient
         consent = affirmative(text)
-        clean = normalize(text)
+        clean = without_declined_perk(normalize(text))
         # Snapshot first. The contact lock and version check below fence slow model responses.
         with Session(self.engine) as db:
             row = db.get_one(Conversation, chat_id)
@@ -414,12 +455,14 @@ class ConversationService:
         origin = "rules"
         ambiguous = False
         promise = any(term in clean for term in PROMISE)
+        conversational = information_request(clean, stage)
         if not (
             suppress
             or stopped
             or already
             or stage not in ACTIVE
             or promise
+            or conversational
             or (consent or clean in NO)
         ):
             result = explicit_request(clean, stage, lang, self._today())
@@ -453,8 +496,22 @@ class ConversationService:
             if prior:
                 if prior.inbound != text:
                     raise ValueError("Delivery ID reused for different input")
-                return [prior.outbound] if prior.outbound and not contact.stopped else []
+                # A delayed retry must not redisplay a superseded offer or resume a takeover.
+                if contact.stopped or row.stage in {"human", "closed"}:
+                    return []
+                if prior.outbound and any(
+                    prior.outbound.endswith(say("confirm", lang)) for lang in LANGS
+                ):
+                    if row.stage != "confirm" or prior.outbound != self._summary(row):
+                        return []
+                return [prior.outbound] if prior.outbound else []
             if contact.stopped:
+                # Local suppression (e.g. wrong number) may precede explicit carrier opt-out.
+                if stop and row.stage == "optout_review":
+                    self._optout(db, row)
+                    row.version += 1
+                    self.record(db, row, "suppressed", "opt_out", origin="rules")
+                    db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text))
                 return []
             if version != row.version and not suppress and consent:
                 # A late "yes" cannot approve a proposal changed by a concurrent turn.
@@ -509,6 +566,17 @@ class ConversationService:
                 outcome = "conversation_closed"
                 row.stage, row.draft = "closed", {}
                 msg = say("close", row.language)
+            elif conversational:
+                # Keep details but never let a greeting renew consent or consume a failure.
+                outcome, subject = "clarify", "message"
+                if row.stage == "confirm":
+                    row.stage = "open"
+                    row.draft = {k: v for k, v in row.draft.items() if k != "expires"}
+                if conversational == "payment_help" and not self.allows(
+                    policy, row.reason, "prepaid"
+                ):
+                    conversational = "help"
+                msg = say(conversational, row.language)
             elif stage == "confirm" and consent:
                 subject = row.draft["action"]
                 msg = self._submit(db, row, policy, serviceable)
@@ -518,6 +586,10 @@ class ConversationService:
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
             elif (result is None or ambiguous) and not consent and clean not in NO:
+                # Drop disputed timing even when another field is still missing.
+                if ambiguous and row.draft.get("action") == "reattempt":
+                    disputed = slot_values(clean, self._today())
+                    row.draft = {k: v for k, v in row.draft.items() if k not in disputed}
                 if stage in {"slot", "line", "landmark", "pin"}:
                     msg = say(stage, row.language)
                 elif row.draft.get("clarified"):
@@ -529,7 +601,19 @@ class ConversationService:
                     row.draft = {k: v for k, v in row.draft.items() if k != "expires"} | {
                         "clarified": True
                     }
-                    msg = say("help", row.language)
+                    choices = set(words(clean))
+                    conflict = (
+                        stage == "open"
+                        and ambiguous
+                        and (
+                            bool(choices & PAYMENT_CUES)
+                            + bool(choices & REFUSAL_CUES)
+                            + bool(address_issue(clean))
+                            + bool(slot_values(clean, self._today()))
+                            >= 2
+                        )
+                    )
+                    msg = say("choice" if conflict else "help", row.language)
                 outcome = (
                     "desk_handoff"
                     if row.stage in {"handoff", "provider_unavailable"}
@@ -589,7 +673,7 @@ class ConversationService:
         lang = row.language
         address = bundled_address(text) if intent == "correct_address" else {}
         action = ACTION.get(intent)
-        draft = dict(row.draft)
+        draft = {k: v for k, v in row.draft.items() if k not in {"clarified", "expires"}}
         if action:
             if draft.get("action") != action:
                 draft = {"action": action}
@@ -599,13 +683,28 @@ class ConversationService:
             if action == "reattempt":
                 row.stage = "slot"
             elif address:
-                row.draft = {**draft, "line": address["line"], "landmark": address["landmark"]}
+                row.draft = {
+                    "action": action,
+                    "line": address["line"],
+                    "landmark": address["landmark"],
+                }
                 if PIN.fullmatch(address["pin"]):
                     row.draft["pin"] = address["pin"]
                     return self._confirm(row)
                 row.stage = "pin"
                 return say("pin", lang)
-            elif row.stage not in {"line", "landmark", "pin"}:
+            elif len(draft) > 1 and (field := disputed_field(text)) and not correction(text):
+                row.stage = field
+                row.draft = {k: v for k, v in draft.items() if k != field}
+                return say(field, lang)
+            elif update := correction(text):
+                field, text = update
+                draft.pop(field, None)
+                row.draft = dict(draft)
+                row.stage = field
+            else:
+                # A new complaint without a replacement cannot confirm the old address.
+                row.draft = {"action": action}
                 row.stage = "line"
                 return say("line", lang)
         elif row.stage in ("open", "confirm"):
@@ -618,7 +717,18 @@ class ConversationService:
             if draft.get("slot") == "invalid":
                 draft.pop("slot")
             if not valid_day(draft.get("day", ""), self._today()):
-                draft.pop("day", None)
+                rejected = draft.pop("day", None)
+                if rejected and rejected != "invalid":
+                    requested = date.fromisoformat(rejected)
+                    alternative = requested + timedelta(days=1)
+                    if (
+                        requested.weekday() == 6
+                        and requested >= self._today()
+                        and valid_day(alternative.isoformat(), self._today())
+                    ):
+                        row.draft = dict(draft)
+                        offer = say("alternative", lang)
+                        return f"{offer} {alternative.isoformat()}. {say('slot', lang)}"
             row.draft = dict(draft)
             return self._confirm(row) if {"day", "slot"} <= draft.keys() else say("slot", lang)
         if row.stage in ("line", "landmark", "pin"):
@@ -634,10 +744,11 @@ class ConversationService:
                 return say(field, lang)
             draft[field] = value
             row.draft = dict(draft)
-            if field == "pin":
-                return self._confirm(row)
-            row.stage = "landmark" if field == "line" else "pin"
-            return say(row.stage, lang)
+            for missing in ("line", "landmark", "pin"):
+                if missing not in draft:
+                    row.stage = missing
+                    return say(missing, lang)
+            return self._confirm(row)
         return say("help", lang)
 
     def _confirm(self, row: Conversation) -> str:

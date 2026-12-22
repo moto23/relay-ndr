@@ -293,3 +293,27 @@ async def test_human_replies_are_scoped_audited_and_suppressed(reviewer_app):
             conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
             assert reviewer.purge_expired(conn) == 2
             assert conn.scalar(select(func.count()).select_from(OperatorReply)) == 0
+
+
+@pytest.mark.anyio
+async def test_review_address_report_without_inference(reviewer_app):
+    from relay_ndr.domain.chat_copy import say
+
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client,
+    ):
+        owner = await admit(client)
+        cases = (await client.get(ROOT + "/cases", headers=owner)).json()["items"]
+        case = next(item for item in cases if item["awb"] == "SYNTHETIC-1")
+        cid = case["id"]
+        access = await client.post(f"{ROOT}/cases/{cid}/customer-access", headers=owner)
+        result = await client.post(
+            f"{ROOT}/chat/{cid}/messages",
+            headers=bearer(access.json()["access_token"]) | {"Idempotency-Key": str(uuid4())},
+            json={"text": "mera pata galat hai"},
+        )
+        assert result.json() == {"status": "line", "messages": [say("line", "hinglish")]}

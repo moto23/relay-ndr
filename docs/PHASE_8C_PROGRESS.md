@@ -23,3 +23,20 @@ Next step at freeze was shared safety and consent. Preserve suppression, gold an
 Baseline checkpoint `2f34c5d`. Shared clause-based contact checks, silent local wrong-recipient review, strict contextual affirmatives and a conservative 30-minute proposal lifetime. No new columns. The deadline is stored with the summary in the existing draft. Missing or expired authority fails closed. Ambiguous replies revoke authority. Existing contact-first row locking, access recheck and version fence apply to every affirmative including serviceability. Operator attestation remains separate.
 
 The initial development score rose to 59/96. All 18 explicit opt-outs, five wrong recipients and seven consent scenarios passed. Zero unexpected commands, 54 clarifications and two handoffs. A separate pilot-wide check caught 14 false positives where a phone was switched off, plus one missed stop. After correction, the aggregate contact check matched 15/15 without false positives. The conversation, frontend API and carrier fixture subset passed 233 tests before the phone correction. The corrected targeted safety run passed 51. Ruff passed on edited files. Next checkpoint covers natural requests, proposal corrections, reviewer parity, full replays and verification.
+
+## 8C.2 · Local workflow verified
+
+Safety checkpoint `22e639f`. Added shared address issue detection and field replacement, weekday and relative-day parsing, explicit Sunday alternatives, protected payment and refusal proposals, status and payment information, and local handling of corrections. Sensitive text stays outside model calls. Reused the existing PostgreSQL draft. The reminder, operator and write-back paths retain their separate authority checks. Duplicate deliveries cannot redisplay a superseded confirmation or reopen human control. Both ASGI paths requested the house and street in Hinglish for the reported wrong-address phrase. Reviewer PIN coverage is unchanged.
+
+Candidate testing caught two regressions. A blanket negative filter excluded past absence before a new slot request and rejected a bus-stop landmark. Narrowing it restored both behaviors. The Sunday observation counter now recognizes a slot prompt after an alternative date. Scoring, supplied labels, release cases and original assertions are unchanged.
+
+Final local checks on disposable PostgreSQL 17
+
+- `ruff check .` and `ruff format --check .` passed. `alembic current` was 0009 and `alembic check` showed no drift. No migration changed.
+- `python -m pytest -q -p no:cacheprovider --tb=short --basetemp <fresh-private-directory>` passed 363 in 96.24 s, the original 269 and 94 additions. Includes controlled provider outages, takeover, tenant separation, timer expiry, duplicate and racing confirmations, STOP during the PIN lookup, restart and ambiguous carrier writes.
+- `python -m evals.replay <pilot> --offline-evaluator --as-of <date>` reproduced both baseline anchors. Same command with the synthetic and adversarial JSONL passed 12/12 and 20/20. All four reported zero external attempts, unguarded writes and post-STOP replies.
+- `python -m evals.context` passed 96/96 final stages and requested fields, with 19 clarifications and no terminal handoffs or unexpected commands. This is development coverage. Independent blind evaluation is still missing.
+- `npm run lint`, `npm run typecheck` and `npm run build -- --outDir ../inputs/phase8c/verification-build` passed offline. No frontend files changed.
+- Default reviewer admission, isolated local ASGI schema, five simultaneous starts then seven more within a minute. Five succeeded in 4.08 s, then five succeeded and two returned 429 with Retry-After in 3.73 s. Keep the admission limits in this batch.
+
+No live carrier, provider, SSH, deployment, submission or push. No organizer ruling. The deployed workflow remains unchanged.

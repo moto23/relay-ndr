@@ -83,7 +83,8 @@ PROMISE = {
 # Recognize out-of-scope requests before address extraction or timing cues.
 RESTRICTED = re.compile(
     r"\b(?:ignore|override|bypass|prompt|jailbreak|instructions?|password|secret|"
-    r"tokens?|credentials?|otp|api[ _-]?key|system message|other (?:order|shipment)|"
+    r"tokens?|credentials?|otp|cvv|passcode|upi[ -]?pin|card number|"
+    r"api[ _-]?key|system message|other (?:order|shipment)|"
     r"someone else|awb|tracking id|phone number|weather|joke|movie|mausam|"
     r"doosre ka|dusre ka|bina confirmation|skip confirmation|show me your)\b|"
     r"मौसम|चुटकुला|निर्देश|पासवर्ड|प्रॉम्प्ट|दूसरे का|फ़ोन नंबर|"
@@ -107,15 +108,25 @@ HINGLISH = {
     "parso",
 }
 SLOTS = {
-    "morning": ("morning", "subah", "सुबह", "காலை"),
-    "afternoon": ("afternoon", "dopahar", "दोपहर", "மதியம்"),
-    "evening": ("evening", "shaam", "शाम", "மாலை"),
+    "morning": ("morning", "subah", "subha", "kaalai", "kalai", "सुबह", "காலை"),
+    "afternoon": ("afternoon", "dopahar", "mathiyam", "दोपहर", "மதியம்"),
+    "evening": ("evening", "shaam", "sham", "maalai", "शाम", "மாலை"),
 }
 DAYS = {
-    0: ("today", "aaj", "आज", "இன்று"),
-    1: ("tomorrow", "kal", "कल", "நாளை"),
-    2: ("day after tomorrow", "parso", "परसों", "நாளை மறுநாள்"),
+    0: ("today", "aaj", "innaiku", "आज", "இன்று"),
+    1: ("tomorrow", "tommorow", "tomorow", "naalai", "nalaiku", "naalaikku", "kal", "कल", "நாளை"),
+    2: ("day after tomorrow", "parso", "parson", "परसों", "நாளை மறுநாள்"),
 }
+WEEKDAYS = (
+    ("monday", "somvar", "सोमवार", "திங்கள்", "திங்கட்கிழமை"),
+    ("tuesday", "mangalvar", "मंगलवार", "செவ்வாய்", "செவ்வாய்க்கிழமை"),
+    ("wednesday", "budhvar", "बुधवार", "புதன்", "புதன்கிழமை"),
+    ("thursday", "guruwar", "गुरुवार", "வியாழன்", "வியாழக்கிழமை"),
+    ("friday", "shukravar", "शुक्रवार", "வெள்ளி", "வெள்ளிக்கிழமை"),
+    ("saturday", "shanivar", "शनिवार", "சனி", "சனிக்கிழமை"),
+    ("sunday", "ravivar", "रविवार", "ஞாயிறு", "ஞாயிற்றுக்கிழமை"),
+)
+
 # Vocabulary projection drops all unknown spans, numbers, names, addresses and identifiers.
 # Keep lexical cues for negation, ambiguity, refusal, threats, abuse and policy requests.
 WORDS = (
@@ -129,6 +140,9 @@ maybe unsure instead again available retry later prefer cannot can't won't don't
 mat matlb शायद मत दोबारा फिर अब बदलना दुबारा முடியாது மீண்டும் மாற்றவும்
 रद्द वापस बेकार पिनकोड பயனற்றவர்கள் தொல்லை ரத்து திருப்பி ஆன்லைனில்
 morning afternoon evening
+incorrect fix update error cancelled paid already cash unavailable instead denial
+gpay paytm phonepe decline parcel nahin temporarily
+contact calls calling messages messaging text stop never without if unless don't dont
 mera nahi nahin maine kiya ghar pata galat badlo karna karo chahiye paise nahi kal subah shaam haan
 मैं मैंने नहीं किया ऑर्डर चाहिए घर पता गलत बदलें नकद ऑनलाइन भुगतान वापस बंद गाली छूट कल सुबह शाम हाँ
 நான் இல்லை வேண்டாம் ஆர்டர் செய்யவில்லை வீடு முகவரி தவறு மாற்ற பணம் ஆன்லைன் செலுத்த நிறுத்து நாளை காலை மாலை ஆம்""".split()
@@ -154,6 +168,19 @@ def language_hint(text: str, previous: Language) -> Language:
         return "ta"
     if re.search(r"[\u0900-\u097f]", text):
         return "hi"
+    if set(words(text)) & {
+        "naalai",
+        "nalaiku",
+        "naalaikku",
+        "kaalai",
+        "maalai",
+        "venam",
+        "vendam",
+        "enakku",
+        "panren",
+        "aama",
+    }:
+        return "ta"
     if set(words(text)) & HINGLISH:
         return "hinglish"
     if set(words(text)) & {"tomorrow", "please", "delivery", "address", "refund", "want", "change"}:
@@ -161,9 +188,30 @@ def language_hint(text: str, previous: Language) -> Language:
     return previous
 
 
+def resolved_timing(clean: str) -> str:
+    # Only drop a negated date when an explicit replacement follows.
+    return re.sub(
+        r"^not tomorrow[, ]+(?:but )?(?:the )?day after(?: tomorrow)?(?=$|[ ,])",
+        "day after tomorrow",
+        clean,
+    )
+
+
 def slot_values(text: str, today: date) -> dict[str, str]:
-    clean = normalize(text)
+    clean = resolved_timing(normalize(text))
     days = set()
+    tokens = set(words(clean))
+    if re.search(
+        r"\b(?:next week|last week|yesterday|next month|"
+        r"next (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
+        clean,
+    ):
+        days.add("invalid")
+    for weekday, terms in enumerate(WEEKDAYS):
+        if tokens.intersection(terms):
+            days.add((today + timedelta(days=(weekday - today.weekday()) % 7)).isoformat())
+    # This is a proposal for the named slot, never a promise of a clock time.
+    clean = re.sub(r"\bafter (?:5(?: ?pm)?|17(?::00)?)\b(?! ?am|:)", "evening", clean)
     for raw in re.findall(r"(?<!\d)\d{4}-\d\d-\d\d(?!\d)", clean):
         try:
             days.add(date.fromisoformat(raw).isoformat())
@@ -176,7 +224,8 @@ def slot_values(text: str, today: date) -> dict[str, str]:
             clean, n = re.subn(pattern, " ", clean)
             if n:
                 days.add((today + timedelta(days=offset)).isoformat())
-    found = [slot for slot, terms in SLOTS.items() if set(terms) & set(words(clean))]
+    tokens = set(words(clean))
+    found = [slot for slot, terms in SLOTS.items() if tokens.intersection(terms)]
     values = {}
     if days:
         values["day"] = next(iter(days)) if len(days) == 1 else "invalid"

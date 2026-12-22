@@ -189,7 +189,7 @@ def replay(
             )
             if pin and not PIN.fullmatch(pin):
                 rejected_pins.add(pin)
-        if stage == "slot" and replies == [say("slot", current.language)]:
+        if stage == "slot" and replies and replies[0].endswith(say("slot", current.language)):
             values = slot_values(text, service._today())
             if values.get("day") and not valid_day(values["day"], service._today()):
                 rejections += 1

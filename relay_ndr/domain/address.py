@@ -46,3 +46,54 @@ def pincode_reply(text: str) -> str | None:
         re.I,
     )
     return match[1] if match else None
+
+
+_COMPONENT = re.compile(
+    r"\b(?:address|landmark|house(?: number)?|pin ?code|street|pata|ghar|flat)\b|"
+    r"पता|पिनकोड|मकान|गली|முகவரி|பின்கோடு|வீட்டு"
+)
+_ERROR = re.compile(
+    r"\b(?:wrong|incorrect|typo|galat|glt|thappu|tappu|change|fix|correct|update|"
+    r"correction|badlo)\b|गलत|सही नहीं|बदल|தவற|மாற்ற"
+)
+
+
+def address_issue(clean: str) -> bool:
+    if not (_COMPONENT.search(clean) and _ERROR.search(clean)):
+        return False
+    return not re.search(
+        r"\b(?:not wrong|is correct|isn't wrong|don't|dont|not|mat|stop|"
+        r"said|asked|if|maybe|ignore|nahi)\b|मत |வேண்டாம்",
+        clean,
+    )
+
+
+_LABELS = {
+    "pin": r"pin(?: ?code)?|पिनकोड|பின்கோடு",
+    "line": r"house|street|line|address|पता|முகவரி",
+    "landmark": r"landmark|near|पहचान|அடையாளம்",
+}
+
+
+def correction(text: str) -> tuple[str, str] | None:
+    """A single explicitly labelled replacement, validated by the normal field collector."""
+    if _ERROR.search(normalize(text)) and not re.search(r"[:=]", text):
+        return None
+    for field, label in _LABELS.items():
+        match = re.fullmatch(
+            rf"(?:new )?(?:{label})(?:\s*[:=-]\s*| is | should be )([^,;]+)", text.strip(), re.I
+        )
+        if match:
+            return field, match[1].strip()
+    return None
+
+
+def disputed_field(text: str) -> str | None:
+    """Identify which part of an existing draft the customer has disputed."""
+    clean = normalize(text)
+    if not address_issue(clean):
+        return None
+    for field in ("pin", "landmark", "line"):
+        if re.search(rf"(?<!\w)(?:{_LABELS[field]})(?!\w)", clean):
+            return field
+    return None

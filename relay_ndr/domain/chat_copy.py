@@ -4,6 +4,36 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "payment_review": (
+        "I can’t verify that payment here. Please check with support before paying again.",
+        "भुगतान की पुष्टि यहाँ नहीं हो सकती। दोबारा भुगतान से पहले सहायता टीम से जाँच करें।",
+        "Payment yahan verify nahi kar sakta. Dobara pay karne se pehle support se poochhein.",
+        "இங்கே பணத்தைச் சரிபார்க்க முடியாது. மீண்டும் செலுத்தும் முன் உதவிக் குழுவிடம் கேளுங்கள்.",
+    ),
+    "payment_help": (
+        "You can ask about switching from cash to online payment. Never share a PIN or OTP.",
+        "आप नकद से ऑनलाइन भुगतान में बदलाव के लिए पूछ सकते हैं। पिन या ओटीपी कभी न बताएँ।",
+        "Cash se online payment par switch karne ke liye pooch sakte hain. PIN ya OTP na dein.",
+        "பணத்திற்குப் பதிலாக இணையக் கட்டணம் பற்றி கேட்கலாம். PIN அல்லது OTP பகிர வேண்டாம்.",
+    ),
+    "alternative": (
+        "Sunday is unavailable. Would this date work instead?",
+        "रविवार उपलब्ध नहीं है। क्या यह तारीख ठीक रहेगी?",
+        "Sunday available nahi hai. Kya ye date theek hai?",
+        "ஞாயிறு கிடைக்காது. இந்தத் தேதி சரியா?",
+    ),
+    "status": (
+        "I can’t verify an arrival time here. Which day and time slot would work for delivery?",
+        "आने का सही समय पता नहीं है। किस दिन और समय डिलीवरी चाहिए?",
+        "Exact arrival time pata nahi hai. Kis din aur slot mein delivery chahiye?",
+        "வரும் நேரத்தை உறுதி செய்ய முடியாது. எந்த நாள், நேரம் வசதியாக இருக்கும்?",
+    ),
+    "choice": (
+        "Which should we handle first, the address, delivery time, payment or return?",
+        "पहले क्या बदलना है, पता, डिलीवरी का समय, भुगतान या वापसी?",
+        "Pehle kya karein, address, delivery time, payment ya return?",
+        "முதலில் முகவரி, விநியோக நேரம், கட்டணம் அல்லது திருப்பி அனுப்புதல் எதைத் தேர்வு செய்வீர்கள்?",
+    ),
     "pin_unserviceable": (
         "We cannot deliver to that pincode. Please send a different pincode.",
         "उस पिनकोड पर डिलीवरी नहीं हो सकती। कृपया दूसरा पिनकोड भेजें।",

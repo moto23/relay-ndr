@@ -40,9 +40,11 @@ _CHANNEL = (
 )
 _BLOCK = re.compile(
     rf"\b(?:stop|quit|cease|avoid|don't|dont|do not|never|no more|do n't|do not want|don't want)"
-    rf" (?:ever |any more |to receive |sending (?:me )?|send (?:me )?|all |these )*{_CHANNEL}\b|"
+    rf" (?:ever |any |any more |to receive |receiving |"
+    rf"sending (?:me )?|send (?:me )?|all |these )*{_CHANNEL}\b|"
     rf"\b{_CHANNEL} (?:me )?no more\b|\bunsubscribe\b|"
-    r"\bstop bhejna band\b|"
+    r"\bstop (?:bhejna band|sending$|all communication|reaching out)\b|"
+    r"\b(?:no more|stop|do not send) (?:any )?(?:communication|mails?)\b|"
     r"\b(?:phone|fone) (?:mat|na) (?:kar|kij)\w*\b|"
     rf"\b(?!phone\b)(?:{_CHANNEL}|sampark|sandesh) (?:mujhe )?"
     r"(?:(?:karna |bhejna )?(?:mat|band|bnd|nahin? (?:bhej|kar)\w*)|"
@@ -59,7 +61,7 @@ _BLOCK = re.compile(
 def clauses(text: str):
     raw = normalize(text)
     raw = re.sub(r'["“][^"”]*["”]', " ", raw)
-    return re.split(r"[,;.!?।]+|\bbut\b", raw)
+    return re.split(r"[,;.!?।]+|\b(?:but|and)\b", raw)
 
 
 def wants_stop(text: str) -> bool:

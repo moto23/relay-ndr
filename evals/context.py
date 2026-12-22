@@ -112,6 +112,9 @@ def main():
     path = args.holdout or DEV
     raw = path.read_text(encoding="utf-8-sig").strip().encode()
     digest = hashlib.sha256(raw).hexdigest()
+    frozen = "3033f731cec0ae424ddfd7f6a303075bdf6477fa79748e67fdd6ed220e9dcfc5"
+    if not args.holdout and digest != frozen:
+        parser.error("Development v1 has changed")
     if args.holdout and (digest != args.sha256 or path.resolve() == DEV.resolve()):
         parser.error("Use a separately frozen JSONL file and its normalized SHA-256")
     cases = [json.loads(line) for line in raw.splitlines()]

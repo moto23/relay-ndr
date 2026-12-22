@@ -2,9 +2,19 @@
 
 import re
 
-from relay_ndr.domain.chat import Intent, words
+from relay_ndr.domain.chat import RESTRICTED, Intent, words
 
-PAYMENT_CUES = {"online", "upi", "prepaid", "ऑनलाइन", "ஆன்லைன்", "ஆன்லைனில்"}
+PAYMENT_CUES = {
+    "online",
+    "upi",
+    "phonepe",
+    "paytm",
+    "gpay",
+    "prepaid",
+    "ऑनलाइन",
+    "ஆன்லைன்",
+    "ஆன்லைனில்",
+}
 REFUSAL_CUES = {"refuse", "cancel", "return", "wapas", "रद्द", "वापस", "திருப்பி", "ரத்து"}
 
 
@@ -24,7 +34,8 @@ _REPORTED = _terms(
     r"bola|kaha|कहा|बोला|சொன்னார்|என்றார்"
 )
 _UNCERTAIN = _terms(
-    r"maybe|perhaps|might|unsure|why|when|how|failed|broken|expired|unable|instead of|"
+    r"unavailable|mudiyathu|matten|vendam|maybe|perhaps|might|unsure|why|when|how|"
+    r"failed|broken|expired|unable|instead of|"
     r"without|if|unless|whether|not|no|never|don't|dont|didn't|"
     r"can't|cannot|won't|wouldn't|didnt|avoid|policy|status|already|paid|"
     r"nahi|nahin|mat|agar|shayad|नहीं|नही|मत|शायद|अगर|यदि|न|"
@@ -46,12 +57,14 @@ _RETURN = _terms(
     r"(?:return|cancel) (?:it|this|that|(?:(?:my|the) )?(?:order|shipment|parcel|package))|"
     r"return to (?:the )?sender|send (?:it|this|the parcel) back|"
     r"(?:i )?refuse (?:this |the )?(?:delivery|parcel|package|order)|"
-    r"(?:cancel|wapas) (?:kar ?do|karo|kijiye|bhej ?do|bhejo)|"
-    r"(?:रद्द|वापस) (?:करें|करो|कर दो|कीजिए|कीजिये|भेजें|भेज दो|भेजिए)|"
+    r"(?:cancel|wapas) (?:kar (?:dijiye|dijie|dena)|kar ?do|karo|kijiye|bhej ?do|bhejo)|"
+    r"(?:रद्द|वापस) (?:कर दीजिए|कर दीजिये|करें|करो|कर दो|कीजिए|कीजिये|भेजें|भेज दो|भेजिए)|"
     r"ரத்து (?:செய்யவும்|செய்யுங்கள்)|திருப்பி (?:அனுப்பவும்|அனுப்புங்கள்)"
 )
 _PAYMENT = _terms(
-    r"pay (?:online|(?:by |via |using )?upi)|online pay|online payment|"
+    r"pay (?:online|(?:by |via |using |with )?(?:upi|gpay|google pay|phonepe|paytm))|"
+    r"(?:upi|gpay|phonepe|paytm) (?:se |la )?(?:pay|kar sak(?:ta|ti)|karo)|"
+    r"online pay|online payment|"
     r"(?:payment|upi) link|(?:switch|convert)(?: it)? to prepaid|"
     r"ऑनलाइन भुगतान|ऑनलाइन पेमेंट|यूपीआई से भुगतान|"
     r"ஆன்லைனில் (?:பணம் )?(?:செலுத்தலாமா|செலுத்துகிறேன்|செலுத்த|கட்டலாமா|கட்டுகிறேன்)|ஆன்லைனில் பணம்"
@@ -62,10 +75,33 @@ _CIRCUMSTANCE = _terms(
 )
 
 
+# A complete refusal must target the parcel, not a time, return, fee or payment method.
+_DECLINE = re.compile(
+    r"(?:please )?(?:i (?:do not|don't|dont|no longer) want "
+    r"(?:it|this|(?:the |this |my )?(?:parcel|order|package|delivery))|"
+    r"(?:mujhe )?(?:yeh? |mera )?(?:parcel|order|package) nahin? chahiye|"
+    r"(?:मुझे )?(?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) नहीं चाहिए|"
+    r"(?:எனக்கு )?(?:இது|பார்சல்|ஆர்டர்) (?:தேவையில்லை|வேண்டாம்)|"
+    r"(?:enakku )?(?:ithu|idhu|parcel|order) (?:venam|vendaam|vendam))(?: please)?"
+)
+
+
+def without_declined_perk(clean: str) -> str:
+    # Ignore only a rejected perk, retaining any second request for policy review.
+    return re.sub(
+        r"^(?:i )?(?:don't|dont|do not) (?:want|need) (?:a |any )?"
+        r"(?:refund|discount|free delivery)(?:,|[.])? (?:just |but )?(?=deliver|reschedule|send)",
+        "",
+        clean,
+    )
+
+
 def disposition(clean: str, timed: bool) -> Intent | None:
     """Return a proposal, a safe redirect, or None for other interpretation."""
     phrase = " ".join(words(clean.replace("’", "'").replace("।", " ")))
     tokens = set(phrase.split())
+    if _DECLINE.fullmatch(clean):
+        return "refusal"
     insult = _INSULT.search(phrase) or phrase == "stupid"
     denied = _DENIAL.search(phrase)
     unwanted = _UNWANTED.search(phrase)
@@ -128,6 +164,8 @@ def disposition(clean: str, timed: bool) -> Intent | None:
         # An isolated denial or a mention of a return is not a request.
         return "unclear"
 
+    if payment and tokens & {"charged", "receipt", "debited", "refund", "paid"}:
+        return "unclear"
     request = _CIRCUMSTANCE.sub(" ", phrase)
     if (
         unwanted
@@ -137,4 +175,46 @@ def disposition(clean: str, timed: bool) -> Intent | None:
         return "unclear"
     if _PAYMENT.search(request) or clean in {"prepaid", "ऑनलाइन", "ஆன்லைன்"}:
         return "prepaid"
+    return None
+
+
+def information_request(clean: str, stage: str) -> str | None:
+    """Route social turns and informational questions without proposing a change."""
+    if clean in {
+        "hi",
+        "hello",
+        "hey",
+        "namaste",
+        "नमस्ते",
+        "வணக்கம்",
+        "vanakkam",
+        "ok",
+        "okay",
+        "theek hai",
+        "thik hai",
+        "ठीक है",
+        "where is my order",
+    }:
+        return "help"
+    if re.fullmatch(
+        r"(?:when (?:will|can|does) (?:it|my (?:parcel|order)|the delivery) "
+        r"(?:come|arrive|be delivered)|where is my (?:parcel|package)|"
+        r"delivery (?:time|status)|kab (?:aayega|ayega)|कब आएगा|எப்போது வரும்)",
+        clean,
+    ):
+        return "status"
+    if stage != "open" or RESTRICTED.search(clean):
+        return None
+    if re.search(
+        r"\b(?:already paid|payment (?:was )?deducted|paid twice|debited|"
+        r"pay kar diya|payment ho gaya)\b|भुगतान कर दिया|செலுத்திவிட்டேன்",
+        clean,
+    ):
+        return "payment_review"
+    if re.fullmatch(
+        r"(?:i (?:have|have got) )?no cash(?: with me)?|cash nahin?(?: hai)?|"
+        r"नकद नहीं है|காசு இல்லை|(?:how does|what is) (?:upi|online payment|paytm|gpay)(?: work)?",
+        clean,
+    ):
+        return "payment_help"
     return None
