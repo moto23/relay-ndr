@@ -1,5 +1,30 @@
 # Recovery evaluation
 
+## Phase 8B acceptance
+
+### Policy evidence
+
+The original v1.1 brief lines 17 and 19 and kickoff line 25 require immediate suppression after STOP and disallow Sunday reattempts. The unchanged gold expects one acknowledgement in 15 opt-out conversations. Of 97 reattempts, 47 target day +1 and 50 target day +2. On the Saturday anchor, 47 day +1 requests land on Sunday. A Friday anchor would instead put the 50 day +2 requests on Sunday. These counts are from the original archive. Only Monday and Saturday have the earlier complete replay measurements below. Continue to return an empty message list for STOP, enforce suppression and verify the opt-out. Never shift an invalid date or treat a bare yes as consent to an alternative. See [open questions](discovery.md#phase-8b-policy-questions).
+
+### New regression cases
+
+Sixteen new texts had zero exact normalized matches against pilot customer turns. There are four original scheduling requests, four multilingual opt-outs during a payment proposal, and eight hostile, ambiguous or out-of-scope follow-ups. The remaining 30 cases form a matrix of five IST starting dates spanning Sunday and offsets from −1 through +4 at 00:01 IST. All 46 passed. They exercise proposal before consent, retries, fresh consent, cross-shipment suppression and exact permitted dates. These are author-created checks independent of the pilot text. They do not constitute external blind judging.
+
+### Paired homepage measurements
+
+Each run used a new headless Edge context, disabled cache, same-origin static production assets served over loopback with gzip level 6, stubbed reviewer availability and blocked external fonts. A warm-up pair was excluded per viewport. Five measured pairs alternated order. Desktop used 1440 × 900 with 40 ms latency and 10 Mbps. Phone emulation used 390 × 844 with 85 ms latency, 4 Mbps and threefold CPU throttling. Results are medians from this computer.
+
+| Measure | 8A.1 desktop | 8B desktop | 8A.1 phone | 8B phone |
+| --- | ---: | ---: | ---: | ---: |
+| Initial JS, encoded bytes | 157,722 | 84,906 | 157,722 | 84,906 |
+| First contentful paint, ms | 528 | 408 | 1,848 | 1,244 |
+| Largest contentful paint before interaction, ms | 528 | 408 | 1,848 | 1,244 |
+| Pause click to second frame, ms | 38 | 32 | 173 | 43 |
+| Sampled frame interval p95, ms | 16.8 | 16.8 | 16.8 | 16.8 |
+| Layout shift in initial sample | 0 | 0 | 0 | 0 |
+
+Initial JS fell 46.2%. Navigation fetches the deferred code. Each frame sample spans 32 intervals after resuming. The pause measurement is a synthetic interaction, not field INP. The local sample excludes third-party font latency and does not measure a physical GPU, a full browser startup or live user percentiles.
+
 ## Final official replay and cost
 
 The pinned v1.1 SHA-256 is `29a1c5287bb14d4022de9d16c6a749442c14733f60bb28daef99e2c5bc58c1fb`. The local archive matched. The validator parsed all 2,000 distinct event IDs and AWBs, checked timezones and reason codes, and validated 300 unique ordered conversations and their action-specific gold schemas. The archive stays under ignored `inputs/`. Judges can open **Explore platform → Overview → Evaluation results** to see the aggregate snapshot independently of their session metrics.

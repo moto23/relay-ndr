@@ -1,5 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useInView } from "motion/react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 
 // CSS owns the finite sequence. Re-key only the illustration to retain keyboard focus.
@@ -11,7 +10,16 @@ export function Scene({
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
-  const visible = useInView(frame, { amount: 0.12 });
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible((entry?.intersectionRatio ?? 0) >= 0.12);
+    }, { threshold: 0.12 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
   const [run, setRun] = useState(0);

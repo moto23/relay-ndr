@@ -2,11 +2,17 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MotionConfig } from "motion/react";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ApiError } from "./lib/api";
 import { App } from "./App";
 import "./index.css";
+
+// Font delivery must not block the first render or depend on inline handlers.
+const fonts = document.querySelector<HTMLLinkElement>("#relay-fonts");
+if (fonts) {
+  if (fonts.sheet) fonts.media = "all";
+  else fonts.addEventListener("load", () => { fonts.media = "all"; }, { once: true });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,14 +34,12 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </AuthProvider>
-      </QueryClientProvider>
-    </MotionConfig>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

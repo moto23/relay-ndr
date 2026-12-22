@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## Phase 8B homepage loading
+
+Keep authentication and the query client above the lazy route boundary. Load recovery routes and their reduced-motion provider together on first navigation. The landing scene uses finite CSS playback with IntersectionObserver suspension. Scroll effects use native view timelines with static fallbacks. This keeps the homepage free of WebGL, scroll trapping, new dependencies and classifier calls.
+
 ## 22 December 2026 · Phase 8A.1 decision evidence
 
 Commit a small workflow event with the transition that caused it. Store the conversation reference, time, execution source, language, outcome and a controlled topic. Do not duplicate message bodies, addresses, credentials or prompts. Scope reads through the authorized conversation and delete evidence with its parent. Leave historical gaps visible. The existing timeline transports the source in `action`, outcome in `state` and language and topic in `reason`. Only ledger entries carry write identities. This leaves both evaluator HTTP contracts intact.

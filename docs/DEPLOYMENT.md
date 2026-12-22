@@ -1,5 +1,13 @@
 # Single-host release runbook
 
+## Phase 8B web rollout
+
+Verify the local release and approval first. Compare the staged backend, migrations, dependencies, Compose files and proxy configuration with `811c280`. These files must match for this web-only rollout. Keep schema 0009, database volumes, the running APIs, provider ceilings and the existing domain. Verify the old web image against its rollback tag. Retain the old directory and tag. Before switching web, run the encrypted backup service, pull the completed pair to the protected Windows profile and run the isolated restore drill below.
+
+Switch the release symlink atomically and run `sudo /usr/local/sbin/relay-compose up -d --no-deps --no-build --pull never --wait web`. Verify public HTTPS, both evaluator gates, the four browser suites, isolation and load. For a compatible rollback, restore the previous web tag as `relay-review-web:latest`, switch the symlink back to the retained 811c280 release and repeat the web-only command and readiness checks. Preserve the existing databases. A web rollback cannot undo a carrier change.
+
+The approved sandbox check covers one eligible synthetic COD shipment only. Send an explicit payment request and verify the proposal and unchanged shipment before confirmation. Reuse one idempotency key for the confirmation and identical retry. Verify the payment state and event count by fresh reads. Stop on unexpected state, reconcile ambiguous results from the ledger and never start a replacement transaction automatically.
+
 ## Phase 8A.1 upgrade
 
 The [live application](https://relay-ndr.172-105-40-196.sslip.io/) runs `811c280` at 0009. See [hosted verification](PROGRESS.md#phase-8a1-hosted-verification). Retain the 0008 rollback pair `20261222T113106Z` and the verified 0009 pair `20261222T113456Z`. The older pair predates the hosted tests. Preserve subsequent activity and reconcile it before any rollback.

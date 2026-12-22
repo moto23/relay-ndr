@@ -1,5 +1,15 @@
 # Implementation progress
 
+## Phase 8B acceptance
+
+Verified GitHub main at `12cb3cb`, the hosted release at `811c280`, healthy public TLS and an empty evaluator ledger before the acceptance run. The retained draft and visual evidence are private. No customer data, pilot inputs, screenshots or credentials are part of this commit.
+
+- `ruff check .` and `ruff format --check .` passed. `python -m pytest -q tests/test_conversations.py -k holdout` passed 46 new checks. The full `python -m pytest -q` run passed 269 tests in 150.03 s including all 223 existing tests. Each run used a temporary PostgreSQL 17 fixture with upgrade, empty downgrade to 0008, re-upgrade to 0009 and `alembic check`. No production migration or backend change is required.
+- `npm run lint`, `npm run typecheck` and `npm run build` passed. The homepage defers operations, chat and Motion until navigation. The glass navigation, shared mark, existing type families and recovery controls remain. The SVG street, birds, van and storefront are original. The example chat lets reviewers switch between morning and evening in four languages without making a request.
+- See [acceptance testing](EVALUATION.md#phase-8b-acceptance) for the held-out cases and paired browser measurements. The organizer question is open. The single authorized live sandbox confirmation is reserved for hosted acceptance.
+- Local Compose smoke passed with five healthy containers and both migrators at exit 0. Ran `node frontend/tests/landing-story.cjs` at 320, 390, 768, 820, 821, 1024 and 1440 px. Verified initial scripts, sign-in gating, keyboard and playback controls, offscreen pause, reduced motion and 8 language/window combinations. `voice-chat.cjs`, `reviewer-acceptance.cjs` and `recovery-journey.cjs` passed on desktop and mobile, including simulated speech, emulated touch, fine and coarse wheel, PageDown, takeover, payment and persisted verification. `deploy/review_probe.py --load` passed 40/40 local reads with p95 90.5 ms for metrics and 92.5 ms for cases.
+- The owner approved the checked gallery, 18 screenshots and two recordings before rollout. The private comparison lives under `inputs/phase8b`. Its HTML and ZIP exclude reference-site captures, correspondence, pilot inputs and credentials. Real hardware, screen reader and native-speaker checks remain open.
+
 ## Phase 8A.1 hosted verification
 
 22 December 2026 · [Public application](https://relay-ndr.172-105-40-196.sslip.io/) · Application commit `811c280d1745fadd91bc57796631c7a751ba0596`

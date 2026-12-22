@@ -30,6 +30,10 @@ async function exercise(browser, width, reducedMotion) {
     await page.locator(".route-map").waitFor();
     assert.equal(await page.locator("svg.route-map").count(), 1);
     assert.equal(await page.locator("#how-it-works use").count(), 0);
+    const initialScripts = await page.evaluate(() => performance.getEntriesByType("resource")
+      .filter(entry => entry.name.endsWith(".js")).map(entry => new URL(entry.name).pathname));
+    assert.ok(initialScripts.some(path => path.includes("/index-")));
+    assert.ok(!initialScripts.some(path => /\/(RecoveryRoutes|motion)-/.test(path)));
     await fits();
     if (reducedMotion === "reduce") {
       assert.equal(await page.locator(".scene-controls:visible").count(), 0);
@@ -71,6 +75,16 @@ async function exercise(browser, width, reducedMotion) {
       assert.equal(await select.getAttribute("aria-pressed"), "true");
       assert.equal(await page.locator(".thread [lang]").getAttribute("lang"), lang);
       assert.equal(await page.locator(".thread p").count(), 4);
+      const reply = page.locator(".thread p").nth(1);
+      const morning = await reply.textContent();
+      await button("Evening").focus();
+      await page.keyboard.press("Space");
+      assert.equal(await button("Evening").getAttribute("aria-pressed"), "true");
+      const keyword = ["evening", "शाम", "shaam", "மாலை"][i];
+      assert.ok((await reply.textContent()).includes(keyword));
+      assert.ok((await page.locator(".thread p").nth(2).textContent()).includes(keyword));
+      await button("Morning").click();
+      assert.equal(await reply.textContent(), morning);
       await fits();
     }
     await go(".capabilities");
@@ -80,6 +94,9 @@ async function exercise(browser, width, reducedMotion) {
       assert.ok(await summary.evaluate(el => el.parentElement.open));
       await fits();
     }
+    await page.goto(origin + "/workspace");
+    await page.waitForURL(origin + "/login");
+    await button("Explore platform").waitFor();
     assert.deepEqual(errors, []);
     console.log(width, reducedMotion, "layout, keyboard, languages and motion passed");
   } finally {
@@ -90,7 +107,7 @@ async function exercise(browser, width, reducedMotion) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
   try {
-    for (const width of [1440, 390, 320, 768, 821, 1024]) {
+    for (const width of [1440, 390, 320, 768, 820, 821, 1024]) {
       await exercise(browser, width, [1440, 390].includes(width) ? "no-preference" : "reduce");
     }
   } finally { await browser.close(); }

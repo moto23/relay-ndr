@@ -1,5 +1,9 @@
 # Prioritized backlog
 
+## Phase 8B acceptance boundary
+
+Keep the organizer questions open pending an authoritative response. Require visual approval before replacing web, retain the previous image and both encrypted backups, and verify the hosted release before pushing. Require successful hosted CI before submission. The authorization for one synthetic prepaid confirmation and identical retry does not extend to other writes.
+
 ## Phase 8A.1 review boundary
 
 - Visual approval received for Phase 8A.1. Phase 8B remains outside this release. Check a physical touchpad, mobile keyboard, microphone and native-language copy with human reviewers.

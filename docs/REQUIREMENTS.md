@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase 8B final acceptance
+
+The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday boundaries and fresh consent to the holdout tests in `tests/test_conversations.py`. The landing regression checks deferred assets, route protection, playback, keyboard use and both example windows in all four languages. The reviewer and recovery browser suites remain the evidence for actual persisted state.
+
 ## Phase 8A.1 review
 
 | Requirement | Evidence |

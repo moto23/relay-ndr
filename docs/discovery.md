@@ -1,5 +1,9 @@
 # Dellivery NDR pilot discovery
 
+## Phase 8B policy questions
+
+The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Ask whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. The private draft is retained under ignored inputs. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).
+
 ## Users and current process
 
 Dellivery’s 40-person NDR desk in Gurugram calls customers from a spreadsheet after failed delivery attempts. The client reports reaching roughly 35% of customers, often after the courier has marked the parcel for return. Customers need a way to resolve the failure in their language. Desk agents need the conversation and shipment history plus takeover. Couriers need confirmed TMS changes on the next run. Operations leads and brands need rescue and cost visibility.

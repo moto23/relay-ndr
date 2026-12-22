@@ -119,20 +119,19 @@
   border-radius: 12px;
 }
 .hero {
-  overflow: hidden;
-  padding-top: 96px;
+  position: relative;
+  overflow: clip;
+  background: linear-gradient(115deg, #f8f7f1 28%, #f8f3df 60%, #bfdccd);
 }
 .hero-inner {
   position: relative;
-  display: flex;
-  align-items: center;
-  min-height: clamp(590px, 46vw, 745px);
-  padding-bottom: 2.5vw;
+  min-height: max(675px, 48.61vw);
+  padding: max(145px, 10vw) max(var(--edge), (100vw - 1320px) / 2) clamp(132px, 12vw, 225px);
 }
 .hero-text {
   position: relative;
   z-index: 2;
-  width: 53%;
+  width: 49%;
 }
 .site h1,
 .site h2 {
@@ -180,16 +179,16 @@
 }
 .map-stage {
   position: absolute;
-  width: 64%;
-  right: -9%;
-  top: 47%;
-  transform: translateY(-50%);
+  inset: 0;
   pointer-events: none;
 }
+.map-stage .sequence {
+  position: absolute;
+  inset: auto 0 0;
+}
 .route-map {
-  mask-image: linear-gradient(transparent, black 5% 94%, transparent);
   width: 100%;
-  height: auto;
+  mask-image: linear-gradient(transparent, black 13%);
 }
 .map-event {
   position: absolute;
@@ -213,14 +212,15 @@
   width: 20px;
   color: #bc582a;
 }
-.missed {
-  left: 3.5%;
-  top: 38%;
-  animation-delay: 0.1s;
+.map-stage .map-event {
+  top: auto;
+  bottom: 50%;
+  left: 68%;
+  right: auto;
+  translate: -50% 0;
 }
+.map-event.missed { animation: story-beat 1.28s ease both; }
 .confirmed {
-  right: 8%;
-  bottom: 69%;
   padding: 15px 18px;
   animation: scene-end 440ms 5.35s var(--ease-relay) both;
 }
@@ -460,9 +460,7 @@
   .story {
     gap: 5%;
   }
-  .hero-inner {
-    min-height: 530px;
-  }
+
   .site h1 {
     font-size: 5.9vw;
   }
@@ -536,12 +534,8 @@
   .wordmark img {
     width: 26px;
   }
-  .hero {
-    padding-top: 76px;
-  }
   .hero-inner {
-    display: block;
-    padding: 44px 0 0;
+    padding: 106px var(--edge) clamp(320px, 62vw, 435px);
     min-height: auto;
   }
   .hero-text {
@@ -570,16 +564,12 @@
     font-size: 14px;
     gap: 4px;
   }
-  .map-stage {
-    position: relative;
-    top: auto;
-    right: auto;
-    transform: none;
-    width: min(124%, 670px);
-    margin: 0 auto -5%;
+  .map-stage .sequence {
+    width: clamp(752px, 150vw, 1170px);
     left: 50%;
-    transform: translateX(-50%);
+    translate: -66% 0;
   }
+  .map-stage .map-event { left: 66%; bottom: 47%; }
   .map-event {
     font-size: 11px;
     padding: 9px 10px;
@@ -589,14 +579,6 @@
   .map-event svg {
     width: 16px;
     height: 16px;
-  }
-  .missed {
-    left: 10%;
-    top: 32%;
-  }
-  .confirmed {
-    right: 12%;
-    bottom: 69%;
   }
   .confirmed svg {
     width: 25px;
@@ -669,14 +651,12 @@
 }
 
 .map-event:is(.contact,.accepted,.routing) {
-  right: 8%;
-  bottom: 69%;
   opacity: 0;
   animation: story-beat 1.22s ease both;
 }
-.map-event.contact { animation-delay: .72s; }
-.map-event.accepted { animation-delay: 1.94s; }
-.map-event.routing { animation-delay: 3.16s; }
+.map-event.contact { animation-delay: 1.27s; }
+.map-event.accepted { animation-delay: 2.49s; }
+.map-event.routing { animation-delay: 3.71s; }
 .map-event:is(.contact,.accepted,.routing) svg { color: var(--green); }
 @keyframes story-beat {
   0%, 100% { opacity: 0; transform: translateY(3px); }
@@ -694,7 +674,7 @@
   border: 1px solid #9eb8ad; background: var(--color-canvas); border-radius: 50%;
 }
 @media (prefers-reduced-motion: reduce) {
-  .map-event:is(.contact,.accepted,.routing) { display: none; }
+  .map-event:is(.missed,.contact,.accepted,.routing) { display: none; }
 }
 
 .site-nav nav a { position: relative; }
@@ -735,7 +715,6 @@
   }
 }
 @media (max-width: 820px) {
-  .hero-inner { padding-top: 36px; }
   .languages button { min-height: 44px; }
 }
 @media (max-width: 375px) {
@@ -750,41 +729,31 @@
 @media (prefers-reduced-motion: no-preference) {
   .route-flow { animation: trace 5.35s linear both; }
   .route-van { animation: drive 5.35s linear both; }
-  .route-pin {
-    transform-origin: 635px 318px;
-    animation: drop-pin 480ms 5.04s var(--ease-relay) both;
-  }
+  .spokes { transform-box: fill-box; transform-origin: center; animation: roll 5.35s linear both; }
+  .birds { animation: glide 5.2s ease-out both; }
   .site-nav.is-open nav { animation: surface-enter 180ms var(--ease-relay); }
-  /* The van follows the long diagonal between the two junctions. */
+  @keyframes glide { from { transform: translate(-90px, 30px); } }
   @keyframes drive {
-    0% { transform: translate(-113px, 66px); }
-    18% { transform: translate(-69px, 40px); }
-    26%, 64% { transform: translate(-62px, 36px); }
-    72% { transform: translate(-49px, 28px); }
-    91% { transform: translate(79px, -46px); }
-    100% { transform: translate(99px, -57px); }
+    from { transform: translateX(-187px); }
+    22%, 72% { transform: translateX(-65px); }
+    to { transform: translateX(18px); }
   }
-  @keyframes trace {
-    0% { stroke-dashoffset: 1; }
-    18% { stroke-dashoffset: .63; }
-    26%, 64% { stroke-dashoffset: .62; }
-    72% { stroke-dashoffset: .59; }
-    91% { stroke-dashoffset: .35; }
-    100% { stroke-dashoffset: 0; }
+  @keyframes roll {
+    from { transform: rotate(-288deg); }
+    22%, 72% { transform: rotate(-117deg); }
+    to { transform: rotate(0); }
   }
-  @keyframes drop-pin {
-    from { transform: translateY(-34px) scale(.88); opacity: 0; }
-    65% { transform: scale(1.035, .97); opacity: 1; }
-  }
+  @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @supports (animation-timeline: view()) {
     .hero { view-timeline: --departure; }
-    .map-stage .sequence, .hero-text {
+    .skyline, .verge, .hero-text {
       animation: depart linear both;
       animation-timeline: --departure;
       animation-range: exit 0% exit 100%;
     }
     .hero-text { --depth: 6%; --zoom: 1; }
-    .map-stage .sequence { --depth: 8%; --zoom: 1.04; }
+    .skyline { --depth: 5%; --zoom: 1; }
+    .verge { --depth: -4%; --zoom: 1.04; }
     @keyframes depart { to { transform: translateY(var(--depth)) scale(var(--zoom)); } }
     #how-it-works { timeline-scope: --delivery; }
     .journey {
@@ -840,7 +809,7 @@
   border-radius: 24px;
   border: 1px solid #d8e0d9;
 }
-.map-stage .scene-controls { position: absolute; right: 14%; bottom: 8%; }
+.map-stage .scene-controls { position: absolute; right: var(--edge); bottom: 4%; }
 .thread .scene-controls { padding: 0 20px 16px; }
 .thread .sequence > div + div {
   background: radial-gradient(#dae4da .8px, transparent 1px) 0 0 / 16px 16px;
@@ -896,9 +865,6 @@
   .languages button:hover { transform: translateY(-2px); }
 }
 @media (max-width: 820px) {
-  .map-stage { margin-bottom: 0; }
-  .map-stage .scene-controls { bottom: 5%; }
-  .map-event:is(.contact,.accepted,.routing) { right: 12%; }
   .capabilities { gap: 0; }
   .capabilities h2 { margin-bottom: 18px; }
   .parcel-art { margin: 30px auto 0; width: min(100%, 410px); }
@@ -907,8 +873,74 @@
 @media (max-width: 375px) {
   .waybill { top: 1%; }
   .parcel-art { margin-bottom: 14px; }
-  .missed { top: 36%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-controls { display: none; }
+}
+
+
+.site-nav:not(.is-compact) {
+  background: transparent;
+  backdrop-filter: none;
+}
+.hero-text .lead { max-width: 40ch; }
+.time-choice {
+  display: inline-flex;
+  margin-top: 18px;
+  border-block: 1px solid #42615a;
+}
+.time-choice button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  color: #c5d3cf;
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+}
+.time-choice button[aria-pressed="true"] { border-color: #a1d7c8; color: white; }
+.time-choice span { font-size: 20px; color: #ffe2b2; }
+@media (hover: hover) and (pointer: fine) {
+  .time-choice button:hover { background: #23413c; }
+}
+@media (min-width: 821px) and (max-width: 1140px) {
+  .hero-inner { padding-top: 124px; }
+  .hero-text { width: 52%; }
+  .hero-actions { gap: 12px; flex-wrap: wrap; }
+  .hero-actions .launch { padding-inline: 16px; }
+  .hero-text .lead { max-width: 90%; }
+  .map-stage .map-event { left: 73%; }
+}
+@media (max-width: 820px) {
+  .hero { background: linear-gradient(#f8f7f1 42%, #f7efd4); }
+  .hero .route-map { mask-image: linear-gradient(transparent, black 36%); }
+  .hero-text .lead { font-size: 15px; }
+  .map-stage .scene-controls { right: 3%; bottom: 1.5%; }
+  .map-stage .scene-controls button { min-width: 44px; font-size: 0; gap: 0; }
+  .map-stage .scene-controls svg { width: 18px; height: 18px; }
+  .time-choice { margin-top: 12px; }
+  .time-choice button { padding: 8px 12px; min-height: 44px; }
+  .product .story { gap: 24px; }
+}
+
+@media (min-width: 680px) and (max-width: 820px) {
+  .map-stage .sequence { translate: -61% 0; }
+  .map-stage .map-event { left: 63%; }
+  .hero-inner { padding-bottom: 476px; }
+}
+@media (min-width: 821px) {
+  .product .thread { grid-column: 1; grid-row: 1; }
+  .product .story > div:first-child { align-self: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .product .thread {
+      animation: unfold-chat linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 65%;
+    }
+    @keyframes unfold-chat {
+      from { transform: translateY(32px) rotate(-2deg) scale(.96); }
+    }
+  }
 }

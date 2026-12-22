@@ -54,6 +54,13 @@ const links = [
   ["Product", "#product"],
   ["Capabilities", "#capabilities"],
 ];
+const eveningReplies = [
+  ["Tomorrow evening works for me.", "Try again tomorrow evening?"],
+  ["कल शाम आ जाइए।", "कल शाम डिलीवरी की पुष्टि करें?"],
+  ["Kal shaam aa jaana.", "Kal shaam confirm karein?"],
+  ["நாளை மாலை வாருங்கள்.", "நாளை மாலை வரலாமா?"],
+];
+
 const messages = [
   [
     "English",
@@ -93,6 +100,9 @@ export function LandingPage() {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const [language, setLanguage] = useState(0);
+  const [evening, setEvening] = useState(false);
+  const example = messages[language]!.slice(1);
+  if (evening) example.splice(1, 2, ...eveningReplies[language]!);
   const toggle = useRef<HTMLButtonElement>(null);
   const availability = useQuery({
     queryKey: ["reviewer-availability"],
@@ -204,7 +214,7 @@ export function LandingPage() {
       </header>
       <main id="top">
         <section className="hero">
-          <div className="outer hero-inner">
+          <div className="hero-inner">
             <div className="hero-text">
               <h1>
                 Missed delivery.
@@ -212,9 +222,8 @@ export function LandingPage() {
                 <em>Second chance.</em>
               </h1>
               <p className="lead">
-                When a delivery fails, find out why in the customer’s language.
-                Confirm a new time, address or payment choice, then check the
-                carrier’s record before closing the case.
+                RelayNDR finds a better delivery time, address or payment option
+                in the customer’s language, then verifies the change.
               </p>
               <div className="hero-actions">
                 {action}
@@ -228,10 +237,10 @@ export function LandingPage() {
                 <RouteMap />
                 <div className="map-event missed">
                   <PackageX />
-                  <span>Delivery missed</span>
+                  <span>Customer unavailable</span>
                 </div>
                 <div className="map-event contact"><CheckCheck />Message sent</div>
-                <div className="map-event accepted"><MessageCircle />“Tomorrow morning?”</div>
+                <div className="map-event accepted"><MessageCircle />“I’ll be home tomorrow morning.”</div>
                 <div className="map-event routing"><CheckCheck />Time confirmed</div>
                 <div className="map-event confirmed">
                   <CalendarCheck2 />
@@ -265,9 +274,9 @@ export function LandingPage() {
         <section className="outer story" id="how-it-works">
           <div className="story-intro">
             <h2>
-              From a missed stop
+              One parcel.
               <br />
-              to a <em>new plan.</em>
+              <em>Five decisions.</em>
             </h2>
             <p className="lead">
               The pilot team reached about 35% of customers by phone. RelayNDR
@@ -297,12 +306,11 @@ export function LandingPage() {
                 <em>four languages.</em>
               </h2>
               <p className="lead">
-                A customer can pick a better time, correct their address or
-                request online payment. They confirm the details before anything
-                changes.
+                Choose a language and a new time. Watch the customer
+                confirm the details before the delivery team acts.
               </p>
               <div
-                className="languages"
+                className="languages" role="group"
                 aria-label="Example conversation language"
               >
                 {messages.map(([name], i) => (
@@ -315,8 +323,16 @@ export function LandingPage() {
                   </button>
                 ))}
               </div>
+              <div role="group" aria-label="Example delivery window" className="time-choice">
+                {["Morning", "Evening"].map((slot, i) => (
+                  <button key={slot} aria-pressed={evening === Boolean(i)}
+                    onClick={() => setEvening(Boolean(i))}>
+                    <span aria-hidden="true">{i ? "☾" : "☀"}</span> {slot}
+                  </button>
+                ))}
+              </div>
             </div>
-            <Scene name="example chat" key={language} className="thread">
+            <Scene name="example chat" key={language + "-" + evening} className="thread">
               <div>
                 <BrandMark size={28} />
                 Delivery support<small>Example chat</small>
@@ -325,7 +341,7 @@ export function LandingPage() {
                 aria-live="polite"
                 lang={["en", "hi", "hi-Latn", "ta"][language]}
               >
-                {messages[language]?.slice(1).map((message, i) => (
+                {example.map((message, i) => (
                   <p key={message}>
                     {message}
                     {i % 2 === 1 && <CheckCheck size={15} />}
@@ -367,7 +383,7 @@ export function LandingPage() {
         </section>
         <section className="outer finish">
           <h2>
-            Work a case <em>yourself.</em>
+            Take the <em>next shift.</em>
           </h2>
           {action}
         </section>

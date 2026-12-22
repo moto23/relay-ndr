@@ -1,5 +1,11 @@
 # AI assistance and verification
 
+## Phase 8B
+
+The owner reviewed and approved the visual evidence and authorized a web-only rollout, a single synthetic sandbox prepaid change with an identical retry, and GitHub verification. The operator kept the existing infrastructure and disabled external inference.
+
+Codex inspected the public [Madar reference](https://madarplatform.com/en/) at desktop and mobile sizes, used the installed Impeccable skills and authored an original SVG delivery scene. It preserved the existing branding and policies, added independently authored test inputs, measured the code split and prepared the organizer draft. The tests use fixture classifiers. Native-speaker review, physical device performance and an organizer ruling remain open.
+
 ## Phase 8A.1
 
 The owner approved the final visual gallery and animation recordings. Codex then backed up both databases, deployed application commit `811c280`, verified the hosted flows and restored both snapshot pairs in isolated databases. The evaluator success cases used an offline mock carrier on the same server. No production evaluator keys or provider calls were used.
