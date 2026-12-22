@@ -4,6 +4,8 @@
 
 The owner reviewed and approved the visual evidence and authorized a web-only rollout, a single synthetic sandbox prepaid change with an identical retry, and GitHub verification. The operator kept the existing infrastructure and disabled external inference.
 
+Codex performed the approved rollout and both restore drills. Hosted browser checks used emulated devices and mocked speech. The deterministic evaluator completed one sandbox write, independently checked through two carrier reads and the database ledger. The first load run encountered a rate limit during overlapping tests. The separate run passed without any configuration change. See [hosted evidence](PROGRESS.md#phase-8b-hosted-verification).
+
 Codex inspected the public [Madar reference](https://madarplatform.com/en/) at desktop and mobile sizes, used the installed Impeccable skills and authored an original SVG delivery scene. It preserved the existing branding and policies, added independently authored test inputs, measured the code split and prepared the organizer draft. The tests use fixture classifiers. Native-speaker review, physical device performance and an organizer ruling remain open.
 
 ## Phase 8A.1

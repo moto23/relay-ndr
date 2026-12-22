@@ -2,7 +2,7 @@
 
 ## Phase 8B acceptance boundary
 
-Keep the organizer questions open pending an authoritative response. Require visual approval before replacing web, retain the previous image and both encrypted backups, and verify the hosted release before pushing. Require successful hosted CI before submission. The authorization for one synthetic prepaid confirmation and identical retry does not extend to other writes.
+Visual approval, web rollout, both restore drills and [hosted verification](PROGRESS.md#phase-8b-hosted-verification) are complete. The single prepaid authorization has been used. Retain the rollback image and encrypted backups. Keep the organizer questions open pending an authoritative response. Require successful hosted CI on the pushed commit before submission.
 
 ## Phase 8A.1 review boundary
 

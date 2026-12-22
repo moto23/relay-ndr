@@ -1,12 +1,30 @@
 # Implementation progress
 
+## Phase 8B hosted verification
+
+22 December 2026 · [Public application](https://relay-ndr.172-105-40-196.sslip.io/) · Web commit `982b57666efae8af98e53c56f51e5b0322ab3b74`
+
+After visual approval, the allowlisted archive matched SHA-256 `280a9a77c3a282412b0f2146dd7b3592b8180a5fcb01c2c83ef667631e334c10`. Backend and migration comparisons passed against `811c280`. Only web was recreated. The previous directory and rollback images remain on the existing host. At 12:09 UTC all five services were healthy. Only the loopback web port was published. HTTPS returned 200, readiness returned ready and HTTP redirected with 308. Seven served assets matched the reviewed build after accounting for SVG line endings, content hashes and minified identifier names.
+
+- Both databases passed `alembic current` at 0009 and `alembic check`. Their application roles lack superuser rights. The reviewer schema had 12 tables on reviewer and zero on evaluator. Both evaluator paths returned 404 on reviewer and 422 for empty payloads on evaluator. Inference stayed disabled.
+- Ran all four `frontend/tests` scripts against HTTPS. Mocked voice, reviewer actions, persisted recovery, mobile touch, keyboard, fine and coarse scrolling, and all seven landing widths passed. Desktop and mobile hosted captures are in the private review folder.
+- `python deploy/review_probe.py <public-origin> --load` passed isolation, four languages, duplicate and conflicting requests, takeover and STOP. A read returned 429 during the first load run alongside browser traffic from the same IP. The host limits ordinary API traffic to 12 requests/s per IP with a burst of 36. Keep the limits and stagger group demos.
+- The separate four-worker run completed 40/40 reads. Metrics p50/p95 was 41.0/93.9 ms and cases 47.3/104.1 ms, 20 reads each. Two admissions took 340 and 343 ms. The 45-second host sample around this 8.5-second probe averaged 17.67% CPU and 830 MiB used memory, peaking at 59.6% and 855 MiB. The overlapping run averaged 24.3% CPU and peaked at 87.5% and 906 MiB. Root disk used 5.2 GiB of 79 GiB. These short samples include idle time.
+- The evaluator ledger was empty before testing. Preflight excluded an already pending payment. On one eligible synthetic COD shipment, both evaluator endpoints returned exact 200 response shapes with no-store. A proposal left COD unchanged. One confirmation and its identical retry produced the same reply. Two independent carrier reads each found PREPAID_PENDING and exactly one PAYMENT_LINK_SENT. Read-only SQL showed one verified operation with one write and one check, three decisions and zero inference starts. The authorization is spent.
+- `relay-backup.service`, `deploy/pull-backups.ps1` and `deploy/verify_backup.py` verified the encrypted pairs before and after the switch. Both restored off-server in isolated PostgreSQL 17 at 0009. Selected counts matched the source. The monitoring service succeeded.
+
+| UTC pair | Reviewer conversations / turns / decisions / operations | Evaluator conversations / operations / inference starts |
+| --- | --- | --- |
+| 20261222T120629Z | 160 / 302 / 290 / 39 | 0 / 0 / 0 |
+| 20261222T121236Z | 320 / 604 / 582 / 77 | 1 / 1 / 0 |
+
 ## Phase 8B acceptance
 
 Verified GitHub main at `12cb3cb`, the hosted release at `811c280`, healthy public TLS and an empty evaluator ledger before the acceptance run. The retained draft and visual evidence are private. No customer data, pilot inputs, screenshots or credentials are part of this commit.
 
 - `ruff check .` and `ruff format --check .` passed. `python -m pytest -q tests/test_conversations.py -k holdout` passed 46 new checks. The full `python -m pytest -q` run passed 269 tests in 150.03 s including all 223 existing tests. Each run used a temporary PostgreSQL 17 fixture with upgrade, empty downgrade to 0008, re-upgrade to 0009 and `alembic check`. No production migration or backend change is required.
 - `npm run lint`, `npm run typecheck` and `npm run build` passed. The homepage defers operations, chat and Motion until navigation. The glass navigation, shared mark, existing type families and recovery controls remain. The SVG street, birds, van and storefront are original. The example chat lets reviewers switch between morning and evening in four languages without making a request.
-- See [acceptance testing](EVALUATION.md#phase-8b-acceptance) for the held-out cases and paired browser measurements. The organizer question is open. The single authorized live sandbox confirmation is reserved for hosted acceptance.
+- See [acceptance testing](EVALUATION.md#phase-8b-acceptance) for the held-out cases and paired browser measurements. The organizer questions remain open. The draft is retained locally and unsent.
 - Local Compose smoke passed with five healthy containers and both migrators at exit 0. Ran `node frontend/tests/landing-story.cjs` at 320, 390, 768, 820, 821, 1024 and 1440 px. Verified initial scripts, sign-in gating, keyboard and playback controls, offscreen pause, reduced motion and 8 language/window combinations. `voice-chat.cjs`, `reviewer-acceptance.cjs` and `recovery-journey.cjs` passed on desktop and mobile, including simulated speech, emulated touch, fine and coarse wheel, PageDown, takeover, payment and persisted verification. `deploy/review_probe.py --load` passed 40/40 local reads with p95 90.5 ms for metrics and 92.5 ms for cases.
 - The owner approved the checked gallery, 18 screenshots and two recordings before rollout. The private comparison lives under `inputs/phase8b`. Its HTML and ZIP exclude reference-site captures, correspondence, pilot inputs and credentials. Real hardware, screen reader and native-speaker checks remain open.
 

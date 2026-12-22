@@ -2,15 +2,17 @@
 
 ## Phase 8B web rollout
 
+The [live application](https://relay-ndr.172-105-40-196.sslip.io/) serves web release `982b576` with the unchanged `811c280` APIs and schema 0009. See [hosted verification](PROGRESS.md#phase-8b-hosted-verification). Retain the restored pre-switch pair `20261222T120629Z` and post-switch pair `20261222T121236Z`. Only the latter includes the sandbox write ledger.
+
 Verify the local release and approval first. Compare the staged backend, migrations, dependencies, Compose files and proxy configuration with `811c280`. These files must match for this web-only rollout. Keep schema 0009, database volumes, the running APIs, provider ceilings and the existing domain. Verify the old web image against its rollback tag. Retain the old directory and tag. Before switching web, run the encrypted backup service, pull the completed pair to the protected Windows profile and run the isolated restore drill below.
 
 Switch the release symlink atomically and run `sudo /usr/local/sbin/relay-compose up -d --no-deps --no-build --pull never --wait web`. Verify public HTTPS, both evaluator gates, the four browser suites, isolation and load. For a compatible rollback, restore the previous web tag as `relay-review-web:latest`, switch the symlink back to the retained 811c280 release and repeat the web-only command and readiness checks. Preserve the existing databases. A web rollback cannot undo a carrier change.
 
-The approved sandbox check covers one eligible synthetic COD shipment only. Send an explicit payment request and verify the proposal and unchanged shipment before confirmation. Reuse one idempotency key for the confirmation and identical retry. Verify the payment state and event count by fresh reads. Stop on unexpected state, reconcile ambiguous results from the ledger and never start a replacement transaction automatically.
+The single authorized synthetic prepaid check and identical retry are complete. Do not repeat them during smoke tests or rollback. Reconcile ambiguous results from the ledger and fresh reads. Any further sandbox write requires separate approval.
 
 ## Phase 8A.1 upgrade
 
-The [live application](https://relay-ndr.172-105-40-196.sslip.io/) runs `811c280` at 0009. See [hosted verification](PROGRESS.md#phase-8a1-hosted-verification). Retain the 0008 rollback pair `20261222T113106Z` and the verified 0009 pair `20261222T113456Z`. The older pair predates the hosted tests. Preserve subsequent activity and reconcile it before any rollback.
+Phase 8A.1 deployed `811c280` at 0009. See [hosted verification](PROGRESS.md#phase-8a1-hosted-verification). Retain the 0008 rollback pair `20261222T113106Z` and the verified 0009 pair `20261222T113456Z`. The older pair predates the hosted tests. Preserve subsequent activity and reconcile it before any rollback.
 
 Before rollout, set `RELAY_REVIEW_ORIGIN` to the local production build and run `node frontend/tests/landing-story.cjs`. Repeat against the public URL after rollout. This check uses only same-origin reads. For manual review, pause and resume the van with the keyboard, scroll through the parcel handoff, replay the customer replies, switch languages and expand the payment policy. The homepage is illustrative. For persisted evidence open Shipment 01, draft a request in customer chat, send it, confirm and return to the investigation.
 
@@ -26,7 +28,7 @@ For rollback from 0009 to 0008, follow the **incompatible schema** procedure bel
 
 ### Operating the host
 
-- The original baseline was `87bfe78`. The current release is `811c280`. The Docker build contexts came from allowlisted Git archives. They exclude developer env, pilot files, tests, logs, agent directories and repository metadata. Use the same immutable commit for both APIs and their migrators.
+- The original baseline was `87bfe78`. The API release is `811c280`. The Docker build contexts came from allowlisted Git archives. They exclude developer env, pilot files, tests, logs, agent directories and repository metadata. Use the same immutable commit for both APIs and their migrators.
 - Use the pinned host key and existing SSH agent. The non-root deployment login stages the archive and can read encrypted snapshots. Only the separate administrative login can elevate. Neither login belongs to the Docker group. Both use the owner's existing key, so compromise of that key also compromises administrative access. Root SSH, forwarding and passwords are disabled. Preserve console access and verify another login before rotating keys or changing ingress.
 - The owner confirmed the cloud firewall drops unsolicited inbound traffic, restricts SSH to the owner's IP and permits public TCP 80 and 443. Outbound default is accept. UFW denies other ingress. The host's IPv4 SSH rule relies on the upstream source restriction. Check Cloud Manager before changing that restriction.
 - Host Nginx redirects HTTP reads, rejects plaintext writes and serves HTTP-01. TLS 1.2/1.3 fronts only loopback port 8080. Both proxies disable access logging. The outer proxy limits evaluator requests per IP to 3/s with an eight-request burst. Other API calls allow 12/s with a burst of 36. These limits supplement application budgets. The free wildcard DNS depends on the current address and third-party resolution.
