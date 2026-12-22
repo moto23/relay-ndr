@@ -1,4 +1,45 @@
-# Phase 8C local acceptance
+# Phase 8C acceptance
+
+## Phase 8C.5B hosted acceptance · 22 December 2026
+
+Owner authorized the API rollout and a fast-forward to main after hosted acceptance. Started at `fe21e501c68516f90eda42dc11fe8e286d9763af` with GitHub main at `1f3ef58`. The 11 outgoing commits contained no tracked frontend changes. The 467-test local gate applies to the same code. The excluded 40-case dataset was never used. Initial 60-case actions remain 12/60 and the subsequent 58/60 is regression evidence.
+
+### Deployment receipt
+
+The pinned SSH host matched. Verified the old release tree and both 811c280 application hashes. No active reviewers, recent evaluator work or unresolved operations were observed before the drain. The existing evaluator ledger held one verified operation. The same host, public origin, credentials, separate networks, volumes, provider settings, web container, proxy rules and resource plan were retained. Only loopback port 8080 is published by Compose. TLS 1.3 validated with certificate expiry 22 March 2027 at 08:34:55 UTC. The renewal, backup and monitoring timers remained active.
+
+The allowlisted Git archive of `733486169da4d2ee62356e17481b51e5982af608` had SHA-256 `ec904b6028c7f757bf5bd13039aadc7fe253632f17244708f8d1c7c549f659c1`. Both API images and migration jobs had that revision label and the same checksum over the sorted file manifest of 52 application files, `2fc142ec532bbb96d871472c6f45e97fe6cd79941b8f6bfab198d5ad10a7f430`. Verified the running container image IDs against the immutable release tags and rechecked the live application manifests.
+
+| Component | Revision | Docker image ID (SHA-256) |
+| --- | --- | --- |
+| Reviewer API | 7334861 | `d0b6b3963f663823a6e130c4b27c714292a7a2c586f51b7396b80f025be59ac9` |
+| Evaluator API | 7334861 | `1f7cd6477329bafd22126aa4ee23c2c9265cb0204b30e83b9845d44f1660addb` |
+| Reviewer migration | 7334861 | `6536e02e1d6d680d58920dae547278f0d7d4db5d8e922241427c710feb3d6b2e` |
+| Evaluator migration | 7334861 | `fc02a7523e2f2cb98d6ea3c4c872a703e69c8935660a39e83de69c12ca778879` |
+| Web | 982b576 | `46ca89220808c2a663f843aa254970f06b1a9a4cbad9d2026c9e053c3fa0fd40` |
+
+Stopped ingress and drained both APIs before the encrypted pre-switch pair `20261222T144512Z`. Transferred both archives to the protected off-server profile with `deploy/pull-backups.ps1`. Verified checksums, release marker and separate single-transaction restores with `deploy/verify_backup.py` in a network-disabled PostgreSQL 17 container on tmpfs. All 24 reviewer and 12 evaluator table counts matched the quiescent source. Switched the release link atomically. Both migration jobs exited zero. Both databases remained at `0009_workflow_decision` and both `alembic check` runs were clean. The interval from initiating drain to successful public HTTPS readiness was **31.42 seconds**. This bounds the interruption without claiming exact client downtime. Repeated the encrypted backup, transfer and isolated restore after acceptance at `20261222T145011Z`. All 36 counts matched again. No production restore, volume change or rollback was needed.
+
+### Hosted checks
+
+- `python deploy/review_probe.py <HTTPS-origin> --load` passed. Two disjoint sessions with 20 shipments each, operator and customer permissions, four languages, conflicting and duplicate keys, takeover and immediate STOP passed. The two public evaluator POST routes rejected malformed envelopes with 422 and an unknown conversation with 404. GET on the opening route returned 403. No valid opening was sent over the public route. A network-disabled instance of the exact evaluator image exercised both success envelopes with an ASGI fixture adapter. No live carrier success is claimed.
+- Additional synthetic HTTPS turns confirmed retained address fields, unsupported pincode correction, a supported simulated address write, temporary unavailability and handoff. A disputed address invalidated the previous summary. A delayed yes could not apply it. An unrelated payment acknowledgement and subsequent yes left the request unverified until a fresh offer and explicit consent. Retried successful submissions returned the same verified result and increased the rescued count once. Wrong number with cancellation and contact opt-out during confirmation both suppressed the current and subsequent replies.
+- Two initial probe assumptions were corrected against the existing contracts. Flexible tomorrow first asks for a slot. Selecting evening then reached confirmation. Reviewer discovery returns 200 with enabled false on the evaluator and starting a reviewer there returned 404. The reviewer API did not expose the evaluator route. No runtime or test source edits.
+- With `RELAY_REVIEW_ORIGIN` set to the [public origin](https://relay-ndr.172-105-40-196.sslip.io/), ran `node frontend/tests/<suite>.cjs` for reviewer-acceptance, recovery-journey, voice-chat and landing-story. All passed. Chrome at 1440 and emulated 390 px covered Explore platform, overview, filtering, investigation, takeover, chat, confirmation, decision history and return to console. Wheel, fine wheel, keyboard and emulated touch passed. Landing checks covered 320, 390, 768, 820, 821, 1024 and 1440 px. Speech and chat for the voice suite were mocked. All eight public files matched the retained image by SHA-256.
+- Reviewer admission took 338 and 221 ms in the probe. Four workers issued ten staggered groups of four authenticated reads. Metrics p50/p95 were 40.3/52.1 ms and cases 43.8/55.6 ms, 20 reads per endpoint. Zero unexpected HTTP errors. A fresh post-load admission returned 201 in 266 ms and listed 20 shipments. Ten synthetic sessions in total across staggered checks, within the existing caps.
+- Eight Docker samples during and around the hosted probe gave a highest simultaneous five-container CPU sum of 101.51% on the Docker scale where one core is 100%. Minimum observed host memory available was 3036 MiB of 3915 MiB. Root disk showed 5.2 GiB used and 70 GiB available. These samples include health checks. They do not establish peak capacity. All five long-running services were healthy. Database connections were 5 reviewer and 2 evaluator at inspection with zero reported deadlocks or conflicts. The evaluator still had one verified write and zero inference reservations. No live TMS mutations, external model requests or new paid resources.
+
+### Handoff
+
+Production acceptance passed. See the [rollback procedure](DEPLOYMENT.md). Code after 7334861 through this receipt differs only in documentation. Resolve the receipt and its exact hosted CI run with the commands below. Both jobs must pass and GitHub main must match the receipt before marking synchronization complete.
+
+```sh
+receipt=$(git log -1 --format=%H --fixed-strings --grep='docs(release): record Phase 8C.5B hosted acceptance')
+git ls-remote origin refs/heads/main
+gh run list --repo moto23/relay-ndr --commit "$receipt" --json headSha,status,conclusion,url
+```
+
+Stop at 8C.5B. The organizer questions about STOP and Sunday, ambiguous consent, delayed delivery IDs without a proposal reference and uncertain carrier responses remain as described below. In-memory evaluator capabilities must reopen after restart. Keep inference off. No new sandbox authorization or submission is implied.
 
 ## 8C.0 · Baseline frozen
 

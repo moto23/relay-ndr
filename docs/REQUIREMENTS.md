@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase 8C.5B
+
+[Hosted acceptance](PHASE_8C_PROGRESS.md) verifies both release identities, dual backup restoration, isolation, multilingual reviewer workflows, consent invalidation, STOP, duplicate prevention and public HTTPS. [Rollback](DEPLOYMENT.md) preserves the 0009 databases and previous image tags. Successful evaluator envelopes used an isolated adapter in the deployed image. Live carrier behavior was outside this release check.
+
 ## Phase 8C.5A
 
 [Local release evidence](PHASE_8C_PROGRESS.md) covers interrupted dispatch, duplicate confirmations, expiry, consent ambiguity, takeover, privacy, pool limits and isolated restart. The [release procedure](DEPLOYMENT.md) requires version, backup, restore and health verification before switching. The unchanged 58/60 challenge result is regression evidence. There is no additional blind benchmark or new hosted evidence.

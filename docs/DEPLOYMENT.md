@@ -1,5 +1,16 @@
 # Single-host release runbook
 
+## Phase 8C.5B · current production release
+
+[RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) runs both APIs and migration images at `7334861` with the existing `982b576` frontend and two separate PostgreSQL databases at `0009_workflow_decision`. The [deployment receipt](PHASE_8C_PROGRESS.md) records full hashes, hosted checks and timings. The restored encrypted pairs are `20261222T144512Z` before cutover and `20261222T145011Z` after acceptance. Retain both plus newer backups. The older sections document prior releases.
+
+### Compatible rollback from 7334861
+
+1. Pause ingress, check for active users, drain both APIs and secure a fresh encrypted pair. Review any nonterminal operations and preserve every record since the snapshots. Verify both revisions remain 0009. If data integrity or schema compatibility is uncertain, keep writes paused and obtain a separate recovery decision.
+2. Keep both database services, project name, volumes and the web image intact. The previous release directory is `982b57666efae8af98e53c56f51e5b0322ab3b74`. Both API and both migration images have retained `811c280` and `pre-8c5b` tags. Verify the tags match one another and the previous API IDs start with `010436fd11a8` and `037e7ad791f1` respectively. Restore their corresponding latest tags and atomically repoint the current symlink to the previous directory.
+3. Use the existing privileged wrapper and `up -d --no-deps --no-build --pull never migrate evaluator-migrate`. Require both exits zero. Repeat with `--wait api evaluator-api` in place of the migration names. Check image IDs, health, both schema revisions and drift. Confirm suppression and reconcile uncertain operations before reopening. The previous APIs lack the latest dispatch and consent fixes. Keep unsafe writes paused even if health is green.
+4. Start the retained web container, verify HTTPS, evaluator rejection paths, reviewer isolation and monitoring. Reopen evaluator sessions as needed. A compatible rollback never restores over live data, downgrades a database or blindly repeats a carrier request.
+
 ## Phase 8C.5A · local candidate and proposed 8C.5B procedure
 
 No production connection was made. Last recorded hosted versions are web 982b576 and APIs 811c280. Local candidate 7334861 leaves the frontend, dependency lock, deployed proxy configuration and schema 0009 unchanged. The existing web-only procedure below is historical. This release would replace both APIs and their matching migration images.
@@ -14,7 +25,7 @@ The local drill tests the repository Nginx paths. The outer host proxy, TLS rene
 
 ## Phase 8B web rollout
 
-The [live application](https://relay-ndr.172-105-40-196.sslip.io/) serves web release `982b576` with the unchanged `811c280` APIs and schema 0009. See [hosted verification](PROGRESS.md#phase-8b-hosted-verification). Retain the restored pre-switch pair `20261222T120629Z` and post-switch pair `20261222T121236Z`. Only the latter includes the sandbox write ledger.
+The [live application](https://relay-ndr.172-105-40-196.sslip.io/) served web release `982b576` with the unchanged `811c280` APIs and schema 0009. See [hosted verification](PROGRESS.md#phase-8b-hosted-verification). Retain the restored pre-switch pair `20261222T120629Z` and post-switch pair `20261222T121236Z`. Only the latter includes the sandbox write ledger.
 
 Verify the local release and approval first. Compare the staged backend, migrations, dependencies, Compose files and proxy configuration with `811c280`. These files must match for this web-only rollout. Keep schema 0009, database volumes, the running APIs, provider ceilings and the existing domain. Verify the old web image against its rollback tag. Retain the old directory and tag. Before switching web, run the encrypted backup service, pull the completed pair to the protected Windows profile and run the isolated restore drill below.
 
@@ -40,7 +51,7 @@ For rollback from 0009 to 0008, follow the **incompatible schema** procedure bel
 
 ### Operating the host
 
-- The original baseline was `87bfe78`. The API release is `811c280`. The Docker build contexts came from allowlisted Git archives. They exclude developer env, pilot files, tests, logs, agent directories and repository metadata. Use the same immutable commit for both APIs and their migrators.
+- The original baseline was `87bfe78`. The Phase 8A.1 API release was `811c280`. The Docker build contexts came from allowlisted Git archives. They exclude developer env, pilot files, tests, logs, agent directories and repository metadata. Use the same immutable commit for both APIs and their migrators.
 - Use the pinned host key and existing SSH agent. The non-root deployment login stages the archive and can read encrypted snapshots. Only the separate administrative login can elevate. Neither login belongs to the Docker group. Both use the owner's existing key, so compromise of that key also compromises administrative access. Root SSH, forwarding and passwords are disabled. Preserve console access and verify another login before rotating keys or changing ingress.
 - The owner confirmed the cloud firewall drops unsolicited inbound traffic, restricts SSH to the owner's IP and permits public TCP 80 and 443. Outbound default is accept. UFW denies other ingress. The host's IPv4 SSH rule relies on the upstream source restriction. Check Cloud Manager before changing that restriction.
 - Host Nginx redirects HTTP reads, rejects plaintext writes and serves HTTP-01. TLS 1.2/1.3 fronts only loopback port 8080. Both proxies disable access logging. The outer proxy limits evaluator requests per IP to 3/s with an eight-request burst. Other API calls allow 12/s with a burst of 36. These limits supplement application budgets. The free wildcard DNS depends on the current address and third-party resolution.

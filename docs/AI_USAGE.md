@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 8C.5B · hosted verification
+
+The owner authorized deployment, controlled hosted verification and subsequent GitHub synchronization. Codex assisted with release comparison, operational commands, restore checks, synthetic probes and the deployment receipt. Automated checks found two mistaken probe expectations about slot selection and reviewer discovery. Existing contracts resolved both. No runtime changes were made. The provider gates remained disabled. Hosted testing used synthetic reviewer cases and an isolated evaluator response fixture. No external inference requests, live TMS mutations or new human language-quality assessment occurred.
+
 ## Phase 8C.5A · pre-release assessment
 
 Codex reviewed the bounded model adapters, masking, grounding, operator authorization, contact suppression and reconciliation. It reproduced two defects outside the challenge and implemented narrow fixes. No external inference was enabled. Tests with synthetic markers inspected both providers' actual serialized request bodies using MockTransport, checked the projected vocabulary and injected echoed error text. Names did not appear in captured operational logs or model content for these five cases. A separate Hindi marker included a protected name fragment, so bypassing both mock providers was the correct behavior.

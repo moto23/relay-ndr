@@ -1,5 +1,9 @@
 # Implementation progress
 
+## Phase 8C.5B · hosted acceptance
+
+Deployed both APIs from `7334861` on 22 December 2026 after owner authorization. The [public application](https://relay-ndr.172-105-40-196.sslip.io/) retains the approved web release `982b576`. Both databases remain on 0009. Two encrypted backup pairs were transferred and restored off-server with exact counts. Drain to HTTPS readiness took 31.42 seconds. Hosted workflow, isolation, browser and bounded performance checks passed. The [receipt and verification commands](PHASE_8C_PROGRESS.md) distinguish public rejection paths from isolated success fixtures. See the [compatible rollback procedure](DEPLOYMENT.md). No external inference, live carrier mutations or new paid resources.
+
 ## Phase 8C.5A · local release candidate
 
 Local safety checkpoint edeb155 and reviewer checkpoint 7334861 follow 3ee98c6. Reproduced and fixed a STOP race before a carrier POST and context that could conceal a disputed proposal. The full local run passed 467 tests. Ten-start reviewer p95 changed from 5671 ms to 2588 ms in matched local bursts. [Commands, replays and acceptance evidence](PHASE_8C_PROGRESS.md) include limitations. [Deployment and rollback](DEPLOYMENT.md) require separate approval. No production access, provider calls, real carrier writes, push or submission.
