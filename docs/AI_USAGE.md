@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 8A hosted verification
+
+Codex verified the release and SSH trust, configured the approved VPS and automatic HTTPS, ran hosted synthetic checks, tested encrypted restores and service restart, and documented operations. The owner unlocked SSH locally, confirmed the cloud firewall, approved VPS changes and authorized the free ACME account. The carrier success cases were isolated fixtures. Browser speech was simulated. No paid generation or live carrier writes were requested by these tests. Human product acceptance, native-speaker evaluation, device testing, independent security review and account billing verification remain open.
+
 ## Final local release verification
 
 Codex prepared encrypted backups, rehearsed restores, migrated both local databases and exercised the rebuilt review stack. It checked provider metadata using read-only requests and ran a synthetic workflow with networkless HTTP fixtures. The owner declined external inference. Prior provider results remain historical. Tests used simulated speech and simulated carrier effects. Physical device checks, live model behavior and a public release were not verified in this run.

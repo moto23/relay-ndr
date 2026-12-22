@@ -3,7 +3,10 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const origin = "http://127.0.0.1:40173";
+const hosted = process.env.RELAY_REVIEW_ORIGIN;
+const origin = hosted || "http://127.0.0.1:40173";
+assert.equal(origin, new URL(origin).origin);
+assert.ok(!hosted || new URL(origin).protocol === "https:");
 const id = "77b0562a-b0f9-453a-a894-c304fa168231";
 const chatPath = "/api/frontend/chat/" + id;
 const dist = path.join(__dirname, "../dist");
@@ -34,6 +37,7 @@ async function exercise(browser, supported) {
       return route.fulfill({ json: { status: chat.status, messages: [] } });
     }
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 404, body: "{}" });
+    if (hosted) return route.continue();
     const asset = /^\/assets\/[\w.-]+$/.test(url.pathname) ? url.pathname.slice(1) : "index.html";
     return route.fulfill({ path: path.join(dist, asset) });
   });
@@ -123,7 +127,7 @@ async function exercise(browser, supported) {
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
-    args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
+    args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE " + new URL(origin).hostname],
   });
   try {
     await exercise(browser, true);

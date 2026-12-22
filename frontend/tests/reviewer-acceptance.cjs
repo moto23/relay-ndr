@@ -1,7 +1,10 @@
-// Exercise the local reviewer through its normal browser entry point.
+// Exercise a synthetic reviewer through its normal browser entry point.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const origin = "http://127.0.0.1:8081";
+const origin = process.env.RELAY_REVIEW_ORIGIN || "http://127.0.0.1:8081";
+const target = new URL(origin);
+assert.equal(origin, target.origin);
+assert.ok(target.protocol === "https:" || target.hostname === "127.0.0.1");
 
 async function exercise(browser, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: "block" });
@@ -83,7 +86,7 @@ async function exercise(browser, width) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
-    args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] });
+    args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE " + target.hostname] });
   try {
     for (const width of [1440, 390]) await exercise(browser, width);
   } finally {

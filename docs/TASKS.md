@@ -1,5 +1,9 @@
 # Prioritized backlog
 
+## Phase 8A hosting window
+
+Maintain the [verified review release](PROGRESS.md#phase-8a-hosted-verification) through 31 January 2027. Check transfer freshness, certificate expiry, storage and credit expiry during the window. Review continuation on 2 February 2027. No automatic deletion. Obtain separate authorization for live inference, TMS writes, new expenses or a push.
+
 ## Phase 7B.4 release gates
 
 1. Both hosted jobs passed on the implementation checkpoint and the first evidence commit. Verify subsequent release commits on their pushed SHA.

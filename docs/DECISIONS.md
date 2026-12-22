@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## Phase 8A single-host release
+
+Terminate TLS and apply ingress limits in host Nginx. Keep the existing production and review Compose files unchanged behind the loopback socket. Preserve separate PostgreSQL roles, volumes, migrations and network boundaries. Use the submitted tenant capability only at the evaluator boundary and keep all inference ceilings at zero. Exercise evaluator successes off-network with the deployed image. Encrypt snapshots for the owner's Windows profile before transfer. The [runbook](DEPLOYMENT.md#phase-8a-production-review) records the single-host and key-recovery dependencies.
+
 ## Multilingual disposition proposals
 
 Keep refusal, payment and direct-abuse evidence in the shared domain interpreter. Treat negation of ordering separately from negation of cancellation. Preserve a separate confirmation turn for every shipment change. Repeated ambiguous dispositions go to operations after one clarification. Keep date alternatives and partially collected address fields in their existing collectors. Provider settings, masking and evaluator contracts remain unchanged.

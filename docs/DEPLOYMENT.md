@@ -1,5 +1,71 @@
 # Single-host release runbook
 
+## Phase 8A production review
+
+[Open RelayNDR](https://relay-ndr.172-105-40-196.sslip.io/) and choose **Explore platform**. Use fictional inputs. The evaluator paths use the same HTTPS origin and require an authorized tenant for live operations. The [22 December checks](PROGRESS.md#phase-8a-hosted-verification) used no live keys. Keep the host available through 31 January 2027. Review continuation on 2 February. No automatic shutdown or deletion is scheduled.
+
+### Operating the host
+
+- The reviewed release is `87bfe78`. The Docker build context came from an allowlisted Git archive. No developer env, pilot files, tests, logs, agent directories or repository metadata were transferred. Use the same immutable commit for both APIs and their migrators.
+- Use the pinned host key and existing SSH agent. The non-root deployment login stages the archive and can read encrypted snapshots. Only the separate administrative login can elevate. Neither login belongs to the Docker group. Both use the owner's existing key, so compromise of that key also compromises administrative access. Root SSH, forwarding and passwords are disabled. Preserve console access and verify another login before rotating keys or changing ingress.
+- The owner confirmed the cloud firewall drops unsolicited inbound traffic, restricts SSH to the owner's IP and permits public TCP 80 and 443. Outbound default is accept. UFW denies other ingress. The host's IPv4 SSH rule relies on the upstream source restriction. Check Cloud Manager before changing that restriction.
+- Host Nginx redirects HTTP reads, rejects plaintext writes and serves HTTP-01. TLS 1.2/1.3 fronts only loopback port 8080. Both proxies disable access logging. The outer proxy limits evaluator requests per IP to 3/s with an eight-request burst. Other API calls allow 12/s with a burst of 36. These limits supplement application budgets. The free wildcard DNS depends on the current address and third-party resolution.
+- `certbot.timer` handles renewal. The deploy hook tests and reloads Nginx. Check expiry, port 80 challenge reachability and DNS before renewal. The first certificate expires 22 March 2027. The reload hook passed. No renewal event has yet been observed. No email is registered with ACME.
+- `/srv/relay/current` points at the reviewed release. The root-only `/usr/local/sbin/relay-compose` wrapper clears inherited overrides and selects production plus review with a root-only private environment. Four separately generated random values protect the two database administrators and application roles. Both inference flags and all three ceilings remain off or zero. No operator TMS key is installed.
+- `relay-check.timer` probes five healthy services, public HTTPS readiness, at least seven days of certificate validity, more than 8 GiB free and a completed backup less than 30 hours old every two minutes. Inspect failures in the journal. This is host-local monitoring without external paging. A full host outage requires an independent check. Docker restarts exited services. Health check failures alone do not trigger restarts.
+
+Run as the administrative SSH user. Avoid environment or raw log dumps.
+
+```sh
+sudo /usr/local/sbin/relay-compose ps -a
+sudo /usr/local/sbin/relay-compose exec -T evaluator-api python -m relay_ndr.services.evaluator_agent
+sudo systemctl start relay-check.service
+systemctl show relay-check.service relay-backup.service -p Id -p Result
+systemctl list-timers relay-check.timer relay-backup.timer certbot.timer
+```
+
+To repeat the controlled HTTPS checks, run the following on the client with Python 3.12, Playwright and Chromium available. Allow for four 45-minute synthetic sessions. The optional load flag adds exactly 40 authenticated reads. The speech test loads deployed assets and intercepts chat requests and speech events.
+
+```powershell
+$env:RELAY_REVIEW_ORIGIN = 'https://relay-ndr.172-105-40-196.sslip.io'
+.\.venv\Scripts\python.exe deploy/review_probe.py $env:RELAY_REVIEW_ORIGIN --load
+node frontend/tests/reviewer-acceptance.cjs
+node frontend/tests/voice-chat.cjs
+```
+
+### Backups and recovery
+
+The persistent `relay-backup.timer` runs at 20:30 UTC (02:00 IST). It streams a custom-format dump from each database into separate OpenSSL CMS AES-256-GCM archives for the Windows recovery certificate. Only the public certificate resides on the host. The service writes the release ID, SHA-256 manifest and completion marker under `/var/backups/relay`. Each database has its own snapshot time. Quiesce writers before a coordinated upgrade backup. Growth to 2 GiB of archives or free space of 8 GiB or less blocks another run. No automatic pruning. Review storage and obtain approval before removing anything.
+
+The limited Windows task **RelayNDR Encrypted Backup Pull** runs at logon and 09:00 IST. It runs a private copy of [pull-backups.ps1](../deploy/pull-backups.ps1) under `%LOCALAPPDATA%\RelayNDR\production`. It fetches completed snapshots missing locally through pinned SSH and verifies all three checksums. The client must be signed in, online, on an allowed source address and able to sign via the SSH agent. Task result zero and the latest verified timestamp establish successful transfer. Missed runs extend the off-site recovery window. Preserve the protected Windows profile, encrypted key, DPAPI blob and recipient certificate. Loss of that profile can prevent recovery. No independent key escrow was configured.
+
+Use the following drill from the project root under the owning Windows account with Git OpenSSL, Docker Desktop and the pinned PostgreSQL 17 image present. Substitute the intended UTC snapshot. The [verifier](../deploy/verify_backup.py) checks hashes, decrypts in memory and restores into two new databases on a temporary network-disabled PostgreSQL instance. Compare all counts before reviewer expiry can change them. This drill expects the 0008 schema and small review dumps.
+
+```powershell
+$base = Join-Path $env:LOCALAPPDATA 'RelayNDR\production'
+$protected = [IO.File]::ReadAllBytes("$base\recovery.dpapi")
+$unlock = [Security.Cryptography.ProtectedData]::Unprotect($protected, $null, 'CurrentUser')
+try {
+    [Text.Encoding]::ASCII.GetString($unlock) | .\.venv\Scripts\python.exe deploy/verify_backup.py 20261222T095200Z
+    if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+} finally {
+    [Array]::Clear($unlock, 0, $unlock.Length)
+}
+```
+
+### Rollback on this host
+
+1. Drain admission and wait for evaluator conversations to finish. Record pending ledger entries and cumulative inference counts. Stop the web and both APIs. Leave both database services running. Run `sudo systemctl start relay-backup.service` and verify the off-host copies before making changes.
+2. The first known-good baseline is `87bfe78`. Protected directory `/srv/relay/rollback-87bfe78` contains image IDs, matching proxy configuration and a private configuration snapshot. Five application and migration images have the tag `87bfe78`. Keep the pinned database digest. Verify image IDs and retain the current certificates and any subsequently rotated secrets.
+3. For compatible schemas, point the release symlink back to the retained directory. Use the saved image IDs for the matching Compose services, verify proxy configuration with `nginx -t`, and start using the wrapper with `up -d --no-build --pull never --wait`. Check both migration exits, both Alembic heads and drift, health, provider counters and synthetic routing before restoring ingress.
+4. For incompatible schemas, restore the matched encrypted pair to a fresh isolated project with independent secrets and volumes. Follow the restoration procedure below with decrypted streams supplied over a trusted channel. Reconcile ledger outcomes, STOP, access revocation and metering before switching the proxy. Preserve failed volumes. Never run a blind downgrade or replay ambiguous work.
+
+The restart and isolated restores were exercised. The first release has no older production version to switch back to. A complete machine rebuild and a live rollback were not exercised.
+
+### Hosting budget
+
+Use the existing 4 GB VPS only. At the supplied [plan price](https://www.akamai.com/cloud/pricing/cpu) of $0.036/hour capped at $24 per month, allow up to 240 hours in December, a full January and 48 hours in February. That is about $34.37 through the review date before tax, overages or unrelated charges. Reserve $40 of the reported $100 credit. Verify credit expiry and accrued charges in [Cloud Manager billing](https://techdocs.akamai.com/cloud-computing/docs/understanding-how-billing-works). Account balances were not accessed. No additional paid services were provisioned.
+
 **Scope** · One public HTTPS URL for isolated synthetic review and the authorized sandbox evaluator. The existing private demo and standalone evaluator are also available. Inference defaults to disabled. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
 
 ## Final release checks
