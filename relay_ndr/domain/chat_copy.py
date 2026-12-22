@@ -48,6 +48,18 @@ COPY = {
     ),
     "warm": ("Hello!", "नमस्ते!", "Namaste!", "வணக்கம்!"),
     "formal": ("Delivery support.", "डिलीवरी सहायता।", "Delivery sahayata.", "விநியோக உதவி."),
+    "operator_review": (
+        "I’m reviewing the delivery issue. Is there anything else I should know?",
+        "मैं डिलीवरी की समस्या देख रहा हूँ। क्या आप कुछ और बताना चाहेंगे?",
+        "Main delivery issue check kar raha hoon. Kya aap kuch aur batana chahenge?",
+        "விநியோகச் சிக்கலைப் பார்க்கிறேன். வேறு ஏதாவது தெரிவிக்க விரும்புகிறீர்களா?",
+    ),
+    "operator_prepaid": (
+        "Would you like to switch from cash on delivery to online payment?",
+        "क्या आप डिलीवरी पर नकद की जगह ऑनलाइन भुगतान करना चाहते हैं?",
+        "Kya aap cash on delivery ki jagah online payment karna chahenge?",
+        "பொருளைப் பெறும்போது பணம் செலுத்துவதற்குப் பதிலாக இணையத்தில் செலுத்த விரும்புகிறீர்களா?",
+    ),
     "help": (
         "I can help with this delivery. What would you like to change?",
         "मैं इस डिलीवरी में मदद कर सकता हूँ। क्या बदलना है?",

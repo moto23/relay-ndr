@@ -1,5 +1,17 @@
 # Implementation progress
 
+## Final pre-deployment audit
+
+Started at `50c842a`. The [official rubric](REQUIREMENTS.md#official-scoring-rubric-and-acceptance-evidence) links to implementation and observed checks. Operator takeover previously allowed inbound chat and manual resolution only. Operators can now select and send localized messages allowed by the current case policy. A transaction rechecks the contact lock, STOP, ownership state, source and exact preview. Each send writes one turn with an operator marker and timestamp. Idempotency replays preserve one message. A separate manual resolution requires confirmation.
+
+| Check | Results |
+| --- | --- |
+| Official archive | `Get-FileHash` and `python -m evals.replay <archive> --validate-only` agreed with the pinned v1.1 SHA-256. All 2,000 distinct NDR IDs and AWBs and 300 gold conversations passed. [Aggregate evaluation](EVALUATION.md#final-official-replay-and-cost) records 257/300 action matches and 242 exact with inference disabled versus 300 actions and 285 exact with the fixture classifier. Both ran offline on a Monday anchor. Synthetic and adversarial suites passed 12/12 and 20/20. The Saturday controlled replay scored 253 actions and 238 exact, rejecting 47 Sunday slots. |
+| Backend and security | `ruff check .`, `ruff format --check .`, and PostgreSQL 17 with `RELAY_TEST_POSTGRES=true python -m pytest -q -p no:cacheprovider --tb=short --basetemp <fresh-directory>` passed 172 tests. Replay conflicts, viewer and customer bearer denial, cross-session access, suppression, audit attribution and expiry cleanup were exercised. Existing tests cover provider ceilings, evaluator envelopes and gating, lost replies, serviceability, policy snapshots and Sunday revalidation. |
+| Migration and release | Upgraded a fresh database to `0008_operator_reply`, downgraded to 0007 and upgraded again. Alembic reported no drift. Fixed the obsolete three-case assumption in `deploy/smoke.py`. The two-database Compose review smoke passed before and after restarting both APIs, with both schema checks clean. Isolated loopback smoke used malformed or unbound evaluator requests. |
+| Frontend | Lint, typecheck, Vite production build and `node frontend/tests/voice-chat.cjs` passed. On the rebuilt 8081 reviewer, `node frontend/tests/reviewer-acceptance.cjs` verified 20 cases, four filters, both pages, median, aggregate disclosure, takeover, delivery specialist response in customer chat and manual resolution at 1440 and 390 px. Voice fixtures passed at both widths and unsupported typed fallback passed at 360 px. A nine-width keyboard and layout pass flagged 14 px native radio and checkbox glyphs within larger clickable labels. Physical microphone, audible playback and screen reader review remain open. |
+| Boundaries | No additional external inference, live TMS mutations, outbound calling or deployment. Only simulated carrier effects were used. The hosted release link, live bonus checks and attributable operating costs remain open. |
+
 ## Phase 7D · Expanded reviewer acceptance
 
 The owner approved Phase 7C. Each new public reviewer session now creates 20 independently authored synthetic cases (five reasons × four languages) across three fictional brands within its admission transaction. Opening and reminder times use a synthetic historical clock. Customer turns, reminders, handoff, takeover, STOP, confirmation and simulated write verification pass through the existing services. Existing sessions expire on their original schedule. The protected operator demo retains its own seed.

@@ -112,6 +112,7 @@ export function WorkspacePage() {
       const data = query.state.data;
       if (!data) return false;
       const hasPending =
+        data.status === "human" ||
         data.status === "submitted" ||
         data.timeline.some((item) => PENDING_LEDGER_STATES.has(item.state)) ||
         (activeWrite !== null && PENDING_LEDGER_STATES.has(activeWrite.state));
@@ -145,6 +146,7 @@ export function WorkspacePage() {
   const isPollingPending = useMemo(() => {
     if (!detail) return false;
     return (
+      detail.status === "human" ||
       detail.status === "submitted" ||
       (activeWrite !== null && PENDING_LEDGER_STATES.has(activeWrite.state))
     );
@@ -519,7 +521,7 @@ export function WorkspacePage() {
                             }`}
                           >
                             <span className="mb-1 px-1 text-[0.6875rem] font-medium text-ink-muted">
-                              {isCustomer ? "Customer" : "RelayNDR assistant"}
+                              {isCustomer ? "Customer" : turn.role === "operator" ? "Operator" : "RelayNDR assistant"}
                             </span>
                             <div
                               className={`message-bubble max-w-[88%] rounded-[0.875rem] border px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${

@@ -27,3 +27,9 @@ Dellivery’s 40-person NDR desk in Gurugram calls customers from a spreadsheet 
 - The supplied v1.1 archive contains 2,000 events and 300 gold conversations. Each sandbox key receives new AWB and NDR prefixes and fresh attempt timestamps. The seed describes five reason codes and includes missing language preferences. Gold remains evaluation-only.
 - The [current sandbox](https://d2fx6o52qv8n2b.cloudfront.net/) documents bearer authentication, next-page polling, IST scheduling, serviceability, opt-out and keyed writes. One authorized tenant demonstrated all five actions and read-back. See [wire evidence](API_CONTRACT.md).
 - Confirm idempotency retention, concurrent paging semantics, cross-shipment opt-out expectations, brand-specific permissions, reminder timing, same-day cutoffs, language quality, city changes and payment completion. Confirm metric clocks and cost inputs before assessing business impact.
+
+## Final acceptance observations
+
+The desk needed to answer a customer after takeover. The investigation view now lets an operator preview a permitted localized reply, send it in shipment chat and see who sent it in the history. The audit records role and time. The shared operator credential cannot identify individual staff members. External messaging and outbound telephony remain outside the verified channel.
+
+The dashboard measures average and median elapsed time from conversation opening to the first verified change. Opt-outs and returns count toward resolution. The rescue numerator includes verified delivery attempts, address corrections and prepaid changes. Customer receipt, payment settlement and the four-week RTO target require carrier and business follow-up. A seeded reviewer clock cannot establish the pilot median. [Final replay and cost assumptions](EVALUATION.md#final-official-replay-and-cost)

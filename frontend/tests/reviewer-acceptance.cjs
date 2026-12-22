@@ -26,6 +26,9 @@ async function exercise(browser, width) {
     const values = page.locator(".indicators dd");
     assert.equal(await values.nth(0).innerText(), "20");
     assert.equal(await values.nth(2).innerText(), "4");
+    assert.match(await values.nth(4).innerText(), /Median/);
+    await page.getByText("Evaluation results", {exact: true}).click();
+    await page.getByText("Evaluator, AI off", {exact: true}).waitFor();
     await navigate("Cases");
     await page.getByText("Showing 1–10 of 20").waitFor();
     await button("Next").click();
@@ -44,7 +47,13 @@ async function exercise(browser, width) {
     await button("Take over case").click();
     await page.getByRole("dialog").getByRole("button", { name:"Take over case" }).click();
     await page.getByText("Owned by operator since", {exact:false}).waitFor();
+    await page.getByLabel("Reply to customer").selectOption({ index: 4 });
+    const reply = await page.locator("#operator-reply option:checked").innerText();
+    await button("Send reply").click();
+    await page.getByText("Reply sent in chat.").waitFor();
     await button("Open customer chat").click();
+    await page.getByText("Delivery specialist", {exact:true}).waitFor();
+    await page.getByText(reply, {exact:true}).waitFor();
     await page.locator("#chat-composer").fill("I confirm the switch to online payment.");
     await button("Send message").click();
     await page.getByText("I confirm the switch to online payment.", {exact:true}).waitFor();

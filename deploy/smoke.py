@@ -76,8 +76,9 @@ def main() -> None:
             if entry.status_code != 201:
                 raise SystemExit(f"Reviewer entry failed (HTTP {entry.status_code})")
             token = entry.json()["access_token"]
-            if check("/api/frontend/metrics", 200, token=token).json()["cases"] != 3:
-                raise SystemExit("Expected three synthetic cases")
+            metrics = check("/api/frontend/metrics", 200, token=token).json()
+            if metrics["cases"] != 20 or metrics["median_resolution_seconds"] is None:
+                raise SystemExit("Expected 20 synthetic cases with timed resolutions")
             check("/api/eval/conversations", 403, token=token)
             check(
                 f"/api/eval/conversations/{uuid4()}/messages",

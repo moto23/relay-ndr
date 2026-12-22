@@ -16,7 +16,7 @@ import {
 import { CopyButton } from "../ui/CopyButton";
 
 function TimelineNodeIcon({ state, action }: { state: string; action: string }) {
-  if (action === "takeover") {
+  if (action === "takeover" || action === "operator_reply") {
     return (
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-soft text-accent">
         <Headphones className="h-3 w-3" strokeWidth={2} aria-hidden="true" />

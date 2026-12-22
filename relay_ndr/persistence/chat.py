@@ -53,6 +53,16 @@ class ChatTurn(Base):
     outbound: Mapped[str | None]
 
 
+class OperatorReply(Base):
+    """The outbound turn stores the text once. Its audit marker follows session cleanup."""
+
+    __tablename__ = "operator_reply"
+    turn_id: Mapped[int] = mapped_column(
+        ForeignKey("chat_turn.id", ondelete="CASCADE"), primary_key=True
+    )
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class AddressSnapshot(Base):
     __tablename__ = "confirmed_address"
     id: Mapped[UUID] = mapped_column(primary_key=True)

@@ -34,7 +34,9 @@ def test_reject_unsafe_role_configuration(viewer):
 def test_frontend_openapi(monkeypatch):
     monkeypatch.setenv("RELAY_FRONTEND_MODE", "disabled")
     doc = create_app().openapi()
-    assert len([p for p in doc["paths"] if p.startswith(ROOT)]) == 10
+    assert len([p for p in doc["paths"] if p.startswith(ROOT)]) == 11
+    reply = doc["paths"][ROOT + "/cases/{case_id}/replies"]["post"]
+    assert reply["security"] == [{"HTTPBearer": []}]
     post = doc["paths"][ROOT + "/chat/{case_id}/messages"]["post"]
     assert post["security"] == [{"HTTPBearer": []}]
     assert any(p["name"] == "idempotency-key" and p["required"] for p in post["parameters"])
@@ -108,6 +110,11 @@ async def test_demo_full_frontend_flow(monkeypatch, isolated_demo):
             assert proposal.json()["status"] == "confirm"
             assert (await client.post(case + "/takeover", headers=ops_header)).status_code == 204
             key = {"Idempotency-Key": str(uuid4())}
+            options = (await client.get(case, headers=ops_header)).json()["reply_options"]
+            preview = {"text": options[0]}
+            assert (
+                await client.post(case + "/replies", headers=read_header | key, json=preview)
+            ).status_code == 403
             held = await client.post(chat + "/messages", headers=token | key, json={"text": "yes"})
             assert held.json() == {"status": "human", "messages": []}
             command = {"customer_confirmed": True, "command": {"kind": "prepaid"}}
@@ -137,11 +144,15 @@ async def test_demo_full_frontend_flow(monkeypatch, isolated_demo):
                 VerifiedFixture(),
             )
             detail = (await client.get(case, headers=read_header)).json()
+            assert (
+                await client.post(case + "/replies", headers=ops_header | key, json=preview)
+            ).status_code == 409
             assert detail["status"] == "verified" and any(
                 x["action"] == "takeover" for x in detail["timeline"]
             )
             metrics = (await client.get(ROOT + "/metrics", headers=read_header)).json()
             assert metrics["contacted"] == metrics["resolved"] == metrics["rescued"] == 1
+            assert metrics["median_resolution_seconds"] == metrics["mean_resolution_seconds"]
             assert metrics["timed_cases"] == 1 and metrics["mean_resolution_seconds"] >= 0
             assert (await client.get(ROOT + "/metrics", headers=token)).status_code == 401
             rotated = await client.post(case + "/customer-access", headers=ops_header)

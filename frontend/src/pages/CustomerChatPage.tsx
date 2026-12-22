@@ -102,6 +102,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
     queryKey: ["chat", routeCaseId],
     queryFn: ({ signal }) => fetchChat(customerToken!, routeCaseId!, signal),
     enabled: Boolean(routeCaseId && customerToken),
+    refetchInterval: query => query.state.data?.status === "human" && !query.state.error ? 5000 : false,
     retry: (failureCount, error) => {
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
         return false;
@@ -564,7 +565,7 @@ function CustomerChatSession({ routeCaseId }: { routeCaseId?: string }) {
                     >
                       {showSpeaker ? (
                         <span className="mb-1 px-1 text-[0.6875rem] font-medium text-ink-muted">
-                          {isCustomer ? "You" : "RelayNDR"}
+                          {isCustomer ? "You" : turn.role === "operator" ? "Delivery specialist" : "RelayNDR"}
                         </span>
                       ) : null}
                       <div

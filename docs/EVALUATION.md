@@ -1,5 +1,31 @@
 # Recovery evaluation
 
+## Final official replay and cost
+
+The pinned v1.1 SHA-256 is `29a1c5287bb14d4022de9d16c6a749442c14733f60bb28daef99e2c5bc58c1fb`. The local archive matched. The validator parsed all 2,000 distinct event IDs and AWBs, checked timezones and reason codes, and validated 300 unique ordered conversations and their action-specific gold schemas. The archive stays under ignored `inputs/`. Judges can open **Explore platform → Overview → Evaluation results** to see the aggregate snapshot independently of their session metrics.
+
+| Monday 2026-01-05 IST, v1.1 | Action matches | Exact matches | Verified recoveries | External starts |
+| --- | ---: | ---: | ---: | ---: |
+| Release evaluator defaults with inference disabled | 257/300 (85.67%) | 242/300 (80.67%) | 180 | 0 |
+| Controlled classifier | 300/300 (100%) | 285/300 (95%) | 183 | 0 |
+
+Both runs used the shared workflow with isolated PostgreSQL, a simulated carrier, a controlled pincode lookup and an advanced clock. The offline evaluator mode forces the deployed evaluator's disabled-inference branch, selects the configured brand snapshot through the production resolver and uses both 30-minute timers. It exercises deterministic interpretation, clarification and handoff. A provider-enabled production run would also classify ambiguous turns, subject to separate authorization, budget and cooldown. Its full-archive accuracy is unknown. The controlled classifier supplies deterministic interpretations for ambiguous messages and uses the fixture policy and one-minute timers. Reviewer sessions use their own synthetic classifier.
+
+The disabled-inference replay redirected 43 cases where the expected outcome was return to origin (26), polite closure (14) or prepaid (3). Ambiguous turns can reach clarification or handoff when inference is unavailable. This is the largest measured gap. Both configurations also suppressed the 15 STOP acknowledgements expected by gold. Neither produced an unguarded write or a post-STOP reply. The evaluator checked 180 confirmations and 15 suppressions. All 69 Hindi and 49 Tamil openings used native script, as did all 57 Hindi and 44 Tamil conversations with replies. The adversarial fixture passed 20/20, with eight suppression checks and zero provider attempts.
+
+Reproduce with the checksum-verified archive on disposable PostgreSQL. Use the pilot default policy for the published comparison. The offline flag is mutually exclusive with provider selection.
+
+```sh
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --validate-only
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --offline-evaluator --as-of 2026-01-05
+python -m evals.replay inputs/dellivery_pack_v1.1.zip --as-of 2026-01-05
+python -m evals.replay evals/adversarial.jsonl
+```
+
+### INR per verified recovery
+
+Using an illustrative conversion of **₹85 per US dollar**, the prior 16-case hybrid sample cost an estimated **₹0.00328 in inference per fixture-verified recovery** (US$0.00026997 × 85 ÷ 7). Its three Groq starts served a mix of deterministic and model-assisted turns. Two separate OpenRouter diagnostics had no recovery denominator and are excluded. Both new offline runs incurred ₹0 external inference charges. The pilot's total cost per verified recovery remains unmeasured. It requires inference, hosting, database, channel, monitoring and operator costs over the same period divided by verified recoveries. The ₹10 finance threshold cannot be assessed from inference alone.
+
 ## Phase 7B.4 regression
 
 - Offline replay with fixture TMS matched 12/12 synthetic and 20/20 adversarial cases. The verified v1.1 ZIP at the 2026-01-05 anchor matched 300/300 actions and 285/300 exact outcomes. All 15 differences were STOP acknowledgement conflicts. Immediate suppression takes precedence. Across the pilot, 209 confirmation checks produced zero unguarded writes and 15 suppression checks produced zero post-STOP replies.

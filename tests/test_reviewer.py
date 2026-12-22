@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from relay_ndr.main import create_app
-from relay_ndr.persistence.chat import ChatTurn, Conversation
+from relay_ndr.persistence.chat import ChatTurn, Conversation, OperatorReply
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.services import reviewer
 
@@ -218,3 +218,56 @@ async def test_reviewer_is_disabled_in_live_mode(monkeypatch):
     ):
         assert (await client.get(ROOT + "/reviewer")).json() == {"enabled": False}
         assert (await client.post(ROOT + "/reviewer", headers=ENTRY)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_human_replies_are_scoped_audited_and_suppressed(reviewer_app):
+    async with (
+        reviewer_app.router.lifespan_context(reviewer_app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=reviewer_app), base_url="http://fixture"
+        ) as client,
+    ):
+        owner, other = await admit(client), await admit(client)
+        items = (await client.get(ROOT + "/cases", headers=owner)).json()["items"]
+        case_id = next(c["id"] for c in items if c["awb"] == "SYNTHETIC-1")
+        case = ROOT + "/cases/" + case_id
+        chat = ROOT + "/chat/" + case_id
+        issued = await client.post(case + "/customer-access", headers=owner)
+        customer = bearer(issued.json()["access_token"])
+        reply = case + "/replies"
+        key = {"Idempotency-Key": str(uuid4())}
+        text = {"text": "I’m reviewing the delivery issue. Is there anything else I should know?"}
+        assert (await client.post(reply, headers=owner | key, json=text)).status_code == 409
+        assert (await client.post(case + "/takeover", headers=owner)).status_code == 204
+        assert (await client.post(reply, headers=other | key, json=text)).status_code == 404
+        assert (await client.post(reply, headers=customer | key, json=text)).status_code == 401
+        assert (await client.post(reply, headers=owner, json=text)).status_code == 422
+        assert (
+            await client.post(reply, headers=owner | key, json={"text": "Free delivery"})
+        ).status_code == 409
+        data = (await client.get(case, headers=owner)).json()
+        assert text["text"] in data["reply_options"]
+        for _ in range(2):
+            assert (await client.post(reply, headers=owner | key, json=text)).status_code == 204
+        assert (
+            await client.post(reply, headers=owner | key, json={"text": data["reply_options"][1]})
+        ).status_code == 409
+        detail = (await client.get(case, headers=owner)).json()
+        assert [event["action"] for event in detail["timeline"]] == ["takeover", "operator_reply"]
+        assert detail["history"] == data["history"] + [text | {"role": "operator"}]
+        assert (await client.get(chat, headers=customer)).json()["history"] == detail["history"]
+        stopped = await client.post(
+            chat + "/messages",
+            headers=customer | {"Idempotency-Key": str(uuid4())},
+            json={"text": "STOP"},
+        )
+        assert stopped.json() == {"status": "stopped", "messages": []}
+        assert (
+            await client.post(reply, headers=owner | {"Idempotency-Key": str(uuid4())}, json=text)
+        ).status_code == 409
+        assert (await client.get(case, headers=owner)).json()["reply_options"] == []
+        with reviewer_app.state.frontend.service.engine.begin() as conn:
+            conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
+            assert reviewer.purge_expired(conn) == 2
+            assert conn.scalar(select(func.count()).select_from(OperatorReply)) == 0

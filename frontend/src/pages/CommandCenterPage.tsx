@@ -96,6 +96,11 @@ function Indicators({ data }: { data: Metrics }) {
             ) : (
               value
             )}
+            {label === "Avg. resolution" && (
+              <span className="block mt-1 text-xs tracking-normal text-white">
+                Median {formatDuration(data.median_resolution_seconds)}
+              </span>
+            )}
           </dd>
         </div>
       ))}
@@ -271,6 +276,28 @@ export function CommandCenterPage() {
             <Link to={`/workspace/${first.id}`}>
               Go to workspace <ArrowUpRight size={16} />
             </Link>
+          )}
+          {reviewer && (
+            <details className="mt-4 border-t border-border-subtle pt-3 text-sm">
+              <summary className="cursor-pointer py-2 font-medium text-accent">
+                Evaluation results
+              </summary>
+              <p>Official v1.1 · 300 conversations · Monday replay · simulated carrier</p>
+              <table className="my-3 w-full text-left text-xs tabular-nums">
+                <caption className="sr-only">Correct outcomes out of 300</caption>
+                <thead>
+                  <tr><th>Offline run</th><th>Action</th><th>Exact</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td className="py-2">Evaluator, AI off</td><td>257</td><td>242</td></tr>
+                  <tr><td>Fixture classifier</td><td>300</td><td>285</td></tr>
+                </tbody>
+              </table>
+              <p>Both runs suppressed replies after STOP. This accounts for 15 exact mismatches per run.</p>
+              <p>20 of 20 adversarial checks passed with the fixture classifier.</p>
+              <p>Earlier hybrid sample · ₹0.00328 estimated inference per verified recovery at ₹85/USD.
+                Seven simulated recoveries. Hosting and operations excluded.</p>
+            </details>
           )}
         </section>
       </div>

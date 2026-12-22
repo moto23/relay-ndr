@@ -19,6 +19,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import {
   postCustomerAccess,
+  postOperatorReply,
   postResolveCase,
   postTakeover,
 } from "../../lib/api";
@@ -113,6 +114,20 @@ export function ResolutionPanel({
       setSelectedAction(allowedActions[0] ?? "");
     }
   }, [allowedActions, selectedAction]);
+
+  const [reply, setReply] = useState("");
+  const replyKey = useRef<string | null>(null);
+  const sendReply = useMutation({
+    mutationFn: (text: string) => {
+      replyKey.current ??= createUuid();
+      return postOperatorReply(token!, detail.id, replyKey.current, text);
+    },
+    onSuccess: async () => {
+      replyKey.current = null;
+      setReply("");
+      await onUpdated();
+    },
+  });
 
   const takeoverMutation = useMutation({
     mutationFn: () => postTakeover(token!, detail.id),
@@ -422,6 +437,37 @@ export function ResolutionPanel({
           </Button>
         </div>
       ) : null}
+
+      {isOperator && detail.status === "human" && detail.reply_options?.length > 0 && (
+        <form
+          className="space-y-2"
+          onSubmit={event => {
+            event.preventDefault();
+            if (!sendReply.isPending && detail.reply_options.includes(reply)) sendReply.mutate(reply);
+          }}
+        >
+          <label htmlFor="operator-reply" className="text-sm font-semibold">Reply to customer</label>
+          <select
+            id="operator-reply"
+            value={reply}
+            disabled={sendReply.isPending}
+            onChange={event => {
+              setReply(event.target.value);
+              replyKey.current = null;
+              sendReply.reset();
+            }}
+            className="block h-10 w-full rounded-[var(--radius-control)] border border-border-control bg-surface px-2 text-sm"
+          >
+            <option value="">Choose a reply</option>
+            {detail.reply_options.map(text => <option key={text}>{text}</option>)}
+          </select>
+          {detail.reply_options.includes(reply) && <p className="script-copy text-sm">{reply}</p>}
+          <Button type="submit" size="sm" className="w-full" disabled={!detail.reply_options.includes(reply)}
+            loading={sendReply.isPending}>Send reply</Button>
+          {sendReply.isSuccess && <p role="status" className="text-xs text-accent">Reply sent in chat.</p>}
+          {sendReply.isError && <ErrorBanner error={sendReply.error} onSignOut={signOut} />}
+        </form>
+      )}
 
       {/* Manual resolution form */}
       {detail.status === "human" && detail.taken_over_at ? (

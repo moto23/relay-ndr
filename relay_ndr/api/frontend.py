@@ -20,13 +20,13 @@ from sqlalchemy.schema import CreateSchema
 from relay_ndr.domain.chat import DAYS, SLOTS, BrandPolicy, Interpretation, Language
 from relay_ndr.domain.ndr import NdrIdentity
 from relay_ndr.domain.recovery import ChangeDisposition, Reattempt, State
-from relay_ndr.persistence.chat import Contact, Conversation
+from relay_ndr.persistence.chat import ChatTurn, Contact, Conversation, OperatorReply
 from relay_ndr.persistence.database import Base
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent, store_page
 from relay_ndr.services import reviewer
 from relay_ndr.services.conversations import ConversationService, RetryTurn
-from relay_ndr.services.operator import resolve, takeover
+from relay_ndr.services.operator import reply_options, resolve, send_reply, takeover
 from relay_ndr.services.reviewer import digest
 from relay_ndr.services.writeback import timeline
 
@@ -309,7 +309,7 @@ class CasePage(BaseModel):
 
 
 class Turn(BaseModel):
-    role: Literal["customer", "assistant"]
+    role: Literal["customer", "assistant", "operator"]
     text: str
 
 
@@ -327,6 +327,7 @@ class CaseDetail(CaseSummary):
     timeline: list[TimelineItem]
     taken_over_at: datetime | None
     allowed_manual_actions: list[str]
+    reply_options: list[str]
 
 
 class Metrics(BaseModel):
@@ -337,6 +338,7 @@ class Metrics(BaseModel):
     rescued: int
     rescued_pct: float | None
     mean_resolution_seconds: float | None
+    median_resolution_seconds: float | None
     timed_cases: int
 
 
@@ -467,13 +469,14 @@ def metrics(rt: Runtime, _role: Role) -> Metrics:
                 func.count(recovery.c.at),
                 func.count().filter(recovery.c.rescued),
                 func.avg(elapsed),
+                func.percentile_cont(0.5).within_group(elapsed),
                 func.count(elapsed),
             )
             .select_from(Conversation)
             .outerjoin(recovery, recovery.c.ndr_id == Conversation.ndr_id)
             .where(Conversation.source == rt.source)
         ).one()
-    total, contacted, done, saved, mean, timed = counts
+    total, contacted, done, saved, mean, median, timed = counts
     return Metrics(
         demo=rt.demo,
         cases=total,
@@ -482,6 +485,7 @@ def metrics(rt: Runtime, _role: Role) -> Metrics:
         rescued=saved,
         rescued_pct=100 * saved / total if total else None,
         mean_resolution_seconds=mean,
+        median_resolution_seconds=median,
         timed_cases=timed,
     )
 
@@ -529,6 +533,15 @@ def detail(rt: Runtime, _role: Role, case_id: UUID) -> CaseDetail:
         data = summary(*found).model_dump()
         events = [TimelineItem(**asdict(e)) for e in timeline(rt.service.engine, rt.source, awb)]
         if row.taken_over_at:
+            sent = db.scalars(
+                select(OperatorReply.sent_at).join(ChatTurn).where(ChatTurn.chat_id == case_id)
+            )
+            events.extend(
+                TimelineItem(
+                    at=at, action="operator_reply", state="human", reason="sent_in_chat", key=None
+                )
+                for at in sent
+            )
             events.append(
                 TimelineItem(
                     at=row.taken_over_at,
@@ -551,6 +564,7 @@ def detail(rt: Runtime, _role: Role, case_id: UUID) -> CaseDetail:
             timeline=sorted(events, key=lambda e: e.at),
             taken_over_at=row.taken_over_at,
             allowed_manual_actions=allowed,
+            reply_options=reply_options(row) if status == "human" and _role == "operator" else [],
         )
 
 
@@ -562,6 +576,22 @@ def take_case(rt: Runtime, _operator: Operator, case_id: UUID) -> None:
         takeover(rt.service, case_id)
     except ValueError:
         raise HTTPException(409, "Case cannot be taken over") from None
+
+
+@router.post("/cases/{case_id}/replies", status_code=204)
+def reply_to_customer(
+    rt: Runtime,
+    _operator: Operator,
+    case_id: UUID,
+    body: MessageIn,
+    idempotency_key: Annotated[UUID, Header()],
+) -> None:
+    with Session(rt.service.engine) as db:
+        visible(db, rt, case_id)
+    try:
+        send_reply(rt.service, case_id, rt.source, idempotency_key, body.text)
+    except ValueError:
+        raise HTTPException(409, "Reply unavailable. Refresh the case.") from None
 
 
 @router.post("/cases/{case_id}/resolve", status_code=202)

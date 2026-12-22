@@ -2,10 +2,13 @@
 
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, valid_day
+from relay_ndr.domain.chat_copy import say
 from relay_ndr.domain.recovery import ChangeDisposition, Reattempt
+from relay_ndr.persistence.chat import ChatTurn, Conversation, OperatorReply
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.conversations import ACTIVE, ConversationService
 from relay_ndr.services.writeback import submit_in_session
@@ -48,3 +51,38 @@ def resolve(
         row.stage, row.operation = "submitted", key
         row.version += 1
         return key
+
+
+def reply_options(row: Conversation) -> list[str]:
+    if row.stage != "human" or row.taken_over_at is None or row.operation:
+        return []
+    policy = BrandPolicy.model_validate(row.policy)
+    keys = ["operator_review", "help"]
+    if ConversationService.allows(policy, row.reason, "reattempt"):
+        keys.append("slot")
+    if ConversationService.allows(policy, row.reason, "prepaid"):
+        keys.append("operator_prepaid")
+    return [say(key, row.language) for key in keys]
+
+
+def send_reply(
+    service: ConversationService, case_id: UUID, source: str, key: UUID, text: str
+) -> None:
+    with Session(service.engine) as db, db.begin():
+        row, contact = service._locked(db, case_id)
+        if row.source != source or contact.stopped:
+            raise ValueError("Reply unavailable")
+        prior = db.scalar(
+            select(ChatTurn).where(ChatTurn.chat_id == case_id, ChatTurn.delivery_id == key)
+        )
+        if prior:
+            if prior.outbound == text and db.get(OperatorReply, prior.id):
+                return
+            raise ValueError("Conflicting delivery")
+        # Revalidate the exact preview after locking, including the current language and policy.
+        if text not in reply_options(row):
+            raise ValueError("Reply unavailable")
+        turn = ChatTurn(chat_id=case_id, delivery_id=key, outbound=text)
+        db.add(turn)
+        db.flush()
+        db.add(OperatorReply(turn_id=turn.id, sent_at=service.clock()))

@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Final pre-deployment audit
+
+Codex verified the supplied archive locally, introduced an explicit provider-disabled evaluator replay and compared it to the fixture classifier. The audit found missing operator replies and a stale three-case release smoke. Codex added localized operator-selected messages, audit attribution, a median duration and an aggregate reviewer disclosure. Tests used synthetic browser speech, a fixture carrier and local PostgreSQL. No new model or live carrier evaluation was performed. Human review of localized copy and device speech remains open.
+
 ## Phase 7D
 
 Codex authored 20 synthetic reviewer scenarios and exercised them through the deterministic conversation service, local writer and UI. The problem owner approved the Phase 7C design and supplied the updated scoring rubric. Codex mapped the criteria to existing evidence and tested the expanded reviewer in Edge. Human acceptance of the dataset and product walkthrough remains pending.

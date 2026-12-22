@@ -40,6 +40,7 @@ from relay_ndr.persistence.chat import (
     Contact,
     Conversation,
     EvaluationChat,
+    OperatorReply,
 )
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.writeback import submit_in_session
@@ -330,13 +331,19 @@ class ConversationService:
 
     def history(self, chat_id: UUID) -> list[tuple[str, str]]:
         with Session(self.engine) as db:
-            turns = db.scalars(
-                select(ChatTurn).where(ChatTurn.chat_id == chat_id).order_by(ChatTurn.id)
+            turns = db.execute(
+                select(ChatTurn, OperatorReply.turn_id)
+                .outerjoin(OperatorReply, OperatorReply.turn_id == ChatTurn.id)
+                .where(ChatTurn.chat_id == chat_id)
+                .order_by(ChatTurn.id)
             )
             return [
                 (role, text)
-                for turn in turns
-                for role, text in (("customer", turn.inbound), ("assistant", turn.outbound))
+                for turn, reply_id in turns
+                for role, text in (
+                    ("customer", turn.inbound),
+                    ("operator" if reply_id else "assistant", turn.outbound),
+                )
                 if text
             ]
 

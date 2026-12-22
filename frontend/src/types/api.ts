@@ -34,6 +34,7 @@ export interface Metrics {
   rescued: number;
   rescued_pct: number | null;
   mean_resolution_seconds: number | null;
+  median_resolution_seconds: number | null;
   timed_cases: number;
 }
 
@@ -57,7 +58,7 @@ export interface CasePage {
 }
 
 export interface Turn {
-  role: "customer" | "assistant";
+  role: "customer" | "assistant" | "operator";
   text: string;
 }
 
@@ -75,6 +76,7 @@ export interface CaseDetail extends CaseSummary {
   timeline: TimelineItem[];
   taken_over_at: string | null;
   allowed_manual_actions: string[];
+  reply_options: string[];
 }
 
 export interface ReattemptCommand {

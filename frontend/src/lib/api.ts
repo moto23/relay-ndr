@@ -177,6 +177,20 @@ export function postTakeover(token: string, caseId: string) {
   });
 }
 
+export function postOperatorReply(
+  token: string,
+  caseId: string,
+  idempotencyKey: string,
+  text: string,
+) {
+  return request<void>(`/cases/${encodeURIComponent(caseId)}/replies`, {
+    method: "POST",
+    token,
+    body: { text },
+    idempotencyKey,
+  });
+}
+
 export function postResolveCase(
   token: string,
   caseId: string,

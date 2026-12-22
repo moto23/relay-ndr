@@ -6,6 +6,7 @@ Use the generated [OpenAPI contract](frontend-openapi.json). All routes are unde
 
 Choose **Explore platform** at `/` for 20 private synthetic cases across three fictional brands. **Sign in** opens the separate operator form at `/login`. **Overview** at `/console` uses source-wide metrics with definitions on focus or hover. A dash means unavailable. The status breakdown covers up to the latest 100 cases. The queue shows up to eight of those, prioritizing attention and open work. In **Cases**, use the brand, reason, language or status filters, or page through ten shipments at a time. Sample shipment 1 starts open for a prepaid recovery. Sample shipment 6 shows a confirmed Hindi prepaid change and its simulated verification trail.
 
+- Expand **Evaluation results** under **Case status** for aggregate replay outcomes. After **Take over case**, choose a message in **Reply to customer**, preview the text, then select **Send reply**. Open customer chat to see it under **Delivery specialist**. Replies never confirm shipment operations.
 - Select **Customer chat** at `/chat` and choose a shipment. Alternatively, select **Open customer chat** in the investigation panel, under **Resolve & Log** on mobile. Return with the back arrow to check the timeline. **Sample workspace** or **Sample** identifies the environment. Verified sample changes are simulated.
 - First selection issues case-scoped access. Reopening uses the existing in-memory credential. Only the case ID appears in `/chat/:caseId`. Protected operators must confirm replacement before issuing new access in the chooser. Viewers cannot issue access. An unauthenticated direct customer uses the separate case ID and access token form.
 
@@ -26,10 +27,11 @@ Actual operations still signs in with its configured bearer. Live mode requires 
 | Method and path | Input | Success |
 | --- | --- | --- |
 | GET /identity | Operations bearer | 200 `{role,demo}`, role is viewer or operator |
-| GET /metrics | Operations bearer | 200 `{demo,cases,contacted,resolved,rescued,rescued_pct,mean_resolution_seconds,timed_cases}` |
+| GET /metrics | Operations bearer | 200 `{demo,cases,contacted,resolved,rescued,rescued_pct,mean_resolution_seconds,median_resolution_seconds,timed_cases}` |
 | GET /cases | Operations bearer. Exact-match `status`, `reason`, `brand`, `language`; `offset=0`, `limit=25` (1–100). | 200 `{demo,items,total,offset,limit}`. Each item has `id,ndr_id,awb,brand,language,reason,status,opened_at`. |
-| GET /cases/{case_id} | Operations bearer; case UUID | 200 case item plus `demo,history,timeline,taken_over_at,allowed_manual_actions`. History entries are `{role,text}`; timeline entries are `{key,at,action,state,reason}`. |
+| GET /cases/{case_id} | Operations bearer; case UUID | 200 case item plus `demo,history,timeline,taken_over_at,allowed_manual_actions,reply_options`. History entries are `{role,text}`; timeline entries are `{key,at,action,state,reason}`. |
 | POST /cases/{case_id}/takeover | Operator bearer | 204. Freezes automated replies and reminder scheduling. Customer inbound messages still appear in history. |
+| POST /cases/{case_id}/replies | Operator bearer, UUID `Idempotency-Key`, `{text}` selected from current `reply_options` | 204. A human-owned case accepts only its policy-allowed localized previews. New replies after STOP or resolution and conflicting retries return 409. An identical retry adds no turn. History uses role `operator` and the audit records `operator_reply`. |
 | POST /cases/{case_id}/resolve | Operator bearer, UUID `Idempotency-Key`, `{customer_confirmed:true,command:{kind:...}}` | 202 `{operation_id,state}`. This queues a ledger operation; poll the case for verification. |
 | POST /cases/{case_id}/customer-access | Operator bearer | 201 `{access_token}`. Issuance rotates this case’s existing customer token. Deliver it through a trusted channel. |
 

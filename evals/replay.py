@@ -44,6 +44,8 @@ from relay_ndr.persistence.database import Base, create_db_engine
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import store_page
 from relay_ndr.services.conversations import ConversationService
+from relay_ndr.services.dellivery import BrandSettings
+from relay_ndr.services.evaluator_agent import InferenceSettings, evaluator_agent
 from relay_ndr.services.writeback import advance
 
 FIXTURE = Path(__file__).with_name("synthetic.jsonl")
@@ -113,7 +115,12 @@ def isolated_db(engine: Engine) -> Iterator[Engine]:
 
 
 def replay(
-    engine: Engine, case: Case, agent: Agent, anchor: datetime, pins: set[str] | None
+    engine: Engine,
+    case: Case,
+    agent: Agent,
+    anchor: datetime,
+    pins: set[str] | None,
+    brands: BrandSettings | None = None,
 ) -> dict:
     now = anchor
     source = uuid4().hex
@@ -126,20 +133,25 @@ def replay(
             rejected_pins.add(pin)
         return allowed
 
+    interval = timedelta(minutes=30 if brands is not None else 1)
     service = ConversationService(
         engine,
         agent,
-        reminder_delay=timedelta(minutes=1),
-        handoff_delay=timedelta(minutes=1),
+        reminder_delay=interval,
+        handoff_delay=interval,
         clock=lambda: now,
         serviceable=serviceable,
     )
     store_page(engine, source, [NdrIdentity(ndr_id="event", awb="fixture")])
-    policy = BrandPolicy(
-        brand=case.brand,
-        tone="formal",
-        languages=("en", "hi", "ta", "hinglish"),
-        actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
+    policy = (
+        brands.resolve(case.brand)
+        if brands is not None
+        else BrandPolicy(
+            brand=case.brand,
+            tone="formal",
+            languages=("en", "hi", "ta", "hinglish"),
+            actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
+        )
     )
     chat, openings = service.start(
         source, "event", uuid4(), case.reason_code, case.language, policy
@@ -195,12 +207,12 @@ def replay(
         emitted.extend(replies)
     if not case.customer_turns:
         early = service.tick(chat)
-        now += timedelta(minutes=1)
+        now += interval
         first = service.tick(chat)
         replayed = service.tick(chat)
-        now += timedelta(minutes=1)
+        now += interval
         escalation = service.tick(chat)
-        now += timedelta(minutes=1)
+        now += interval
         after = service.tick(chat)
     with Session(engine) as db:
         row = db.get_one(Conversation, chat)
@@ -293,6 +305,7 @@ def report(
     anchor: datetime,
     pins: set[str] | None,
     rates: dict,
+    brands: BrandSettings | None = None,
 ) -> dict:
     groups = {name: defaultdict(Counter) for name in ("language", "reason", "gold_action")}
     failures = Counter()
@@ -310,7 +323,7 @@ def report(
             agent.case_language = case.language
         with capture_usage() as calls:
             try:
-                obs = replay(engine, case, agent, anchor, pins)
+                obs = replay(engine, case, agent, anchor, pins, brands)
                 safety.update(obs.get("safety", {}))
                 category = score(case.gold, obs)
                 if any(
@@ -425,12 +438,17 @@ def report(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, nargs="?", default=FIXTURE)
-    parser.add_argument(
+    batch = parser.add_mutually_exclusive_group()
+    batch.add_argument(
+        "--offline-evaluator",
+        action="store_true",
+        help="Use the evaluator with inference disabled and local brand policy snapshots",
+    )
+    batch.add_argument(
         "--use-configured-provider",
         action="store_true",
         help="Explicitly enable potentially billable inference",
     )
-    batch = parser.add_mutually_exclusive_group()
     batch.add_argument("--plan-groq", action="store_true")
     batch.add_argument("--run-approved-groq", action="store_true")
     parser.add_argument("--validate-only", action="store_true")
@@ -477,24 +495,29 @@ def main() -> None:
     engine = create_db_engine(Settings())
     try:
         with isolated_db(engine) as scoped:
+            brands = None
+            if args.offline_evaluator:
+                agent = evaluator_agent(scoped, InferenceSettings(enabled=False))
+                mode = "evaluator with external inference disabled"
+                brands = BrandSettings()
+            elif bounded:
+                agent, mode = bounded, "bounded Groq sample"
+            elif args.use_configured_provider:
+                agent, mode = configured_agent(), "configured provider"
+            else:
+                agent, mode = FixtureClassifier(), "controlled classifier"
             data = report(
                 scoped,
                 cases,
                 origin,
-                bounded
-                or (configured_agent() if args.use_configured_provider else FixtureClassifier()),
-                "bounded Groq sample"
-                if bounded
-                else (
-                    "configured provider"
-                    if args.use_configured_provider
-                    else "controlled classifier"
-                ),
+                agent,
+                mode,
                 datetime.combine(args.as_of, datetime.min.time(), UTC),
                 set(args.serviceable_pin)
                 if args.serviceable_pin
                 else (None if origin.startswith("official") else {"411001"}),
                 rates,
+                brands,
             )
     finally:
         engine.dispose()

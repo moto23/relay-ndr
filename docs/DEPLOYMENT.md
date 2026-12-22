@@ -2,6 +2,12 @@
 
 **Scope** · One public HTTPS URL for isolated synthetic review and the authorized sandbox evaluator. The existing private demo and standalone evaluator are also available. Inference defaults to disabled. See [contracts](API_CONTRACT.md) and [local measurements](PROGRESS.md).
 
+## Final release checks
+
+Back up both databases and run the existing migration services through revision `0008_operator_reply` before starting the new APIs. The additive table links a sent operator message to its chat turn and timestamp. Reviewer schemas create this table during startup. Downgrade refuses to discard existing reply attribution. Use a matched pre-upgrade backup for rollback.
+
+The default evaluator has external inference disabled. The [offline replay](EVALUATION.md#final-official-replay-and-cost) measures this configuration with a simulated carrier. Enabling provider-assisted evaluation requires separate authorization and the dedicated gates below. For local acceptance, run the review smoke against a dual-database review instance. Confirm 20 synthetic cases, timed resolutions and rejection of malformed evaluator requests. The 8081 visual reviewer uses demo-only routing. Verify the public certificate, evaluator routing, and physical voice controls during a separately approved release.
+
 ## Prepare a release
 
 Use a dedicated Linux host with Docker Engine and Compose 2.24.4+ (TLS uses `!override`). For one small review instance, start with **2 vCPU, 2 GiB RAM and 20 GiB SSD** using prebuilt images. Allow **4 GiB RAM** for on-host builds, plus space for retained images, WAL, growing data and backups. These are planning estimates. Monitor free disk, memory, CPU, HTTP errors and readiness. This stack has one host and no automatic failover.
