@@ -31,13 +31,48 @@ Ambiguous local dispositions clear pending consent, allow a fresh request and ha
 
 The final Monday evaluator checked 209 confirmations and 15 suppressions. It recorded **zero unguarded writes and zero post-STOP replies**. All 15 remaining exact differences are expected acknowledgements suppressed by immediate STOP. Hindi and Tamil script coverage stayed at 69/69 and 49/49 openings and 57/57 and 44/44 conversations with replies. Saturday 2026-01-10 IST matched 253 actions and 238 exact, with 47 Sunday rejections and the same 15 STOP differences. Both runs used fixture read-back. The adversarial set passed 20/20 with each configuration, including eight suppression checks apiece. The controlled synthetic set passed 12/12. Returns and opt-outs do not count as rescues, so 43 corrected actions added three verified recoveries.
 
+### Release verification at bd31ccf
+
+**External inference stayed off.** The owner selected fixture evidence only. No new generation, provider spend, real TMS action, customer contact, deployment or credit purchase occurred. The [local release checks](PROGRESS.md#final-local-release-verification) cover backup, migration, isolation and the regression suite. The official Monday replay reproduced 300/300 action matches, 285/300 exact matches, 209 confirmation checks, 15 silent opt-outs and 183 fixture-verified recoveries.
+
+#### Usage reconciliation
+
+Both release databases started at `0005_frontend_access`. The public inference ledger was added by migration 0006. The restored pre-upgrade reviewer schema contained no reservations. Following upgrade to 0008, the evaluator reported zero starts for both providers before and after restart. There were no resets, deleted reservations, imported charges or increased release ceilings. The empty local table cannot reconstruct earlier CLI or direct probe activity.
+
+| Earlier evidence | Groq starts | OpenRouter starts |
+| --- | ---: | ---: |
+| Initial connectivity check | 1 | 0 |
+| Original sample, including HTTP 400 | 3 | 0 |
+| Reliability probes and workflow | 4 | 0 |
+| Hybrid sample and language probes | 3 | 2 |
+| Later synthetic workflow and fallback attempt | 1 | 1 |
+| **Documented minimum** | **12** | **3** |
+
+The injected primary 503 in the fallback test was local. The secondary response failed validation and still counts as an external attempt. Historical usage is incomplete, including the original HTTP 400. Prior approvals are closed. Provider account activity, historical samples and local reservations have different scopes and must never be added together as independent charges or reused as a fresh allowance.
+
+#### Read-only provider checks
+
+- **Groq.** The authenticated model list showed `openai/gpt-oss-20b` active. [Pricing and context](https://console.groq.com/docs/model/openai/gpt-oss-20b) were US$0.17 input and US$0.36 output per million tokens with 131,072 context tokens. The models response provided no remaining quota headers. [Published limits](https://console.groq.com/docs/rate-limits) vary by organization and [zero retention](https://console.groq.com/docs/your-data) depends on account settings. Neither remaining organizational quota nor retention configuration was independently confirmed.
+- **OpenRouter.** The [model endpoint list](https://openrouter.ai/api/v1/models/openai/gpt-oss-20b/endpoints) and [zero-retention endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) included `deepinfra/bf16` with structured output support. Listed input/output rates were US$0.03/US$0.14 per million tokens. The [key and account checks](https://openrouter.ai/docs/api/reference/limits) distinguished unused key allowance from account funding. No positive account credit was available. No credit was added. Directory metadata cannot prove a live response would validate.
+- **Cost decision.** A conservative token-only upper bound at those rates uses 131,072 input tokens plus 256 completion tokens per call, deliberately overcounting the context window. Four Groq calls would be at most US$0.0894976. Two OpenRouter calls would add at most US$0.007936. These were arithmetic planning bounds, with no authorization to dispatch. This verification incurred US$0 in inference charges.
+
+#### Networkless workflow rehearsal
+
+A separate PostgreSQL 17 fixture ran without a network interface beyond loopback. The rebuilt evaluator image shared only that isolated network namespace. A local harness supplied fake keys and HTTP mock transports to the production evaluator factory, with independent caps of four and two and a shared cap of six. No real credential was supplied to this fixture. Each synthetic online-payment question required interpretation at the open stage. The harness checked the vocabulary projection, strict structured response request, model, temperature, 256-token cap and secondary routing restrictions. The mock replies deliberately proposed prepaid in the hinted language. This exercises parsing and policy. It gives no estimate of provider language accuracy.
+
+| Mock route | Language order | Confirmed prepaid | Silent STOP |
+| --- | --- | ---: | ---: |
+| Primary | English, Hindi, Hinglish, Tamil | 3 | 1 |
+| Secondary after primary cap | Hindi, Tamil | 1 | 1 |
+
+All six responses validated. The shortest measured reservation interval was 16.254 seconds. Rebuilding the client between turns retained cumulative database limits. A seventh request was denied before transport. Each proposed change had zero ledger effects before confirmation or STOP. Replaying the request and confirmation or opt-out with the same delivery IDs and repeatedly processing the ledger resulted in exactly six applications and six verified fixture read-backs. Replayed messages and later affirmatives after STOP remained silent. The isolated release evaluator ledger remained empty. The separate PostgreSQL tests in `tests/test_evaluator_agent.py` cover HTTP failures, cooldowns, concurrent admission and refusal to fall back on permanent failures.
+
 ### Inference controls and proposed live validation
 
-Release Compose defaults disable both routes with zero starts. The local review settings contained no provider limit overrides. The running local review evaluator was at migration `0005_frontend_access`, before the inference ledger. Its cumulative usage could not be established from that database. No provider quota endpoint was queried. The current admission and failover checks ran on migrated PostgreSQL with mock transports.
+The proposed live batch was closed without dispatch. Keep both release routes disabled. Any later attempt requires fresh approval, reconciled counters, available quota and verification of provider privacy controls.
 
 - Each route needs a dedicated credential, explicit enablement and a positive cumulative ceiling (up to 100 starts per provider). The global ceiling is 0–200, defaulting to the sum of enabled budgets. Every reservation counts across restarts, including failed or interrupted attempts. A blocked global budget or unavailable accounting stops both routes.
 - Minimum spacing is 16 seconds per provider. A nonvalidated attempt imposes at least 60 seconds from reservation and longer Retry-After deadlines persist. Only eligible quota, timeout, transient or provider-local limits can reach the independently approved secondary route. Permanent failures and invalid output do not trigger fallback. See [release controls](DEPLOYMENT.md).
-- **Proposal only, pending separate approval.** Use the current evaluator on an isolated fixture database with reconciled counters and verified remaining quotas. Allow at most four additional Groq starts and two additional OpenRouter starts, six total, subject to any lower existing caps. Use masked synthetic ambiguous turns across the four languages, one at a time, spaced at least 16 seconds apart. Use the pinned GPT-OSS-20B model, 256 output-token maximum and the existing DeepInfra BF16 restrictions. Keep the secondary disabled until four validated primary starts. Then enable the approved secondary with the primary at its cap to exercise failover without inducing a provider error. Stop on any unexpected response, rate limit, accounting discrepancy, unsafe behavior or unverified read-back. Disable both routes after the run. No retry loop, customer contact, live carrier, official inputs or new tenants. Recheck price and a separately approved spend cap before starting. Request counts alone cannot guarantee a monetary ceiling.
 
 ### Reproduction
 

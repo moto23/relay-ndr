@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Final local release verification
+
+Codex prepared encrypted backups, rehearsed restores, migrated both local databases and exercised the rebuilt review stack. It checked provider metadata using read-only requests and ran a synthetic workflow with networkless HTTP fixtures. The owner declined external inference. Prior provider results remain historical. Tests used simulated speech and simulated carrier effects. Physical device checks, live model behavior and a public release were not verified in this run.
+
 ## Release-default multilingual remediation
 
 Codex grouped opening-stage misses by language and intent using local aggregate diagnostics. It updated shared deterministic interpretation and clarification, wrote independent multilingual regression cases and updated the reviewer summary. Automated checks compared the new test prompts to the supplied turns locally and replayed the pilot with simulated carrier operations and inference off. No provider was called. Human review of language nuance and performance on fresh conversations remains open.

@@ -1,5 +1,20 @@
 # Implementation progress
 
+## Final local release verification
+
+Tested the application at `bd31ccf` on the existing loopback review project. The [hosted implementation run](https://github.com/moto23/relay-ndr/actions/runs/50987402592) passed both jobs. The evidence-only push has its own Actions run. No external inference or real carrier operations were authorized for this check.
+
+| Check | Result |
+| --- | --- |
+| Inventory and backups | Both public schemas were at `0005_frontend_access`. Drained the web and API services for the review project only. Captured two custom-format `pg_dump` archives encrypted for the local Windows account, checked SHA-256 and decrypted each for a single-transaction `pg_restore` on isolated PostgreSQL 17. Both restored snapshots passed upgrades and drift checks. The reviewer schema was checked independently across all 11 tables, including 80 synthetic conversations, 18 ledger entries and two operator replies before session cleanup. |
+| Release build and migration | Built API, evaluator, both migrators and web with `compose.production.yaml` and `compose.review.yaml`. Removed the demo-only route override from this invocation. Both original volumes upgraded to `0008_operator_reply`. Before reopening, compared content fingerprints for the original public tables and reviewer schema. No mismatches. Both APIs reported head and `alembic check` found no drift. Both refreshed one-shot migration jobs exited 0. All five persistent services were healthy. Only the proxy publishes a port at 127.0.0.1:8081. The separate 8080 project was untouched. |
+| Proxy and access | `python deploy/smoke.py review <private-env>` passed before and after restart. Both evaluator routes rejected empty bodies locally. Two independent 20-case sessions had disjoint IDs. Cross-session reads, customer access issuance and wrong-role access failed. A rotated customer token worked and its predecessor remained invalid after restarting both APIs. No reviewer schema, evaluation chats, operations or conversations appeared in the evaluator database. |
+| Regression | `ruff check .`, `ruff format --check .`, Alembic upgrade, downgrade to 0007, upgrade and drift check on disposable PostgreSQL, then `pytest -q -p no:cacheprovider` with PostgreSQL enabled. **209 passed**. Frontend lint, typecheck and production build passed. `node frontend/tests/voice-chat.cjs` passed with simulated speech. `node frontend/tests/reviewer-acceptance.cjs` passed at 1440 and 390 px against the rebuilt stack, including review metrics, pagination, filtering, takeover, chat and resolution. |
+| Evaluation | `python -m evals.replay <v1.1 zip> --offline-evaluator` with Monday 2026-01-05 and Saturday 2026-01-10 anchors returned 300/285 and 253/238 action/exact matches respectively. Saturday blocked 47 Sunday proposals. Adversarial 20/20 under both configurations and synthetic 12/12 controlled. All had zero unguarded writes, post-STOP replies and provider attempts. |
+| Provider isolation | Both release flags were false, both provider ceilings and the overall ceiling were zero, and no provider key was present in the evaluator container. `python -m relay_ndr.services.evaluator_agent` reported zero starts before and after restart. Read-only metadata checks and the [six-response networkless rehearsal](EVALUATION.md#release-verification-at-bd31ccf) are separate from historical live evidence. The owner chose to keep inference off. |
+
+Local release verification passed for the deterministic configuration. Live provider validation, public HTTPS and deployment remain outside this result. No backup, key, customer record or raw conversation is included here.
+
 ## Release-default multilingual remediation
 
 Started from `08a5ed8`. A local replay traced the 43 redirected cases to opening-turn interpretation. The [language and intent breakdown](EVALUATION.md#where-the-43-action-misses-occurred) compares the baseline and revised shared workflow. The reviewer Overview now presents both rows and the separate controlled result.

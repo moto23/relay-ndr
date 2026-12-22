@@ -4,6 +4,10 @@
 
 ## Final release checks
 
+[Local verification at bd31ccf](PROGRESS.md#final-local-release-verification) used the review overlay without the old local demo-route override. Verify both public schemas with Alembic and check `relay_frontend_demo` separately in the reviewer database. Public tables alone can be empty while the reviewer schema holds active conversations. Compare restored records before reopening admission, since normal expiry can remove old sessions.
+
+When upgrading from 0005, the new evaluator meter cannot account for earlier external usage. Keep both inference flags off and all three ceilings at zero. Preserve existing reservations on upgrades from newer revisions. Reconcile historical approvals, the current ledger, provider billing and available quota separately before any new authorization. See the [release evidence](EVALUATION.md#release-verification-at-bd31ccf).
+
 Back up both databases and run the existing migration services through revision `0008_operator_reply` before starting the new APIs. The additive table links a sent operator message to its chat turn and timestamp. Reviewer schemas create this table during startup. Downgrade refuses to discard existing reply attribution. Use a matched pre-upgrade backup for rollback.
 
 The default evaluator has external inference disabled. The [offline replay](EVALUATION.md#final-official-replay-and-cost) measures this configuration with a simulated carrier. Enabling provider-assisted evaluation requires separate authorization and the dedicated gates below. For local acceptance, run the review smoke against a dual-database review instance. Confirm 20 synthetic cases, timed resolutions and rejection of malformed evaluator requests. The 8081 visual reviewer uses demo-only routing. Verify the public certificate, evaluator routing, and physical voice controls during a separately approved release.
