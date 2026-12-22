@@ -442,3 +442,52 @@ async def test_unissued_reservation_is_capped_after_seed_failure(reviewer_app, m
             conn.execute(update(reviewer.sessions).values(expires_at=func.now()))
             assert reviewer.purge_expired(conn) == 1
         await admit(client)
+
+
+@pytest.mark.anyio
+async def test_batched_openings_are_scoped_and_cannot_overwrite_a_session(reviewer_app):
+    from sqlalchemy.exc import IntegrityError
+
+    from relay_ndr.api.frontend import reviewer_service
+    from relay_ndr.domain.chat_copy import say
+    from relay_ndr.persistence.chat import WorkflowDecision
+
+    app = reviewer_app
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client,
+    ):
+        owner = await admit(client)
+        source = reviewer.source_for(session_id(owner))
+        engine = app.state.frontend.service.engine
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            reviewer.seed(reviewer_service(conn), conn, source)
+        with engine.begin() as conn:
+            rows = conn.execute(
+                select(
+                    Conversation.id,
+                    Conversation.policy,
+                    Conversation.reason,
+                    Conversation.opened_at,
+                    WorkflowDecision.at,
+                    WorkflowDecision.language,
+                    WorkflowDecision.subject,
+                    ChatTurn.outbound,
+                    ChatTurn.delivery_id,
+                )
+                .join(WorkflowDecision, WorkflowDecision.chat_id == Conversation.id)
+                .join(ChatTurn, ChatTurn.chat_id == Conversation.id)
+                .where(Conversation.source == source, WorkflowDecision.outcome == "opening")
+            ).all()
+            from uuid import uuid5
+
+            first = [r for r in rows if r.delivery_id == uuid5(r.id, "open")]
+            assert len({r.id for r in first}) == len(first) == 20
+            for row in first:
+                assert row.at == row.opened_at and row.subject == row.reason
+                assert row.outbound == say(row.policy["tone"], row.language) + " " + say(
+                    row.reason, row.language
+                )
+        assert (await client.get(ROOT + "/metrics", headers=owner)).json()["cases"] == 20

@@ -26,7 +26,13 @@ from sqlalchemy import (
 
 from relay_ndr.domain.chat import BrandPolicy
 from relay_ndr.domain.recovery import Evidence, Operation, State, WriteOutcome
-from relay_ndr.persistence.chat import AddressSnapshot, ChatTurn, Contact, Conversation
+from relay_ndr.persistence.chat import (
+    AddressSnapshot,
+    ChatTurn,
+    Contact,
+    Conversation,
+    WorkflowDecision,
+)
 from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import ConversationService
@@ -175,13 +181,13 @@ SAMPLE_BRANDS = ("Moss Shuttle Goods", "Paper Kite Loom", "Fern Dial Studio")
 def seed(service: ConversationService, conn: Connection, source: str) -> None:
     historical = copy(service)
     now = service.clock()
-    for number, (reason, language, scenario, turns) in enumerate(SAMPLE_CASES, 1):
+    events, contacts, chats, decisions, openings = [], [], [], [], []
+    for number, (reason, language, scenario, _) in enumerate(SAMPLE_CASES, 1):
         opened = now - timedelta(minutes=number)
         if scenario in {"reminder", "handoff"}:
             opened -= service.reminder_delay
         if scenario == "handoff":
             opened -= service.handoff_delay
-        historical.clock = lambda at=opened: at
         policy = BrandPolicy(
             brand=SAMPLE_BRANDS[(number - 1) % len(SAMPLE_BRANDS)],
             tone="formal" if number % 3 == 2 else "warm",
@@ -189,8 +195,28 @@ def seed(service: ConversationService, conn: Connection, source: str) -> None:
             actions={"prepaid", "reattempt", "correct_address", "return_to_origin"},
         )
         key = f"demo-{number}"
-        conn.execute(insert(NdrEvent).values(source=source, ndr_id=key, awb=f"SYNTHETIC-{number}"))
-        case_id, _ = historical.start(source, key, uuid4(), reason, language, policy)
+        ref = uuid4()
+        events.append(dict(source=source, ndr_id=key, awb=f"SYNTHETIC-{number}"))
+        contacts.append(dict(source=source, ref=ref, stopped=False))
+        chat, decision, turn = service.opening_rows(
+            source, key, ref, reason, language, policy, stopped=False, opened=opened
+        )
+        chats.append(chat)
+        decisions.append(decision)
+        openings.append(turn)
+    # This source is exclusively reserved for one new visitor. Plain inserts
+    # fail the transaction on any collision. Never reseed existing contacts.
+    for model, rows in (
+        (NdrEvent, events),
+        (Contact, contacts),
+        (Conversation, chats),
+        (WorkflowDecision, decisions),
+        (ChatTurn, openings),
+    ):
+        conn.execute(insert(model).values(rows))
+
+    for chat, (_, _, scenario, turns) in zip(chats, SAMPLE_CASES, strict=True):
+        case_id, opened = chat["id"], chat["opened_at"]
         if scenario in {"handoff", "reminder"}:
             historical.clock = lambda at=opened + service.reminder_delay: at
             historical.tick(case_id)

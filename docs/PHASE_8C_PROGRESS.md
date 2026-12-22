@@ -189,3 +189,18 @@ Four of seven new checks failed against the unchanged runtime. STOP arriving dur
 Whole-turn context agreement preserves a live summary only until its original deadline. Expired duplicate summaries stay hidden. Bare Tamil acknowledgements for payment and return are insufficient. A hesitant address reply retains the details, removes authority and asks what to review. A mixed acknowledgement about the parcel requests explicit payment intent. A temporary 57/60 after restricting prefix matches identified a mixed-script context reply. Bounded full-turn variants restored 58/60 with no control flags. Rows 20 and 37 remain unresolved. No label changes.
 
 Targeted checks passed after repairs, including 7 race and correction cases, 43 carrier and write-back checks, 33 consent checks and 13 multilingual privacy and context checks with overlap. One initial Hindi test marker contained a protected name fragment and never invoked the mock. Verified that local bypass separately and used a different marker to exercise the projection. No live providers. Next step is measured reviewer startup optimization and production-like local smoke, rollback and regression checks.
+
+## Phase 8C.5A · reviewer startup
+
+Following edeb155, instrumented SQLAlchemy before/after cursor execution without statements or parameters in logs. On repeated admissions about 375 SQL executions included 154 inserts. Each visit initialized twenty new contacts one by one. Use the shared opening constructor and five multi-row inserts only for a newly reserved synthetic source. A uniqueness conflict aborts seeding. Actual subsequent chat, reminder, handoff, takeover, suppression, decision history and simulated verification still use the normal services. Existing contacts still open under a row lock on ordinary paths. No cache, shared synthetic identities or higher admission limits.
+
+Local results from python -m evals.admission with one fresh-schema burst per row. Times in milliseconds include rejected requests. CPU is process seconds for the burst. The ten-start case also runs an isolated evaluator fixture. Compare these indicative results on this host only.
+
+| Starts | 201 / 429 in both runs | Before p50 / p95 | After p50 / p95 | CPU before → after | Peak reviewer connections before → after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 / 0 | 1895 / 1895 | 640 / 640 | 0.83 → 0.41 | 1 → 1 |
+| 5 | 5 / 0 | 2937 / 3479 | 1167 / 1264 | 2.56 → 1.36 | 5 → 5 |
+| 10 | 10 / 0 | 5330 / 5671 | 2426 / 2588 | 5.31 → 2.86 | 10 → 11 |
+| 12 | 10 / 2 | 5062 / 5406 | 2610 / 2851 | 5.34 → 3.25 | 12 → 12 |
+
+After batching, 260 SQL executions included 59 inserts. Total p95 at ten fell by 54%. Two over-cap admissions returned 429 with Retry-After of 60 seconds. Saturation of all 15 pool slots gave 429 after 3009 ms, then 201 on release. Stable case IDs survived restart, crossed sessions were denied and expired sessions were purged. The 14 reviewer tests passed plus a new duplicate seed rollback and all-20 opening provenance check. Next step is final full-suite and local Compose acceptance.

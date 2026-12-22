@@ -266,6 +266,56 @@ class ConversationService:
             )
         )
 
+    def opening_rows(
+        self,
+        source: str,
+        ndr_id: str,
+        contact_ref: UUID,
+        reason: str,
+        preferred: Language,
+        policy: BrandPolicy,
+        *,
+        stopped: bool,
+        opened: datetime,
+    ) -> tuple[dict, dict, dict]:
+        """Construct the same initial state for locked contacts and fresh synthetic contacts."""
+        if reason not in REASONS:
+            raise ValueError("Unknown NDR reason")
+        lang = preferred if preferred in policy.languages else policy.languages[0]
+        identity = uuid4()
+        conversation = dict(
+            id=identity,
+            source=source,
+            ndr_id=ndr_id,
+            contact_ref=contact_ref,
+            opened_at=opened,
+            reason=reason,
+            policy=policy.model_dump(mode="json"),
+            language=lang,
+            stage="stopped" if stopped else "open",
+            version=0,
+            draft={},
+            answered=False,
+            reminded=False,
+            deadline=None if stopped else opened + self.reminder_delay,
+        )
+        if stopped:
+            return conversation, {}, {}
+        decision = dict(
+            chat_id=identity,
+            at=opened,
+            origin="automation",
+            language=lang,
+            outcome="opening",
+            subject=reason,
+        )
+        turn = dict(
+            chat_id=identity,
+            delivery_id=uuid5(identity, "open"),
+            outbound=say(policy.tone, lang) + " " + say(reason, lang),
+        )
+        return conversation, decision, turn
+
     def start(
         self,
         source: str,
@@ -277,9 +327,6 @@ class ConversationService:
         *,
         evaluation: bool = False,
     ) -> tuple[UUID, list[str]]:
-        if reason not in REASONS:
-            raise ValueError("Unknown NDR reason")
-        lang = preferred if preferred in policy.languages else policy.languages[0]
         with Session(self.engine) as db, db.begin():
             db.execute(
                 insert(Contact)
@@ -287,25 +334,20 @@ class ConversationService:
                 .on_conflict_do_nothing()
             )
             contact = db.get_one(Contact, (source, contact_ref), with_for_update=True)
-            identity = uuid4()
+            chat, decision, turn = self.opening_rows(
+                source,
+                ndr_id,
+                contact_ref,
+                reason,
+                preferred,
+                policy,
+                stopped=contact.stopped,
+                opened=self.clock(),
+            )
+            identity = chat["id"]
             created = db.scalar(
                 insert(Conversation)
-                .values(
-                    id=identity,
-                    source=source,
-                    ndr_id=ndr_id,
-                    contact_ref=contact_ref,
-                    opened_at=self.clock(),
-                    reason=reason,
-                    policy=policy.model_dump(mode="json"),
-                    language=lang,
-                    stage="stopped" if contact.stopped else "open",
-                    version=0,
-                    draft={},
-                    answered=False,
-                    reminded=False,
-                    deadline=None if contact.stopped else self.clock() + self.reminder_delay,
-                )
+                .values(**chat)
                 .on_conflict_do_nothing()
                 .returning(Conversation.id)
             )
@@ -326,21 +368,9 @@ class ConversationService:
                 db.add(EvaluationChat(chat_id=identity))
             if contact.stopped:
                 return identity, []
-            opening = say(policy.tone, lang) + " " + say(reason, lang)
-            db.add(
-                WorkflowDecision(
-                    chat_id=identity,
-                    at=self.clock(),
-                    origin="automation",
-                    language=lang,
-                    outcome="opening",
-                    subject=reason,
-                )
-            )
-            db.add(
-                ChatTurn(chat_id=identity, delivery_id=uuid5(identity, "open"), outbound=opening)
-            )
-            return identity, [opening]
+            db.add(WorkflowDecision(**decision))
+            db.add(ChatTurn(**turn))
+            return identity, [turn["outbound"]]
 
     @staticmethod
     def _locked(db: Session, chat_id: UUID) -> tuple[Conversation, Contact]:
