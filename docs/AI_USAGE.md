@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Hosted reliability verification
+
+With separate owner approvals, Codex checked the deployed revision, built from the verified archive, tested the encrypted backups in isolation and deployed `4d5f790`. [Hosted checks](PROGRESS.md#hosted-reliability-release) used synthetic fixtures and evaluator route validation. Independent human walkthrough and native Tamil review remain open.
+
 ## Reliability review after 6ba452e
 
 Codex used the supplied Claude audit to select reproductions, checked the client brief, kickoff, cached carrier instructions and prior duplicate-key evidence, then implemented bounded recovery, review and language changes. All new carrier faults used HTTP fixtures. Human review of transcripts and native Tamil validation remain open. The audit score is an estimate and was excluded from verification.

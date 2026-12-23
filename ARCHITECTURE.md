@@ -14,7 +14,7 @@ The [Infobip adapter](relay_ndr/integrations/voice.py) uses fixed synthetic text
 
 ## One host, two application boundaries
 
-The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS. The repository does not establish host-level rate settings. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.
+The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS. The [cutover inspection](docs/DEPLOYMENT.md#phase-8a-production-review) confirmed distinct per-IP limits in the host configuration. The repository does not provision those limits. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.
 
 ```mermaid
 flowchart TD

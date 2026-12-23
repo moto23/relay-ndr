@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-The last hosted receipt covers `b88228a`. The local reliability review requires separate owner approvals for a protected rollout and subsequent fast-forward publication. See the [hosted release receipt](PROGRESS.md#final-hosted-release), [evaluation](EVALUATION.md#local-release-candidate) and [rollback instructions](DEPLOYMENT.md#final-hosted-release). Engineering is frozen for submission.
+Mumbai runs the approved `4d5f790` release. See the [hosted release receipt](PROGRESS.md#hosted-reliability-release), [evaluation](EVALUATION.md#reliability-regression) and [rollback instructions](DEPLOYMENT.md#hosted-reliability-release). Engineering is frozen for submission.
 
 Prepare the owner walkthrough using the synthetic reviewer. Both private voice attempts have been used. Keep inference and real calling off. Organizer clarification on STOP and Sunday remains open. Maintain availability through 31 January 2027 and review hosting continuation on 2 February. Earlier planning entries below preserve their original scope.
 

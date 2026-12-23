@@ -1,5 +1,21 @@
 # Implementation progress
 
+## Hosted reliability release
+
+23 December 2026 IST. The approved Mumbai cutover from `b88228a` to [`4d5f790`](https://github.com/moto23/relay-ndr/commit/4d5f79065a9096224a5a0da7a459b63a4d162102) reached HTTPS readiness in 39.0 seconds including the backup and restore checks. No unexpired reviewer sessions or evaluator activity in the preceding hour were observed at preflight. Both active-work checks cleared before switching. The publication receipt changes documentation only.
+
+| Evidence | Verified result |
+| --- | --- |
+| Allowlisted archive | 124 files. SHA-256 `1976e4f3fbe5b84b73fee23760c3c71ac52a9e7a4a426d0d54f93b76c1d47968` |
+| Running manifest | Both API containers matched all 54 Python, migration, Alembic and lock files. Sorted SHA-256 listing digest `9be2abe6c9d0eb0225d9d525370ff1bf5a9dd5492c6a3542788462187856bcf2` |
+| API and migration image | `sha256:d131780d1eac2e8bb1ba1e24d97df42a3b29a9f839cd4bbdb4f156f934c54cc2`. Both migrations exited zero and schema drift checks were clean. |
+| Web image | `sha256:cbd81981bfc44e9c68f2a0d4e6cdde6d4135e0481e43d11e589f2fcef113c9a2`. All eight assets matched over public HTTPS, including the labelled holdout progression. |
+| Backup and rollback | Fresh encrypted pair `20261223T125847Z` transferred off-host and restored into isolated PostgreSQL. All 36 table counts and both `0009_workflow_decision` revisions matched. Original volumes, previous release directory and five `pre-4d5f790` image tags verified. No rollback needed. |
+| Hosted acceptance | Four languages, reviewer isolation, evaluator validation and rejection routing, duplicate and conflicting turns, silent STOP and three simulated voice reminders passed. Address and prepaid fixtures moved the rescue count from 2 to 4. A thank-you left verification intact. A dispute allowed takeover and an operator reply with manual actions blocked. An indirect opt-out then suppressed replies. |
+| Availability | Five services healthy. TLS 1.3 with trusted certificate expiring 22 March 2027, readiness returned ready, monitor succeeded and three timers were active. |
+
+The [local suite](#local-reliability-verification) and [replay evidence](EVALUATION.md#reliability-regression) apply to this application. Hosted acceptance used synthetic reviewer cases and evaluator rejection paths only. No carrier mutation, external inference, real call or entry submission. See the [rollback procedure](DEPLOYMENT.md#hosted-reliability-release) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain).
+
 ## Local reliability verification
 
 23 December 2026 IST. Baseline GitHub revision `6ba452e`, previous hosted application `b88228a`. The client brief, kickoff, cached sandbox instructions and prior same-key POST probe informed this change. No dataset, provider, dependency, migration, API shape or deployment configuration changed.
@@ -14,11 +30,11 @@
 | Conditional findings | Exhausting 30 permits prevented another request and yielded evaluator 503. Opening replayed only on unanswered cases. A maintenance loop records one reminder and later hands off. There is no external reminder delivery or carrier poller on hosted review. No evaluator data crosses into the reviewer console. |
 | Frontend | `npm run lint`, `npm run typecheck` and `npm run build` passed. Vite needed local filesystem access outside the restricted shell. Loopback reviewer acceptance, simulated voice and continuity passed at 1440 and 390 px. `deploy/review_probe.py` passed route gates, isolation, four languages, duplicate/conflict handling, takeover and STOP. |
 
-All current checks used local fixtures and disabled inference. No live carrier mutation, telephone call, paid service or competition submission. Hosted cutover and GitHub synchronization require separate approval.
+All current checks used local fixtures and disabled inference. No live carrier mutation, telephone call, paid service or competition submission. The owner subsequently approved the protected cutover and conditional GitHub publication.
 
 ## Final hosted release
 
-23 December 2026 IST. Mumbai now runs application commit `b88228a8c1f887a056518b93b807be334075b5c1`. The application commit is based on `641cf1a` and preserves both manual README updates. The backend and tests match the 677-test local candidate. The reviewed dashboard update adds the separate **7/48 first exposure → 18/48 safety regression → 34/48 release regression**. Its official Monday metrics are unchanged.
+23 December 2026 IST. This earlier cutover installed application commit `b88228a8c1f887a056518b93b807be334075b5c1`. The application commit is based on `641cf1a` and preserves both manual README updates. The backend and tests match the 677-test local candidate. The reviewed dashboard update adds the separate **7/48 first exposure → 18/48 safety regression → 34/48 release regression**. Its official Monday metrics are unchanged.
 
 | Release check | Verified result |
 | --- | --- |

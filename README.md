@@ -469,7 +469,7 @@ Total operating cost per rescued shipment remains unknown. It requires hosting, 
 
 ### Deployed on Akamai Cloud (Linode), Mumbai, India
 
-The [live reviewer](https://relay-ndr.172-105-40-196.sslip.io/) serves application revision [`b88228a`](https://github.com/moto23/relay-ndr/commit/b88228a8c1f887a056518b93b807be334075b5c1). Hosted acceptance verified the dashboard, multilingual recovery, silent STOP, isolation and evaluator routing. See the [release receipt](docs/PROGRESS.md#final-hosted-release) for image identities and backup verification.
+The [live reviewer](https://relay-ndr.172-105-40-196.sslip.io/) serves application revision [`4d5f790`](https://github.com/moto23/relay-ndr/commit/4d5f79065a9096224a5a0da7a459b63a4d162102). Hosted acceptance verified the dashboard, multilingual recovery, disputed changes, reply-only takeover, silent STOP, isolation and evaluator routing. See the [release receipt](docs/PROGRESS.md#hosted-reliability-release) for image identities and backup verification.
 
 The frontend, backend APIs and PostgreSQL databases run together on a single virtual private server.
 

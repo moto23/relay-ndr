@@ -2,6 +2,8 @@
 
 ## Reliability regression
 
+[Hosted acceptance of 4d5f790](PROGRESS.md#hosted-reliability-release) verified synthetic recovery and dispute handling. HTTP 500 fault injection and all scored replays were local.
+
 The original 7/48 is the only first exposure for the non-blind holdout. The safety and context passes reached 18/48 and 34/48. The latest frozen replay again matched 34/48 for both action and exact, or 28/38 excluding flagged cases. It matched 23/35 full operation sequences. The same two alternatives and twelve safe incomplete conversations remain. Observed critical conversational violations, unauthorized effects and post-STOP replies were zero. Clarification prompts remained 23/94, with 12 desk referrals including nine apparent false referrals. Tamil quality remains provisional. The new focused examples demonstrate specific robustness improvements without increasing the holdout score.
 
 In the 20 concurrent STOP trials, 19 sent only opt-out. One scheduled the confirmed slot before suppression was committed. The fixture read the contact flag as false at booking dispatch and true at opt-out dispatch. This is the ordering allowed by SY-11. All 20 verified opt-out, retained suppression and returned no customer message from the racing turns. This sample does not close the check-to-send race. SY-02 still recovered both operations but returned 503 during reconciliation. SY-09 crossed midnight and did not test the intended Sunday case. SY-06 and SY-07 retained their accepted alternatives.
