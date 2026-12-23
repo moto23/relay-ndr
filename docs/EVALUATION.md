@@ -2,7 +2,7 @@
 
 ## Reading the release results
 
-The last [hosted CI run for 5a2f3d0](https://github.com/moto23/relay-ndr/actions/runs/51245805138) passed 538 PostgreSQL tests, including 50 voice tests. See [progress](PROGRESS.md) for the local candidate. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
+The Phase 9A.4 suite contains 651 PostgreSQL-enabled tests, including 50 voice tests. See [release evidence](PROGRESS.md#phase-9a4-hosted-acceptance) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) for the backend and frontend checks. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
 
 The two live trial attempts tested provider delivery separately from scheduler behavior. One expired and one produced nine connected seconds with human confirmation. This sample cannot establish a delivery rate or recovery impact. Automated tests cover both observed report shapes, mismatched identities, timeouts, expiry, consent, concurrency, suppression, restart and fallback. Answering a call contributes zero verified shipment recoveries.
 

@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 9A.4 · hosted verification
+
+Codex checked the [deployed release](PROGRESS.md#phase-9a4-hosted-acceptance) with synthetic reviewer sessions, automated browser interactions and an isolated evaluator fixture. Browser speech used simulated events. No model request, telephone call or live carrier operation was part of this release check. The earlier human playback confirmation applies only to the private Infobip trial.
+
 ## Phase 9A.4 · local conversation audit
 
 Codex treated the supplied Claude findings as hypotheses, wrote synthetic regression cases before changing the implementation and compared both HTTP paths using disposable PostgreSQL. The challenge was authored during this audit and informed the fixes. It cannot establish independent hidden-test accuracy. Speech browser checks use synthetic events. No external inference, telephone call, hosted service change or live carrier write was used.

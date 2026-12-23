@@ -6,8 +6,8 @@ RelayNDR helps Dellivery resolve failed deliveries before return. The [discovery
 
 | User | Journey | Acceptance |
 | --- | --- | --- |
-| Customer | Receive outreach in a supported language, propose a slot or address correction, or request prepaid. Review the proposed change and confirm. | The workflow validates required fields, applies brand rules, and confirms the outcome after TMS verification. The TMS sends a payment link for prepaid. |
-| Customer | Stop contact, decline delivery, use abusive language, or leave the conversation unanswered. | STOP suppresses outbound messaging and records opt-out. Persistent refusal follows RTO policy. Abuse closes politely. Unanswered outreach gets one reminder before desk handoff. |
+| Customer | Receive outreach in a supported language, propose a slot or address correction, or request prepaid. Review the proposed change and confirm. | The workflow validates required fields, applies brand rules, and confirms the outcome after TMS verification. The TMS issues the prepaid payment link. Verification of that request does not establish payment. |
+| Customer | Stop contact, decline delivery, use abusive language, or leave the conversation unanswered. | STOP immediately suppresses outbound messaging. Carrier opt-out stays pending until verified. Persistent refusal follows RTO policy. Abuse closes politely. Unanswered outreach gets one reminder before desk handoff. |
 | Desk agent | Filter shipments, inspect conversations and the timeline, and take over. | Automation yields ownership without sending duplicate replies or performing competing write-backs. |
 | Courier | Prepare the next delivery run. | The courier sees the verified TMS change after customer confirmation. |
 | Operations lead | Review contact, resolution, rescue and time-to-resolve metrics. | Metrics follow agreed cohort and event definitions and can be reconciled to shipment timelines. |

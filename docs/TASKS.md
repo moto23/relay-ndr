@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Engineering and hosted verification are complete through [Phase 8C.5B](PHASE_8C_PROGRESS.md). Phase 9A covers repository documentation and CI only. Keep the deployed stack unchanged. Remaining review items include the owner walkthrough, organizer clarification on STOP and Sunday, and availability through 31 January 2027. Review hosting continuation on 2 February. No automatic deletion. Earlier planning entries below preserve their original scope.
+[Phase 9A.4](PROGRESS.md#phase-9a4-hosted-acceptance) is deployed. Prepare the owner walkthrough using the synthetic reviewer. Both private voice attempts have been used. Keep inference and real calling off. Organizer clarification on STOP and Sunday remains open. Maintain availability through 31 January 2027 and review hosting continuation on 2 February. No automatic deletion. Earlier planning entries below preserve their original scope.
 
 ## Phase 8B acceptance boundary
 

@@ -1,8 +1,27 @@
 # Implementation progress
 
+## Phase 9A.4 hosted acceptance
+
+23 December 2026 IST. Started from published `5a2f3d0` with owner approval. Both APIs and migration jobs now use [`ee0b422`](https://github.com/moto23/relay-ndr/commit/ee0b42295f91743db6c2b66e109b43f46d67e186), which contains implementation `6673eb1` and the local verification notes. The publication update changes documentation only. The [main workflow](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) tests backend and frontend separately and has no deployment step.
+
+### Production receipt
+
+- Pinned SSH and the previous release matched. No active reviewer sessions, recent evaluator work or unresolved writes were observed before the drain. Seven backend files changed in the 108-file archive. Archive SHA-256 `2ab6230cc2bb3c9bae69001076ce98d81fd95894b7eace7012fa95985d035d43`. Both running Python manifests matched `e190e843ebdb5fa355b9e7a7b85d4777f21eef1c976622177bab2e65425845a5`.
+- Backend image SHA-256 `5f0af0b313faa916e9ac80dc91474235040ae9e5b25b35efb7b0bf445013f26c`. Web remained `b9565161f2eef1e8daa7c29cf036e58a4e9a0a5bdbb4021ff376ffedb4a20d32`. The [rollback procedure](DEPLOYMENT.md) retains the previous backend, migration and web images. No changes to volumes, firewall, proxy, credentials, provider budgets or scheduled jobs.
+- Encrypted pair `20261223T052204Z` transferred off-server via `deploy/pull-backups.ps1`. Isolated PostgreSQL restores with `deploy/verify_backup.py` matched both `0009_workflow_decision` revisions and all 24 reviewer and 12 evaluator table counts. Counts matched again across cutover. Both migrators exited successfully and both `alembic check` runs found no drift. Drain to HTTPS readiness took 18.70 s.
+
+### Acceptance observations
+
+- `python deploy/review_probe.py <origin> --load` admitted two disjoint 20-shipment sessions in 287 and 226 ms. Across 20 reads per route with up to four concurrent requests, metrics p50/p95 were 43.3/93.8 ms and cases 48.2/94.4 ms. All 40 succeeded. Isolation, four languages, conflicting and repeated delivery IDs, takeover, silent STOP and simulated reminders on 4, 9 and 13 passed.
+- Ran `reviewer-acceptance.cjs`, `voice-chat.cjs` and `continuity.cjs` against HTTPS with additional in-memory title, history navigation, reload and wheel assertions. Chromium at 1440 and 390 px covered entry, combined filters, pagination, empty results, workspace, chat, pending proposal, restart, history and logout. Speech events and denial were browser fixtures.
+- Additional synthetic turns verified prepaid, a clean bundled address with a revised landmark, a corrected delivery slot and a confirmed return. The first three raised rescues from two to five. Return and opt-out affected resolutions only. Sunday, conditional payment consent, conflicting requests, withdrawn consent, off-topic instructions and wrong-recipient reports produced no shipment changes. Direct STOP silenced replies, including a later affirmative. A quoted request and negation stayed open. Abuse closed the chat and direct requests reached the desk.
+- The initial probe incorrectly reused address expectations across distinct drafts. Shipment 7 requires a replacement line before its remaining fields. With those supplied, unsupported PIN 411002 returned to PIN collection. A landmark-only change on a fresh case retained its existing line and PIN. Temporary failure 411003 handed off. The evaluator's disabled frontend correctly returned 503 for identity and metrics, with reviewer discovery false. Corrected probe assumptions required no application changes.
+- Both public evaluator POST routes rejected malformed bodies with 422. An unknown message session returned 404. The reviewer API hid both routes. In the identical image with networking isolated from the host and carrier, disposable PostgreSQL and the existing HTTP fixtures verified concurrent reopening, reminder preservation, takeover, lost acknowledgement, 409 escalation, repeated silent STOP with 503, restart and verified read-back through both worker and request paths. One prepaid operation and one opt-out per fixture. No live carrier request, telephone call or external inference was used.
+- All five services were healthy. Both API restart counters and database deadlock counts were zero. No unexpected API errors surfaced. The monitor succeeded and monitoring, backup and renewal timers were active. Certificate expiry 22 March 2027. One sample showed 69 GiB free disk and 3,031 MiB available RAM. Reviewer and evaluator API CPU was 0.17% and 0.15%, memory 70.49 and 66.89 MiB respectively. Peak capacity remains unmeasured.
+
 ## Phase 9A.4 · verified locally · 23 December 2026 IST
 
-Base and last published release `5a2f3d0`. Local implementation `6673eb1`. No production connection, push, deployment or submission. The two Infobip attempts remain spent. No frontend, schema, dependency, deployment, voice or official evaluation files changed.
+At the local checkpoint, base `5a2f3d0` and implementation `6673eb1` had been checked without a production connection, push, deployment or submission. The two Infobip attempts remain spent. No frontend, schema, dependency, deployment, voice or official evaluation files changed.
 
 ### Reproduction and changes
 
@@ -28,7 +47,7 @@ Ran `ruff check --no-cache .`, `ruff format --check --no-cache .`, frontend `npm
 
 ### Release decision
 
-Wait for separate deployment and GitHub approval. Verify remote and VPS identity, drain both APIs, check pending operations, restore a fresh encrypted backup pair in isolation and retain the current images. Replace the backend pair and matching migration jobs only. Verify both schema revisions, HTTPS, isolation, replay and suppression with fixtures. Roll back to the retained 9A.3B backend and release directory if acceptance fails. Preserve both volumes and reconcile writes created after the backup. Rolling back reintroduces the earlier opt-out recovery gap. Keep unresolved records under review. No downgrade or restoration over production is needed.
+The local gate required separate approval for deployment and publication. The [hosted receipt](#phase-9a4-hosted-acceptance) records the subsequent rollout. Rolling back reintroduces the earlier opt-out recovery gap. Preserve unresolved records for review.
 
 ## Phase 9A.3B · hosted release · 23 December 2026 IST
 

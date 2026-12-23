@@ -1,6 +1,12 @@
 # Single-host release runbook
 
-## Phase 9A.3B · production release
+## Phase 9A.4 · production release
+
+Both APIs and migration jobs use `ee0b422` on the existing Mumbai host. See the [release receipt](PROGRESS.md#phase-9a4-hosted-acceptance) for digests and the restore drill. The web image, two PostgreSQL volumes, isolated networks and schema `0009_workflow_decision` remain unchanged. Keep the calling and inference gates off. The private voice restrictions below still apply.
+
+**Compatible rollback.** Check active work, drain web and both APIs, and preserve new records. Compare the four `pre-9a4` backend tags with the [9A.3B receipt](PROGRESS.md#phase-9a3b--hosted-release--23-december-2026-ist) (image prefix `dd1c30d2db30`). Confirm both schemas are 0009. Restore those four latest tags and atomically switch `/srv/relay/current` to `/srv/relay/8740809cb6a72045c817bdc2728b76872a121fb4`. Use the existing wrapper with `up -d --no-deps --no-build --pull never --force-recreate migrate evaluator-migrate`. Require both exit codes zero, then run the same command for `api evaluator-api` with `--wait`. Check digests and schema drift, start the unchanged web container and verify HTTPS, isolation and monitoring. Reopen evaluator bindings as needed. Review unresolved opt-outs manually on the older backend. Never downgrade or restore over live volumes for this switch.
+
+## Phase 9A.3B · previous production release
 
 The [release receipt](PROGRESS.md) identifies the application snapshot and images. Both APIs and migration services use the same verified backend. The frontend image, Compose files, volumes and schema 0009 are unchanged. The build snapshot is a Git tree created before publishing documentation. Only allowlisted paths enter the archive.
 
@@ -137,7 +143,7 @@ Use the existing 4 GB VPS only. At the supplied [plan price](https://www.akamai.
 
 When upgrading from 0005, the new evaluator meter cannot account for earlier external usage. Keep both inference flags off and all three ceilings at zero. Preserve existing reservations on upgrades from newer revisions. Reconcile historical approvals, the current ledger, provider billing and available quota separately before any new authorization. See the [release evidence](EVALUATION.md#release-verification-at-bd31ccf).
 
-Back up both databases and run the existing migration services through revision `0008_operator_reply` before starting the new APIs. The additive table links a sent operator message to its chat turn and timestamp. Reviewer schemas create this table during startup. Downgrade refuses to discard existing reply attribution. Use a matched pre-upgrade backup for rollback.
+Back up both databases and run both migration services to head (`0009_workflow_decision`) before starting the APIs. For historical upgrades through `0008_operator_reply`, the additive table links a sent operator message to its chat turn and timestamp. Reviewer schemas create this table during startup. Downgrade refuses to discard existing reply attribution. For incompatible revisions, follow the isolated recovery procedure and reconcile subsequent writes.
 
 The default evaluator has external inference disabled. The [offline replay](EVALUATION.md#final-official-replay-and-cost) measures this configuration with a simulated carrier. Enabling provider-assisted evaluation requires separate authorization and the dedicated gates below. For local acceptance, run the review smoke against a dual-database review instance. Confirm 20 synthetic cases, timed resolutions and rejection of malformed evaluator requests. The 8081 visual reviewer uses demo-only routing. Verify the public certificate, evaluator routing, and physical voice controls during a separately approved release.
 

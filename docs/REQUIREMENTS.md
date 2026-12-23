@@ -2,19 +2,19 @@
 
 ## How to read this matrix
 
-The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements to implementation and evidence. The points table uses the owner's scoring brief. No point award is inferred. Phase entries describe their own checkpoints. The [progress tracker](PROGRESS.md) distinguishes the local candidate from the last hosted release.
+The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements to implementation and evidence. The points table uses the owner's scoring brief. No point award is inferred. Phase entries describe their own checkpoints. The [progress tracker](PROGRESS.md) separates hosted observations from local regression evidence.
 
 ## Non-functional requirements
 
-The [hosted checks](PHASE_8C_PROGRESS.md#hosted-checks) and [local release drill](PHASE_8C_PROGRESS.md#local-release-drill-and-remaining-gates) cover different workloads. Measurements below describe those runs. No latency or uptime guarantee was established.
+The [hosted checks](PROGRESS.md#phase-9a4-hosted-acceptance) and [local release drill](PHASE_8C_PROGRESS.md#local-release-drill-and-remaining-gates) cover different workloads. Measurements below describe those runs. No latency or uptime guarantee was established.
 
 | Requirement | Existing evidence |
 | --- | --- |
-| Responsive console | Hosted p95 was 52.1 ms for metrics and 55.6 ms for cases across 20 reads each, with no unexpected HTTP errors. |
+| Responsive console | Hosted p95 was 93.8 ms for metrics and 94.4 ms for cases across 20 reads each, with no unexpected HTTP errors. |
 | Bounded admission | Of 12 [local concurrent starts](PHASE_8C_PROGRESS.md#phase-8c5a--reviewer-startup), ten succeeded and two returned 429 with a 60-second retry delay. |
 | Isolation and privacy | Hosted sessions had disjoint cases. Cross-session access failed and the evaluator rejected reviewer creation. See [security controls](../ARCHITECTURE.md#security-risks-and-mitigations). |
 | Write integrity | The [Monday replay](EVALUATION.md#final-official-replay-and-cost) recorded 209 confirmation checks and 15 suppression checks with zero unguarded writes or post-STOP replies. |
-| Recovery | A pending proposal survived a local restart. Both encrypted [backup pairs](PHASE_8C_PROGRESS.md#deployment-receipt) restored off-server with all 36 table counts matching. |
+| Recovery | A pending proposal survived a local restart. The encrypted [release backups](PROGRESS.md#phase-9a4-hosted-acceptance) restored off-server with all 36 table counts matching. |
 | Operational visibility | All five hosted services passed health checks. [Monitoring](DEPLOYMENT.md#operating-the-host) runs on the same host and cannot independently report its loss. |
 
 ## Phase 8C.5B
@@ -49,10 +49,10 @@ The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday bou
 
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
-| Phase 7C visual experience | Initial design approved at `66aa02a`. Phase 9A.3B retained the Phase 9A.2 web image. | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. [Phase 8A hosted desktop and mobile checks](PROGRESS.md#phase-8a-hosted-verification) passed. |
-| Release CI | Last published release `5a2f3d0` | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Both jobs passed, including 538 PostgreSQL-enabled backend tests and the frontend build. [Release CI](https://github.com/moto23/relay-ndr/actions/runs/51245805138). Phase 9A.4 is local. |
+| Phase 7C visual experience | Initial design approved at `66aa02a`. Phase 9A.4 retained the Phase 9A.2 web image. | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. [Phase 8A hosted desktop and mobile checks](PROGRESS.md#phase-8a-hosted-verification) passed. |
+| Release CI | [Main workflow](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) | Backend runs Ruff, PostgreSQL 17 migrations, drift checks and 651 tests. Frontend runs npm ci, lint, typecheck and build. | [Phase 9A.4](PROGRESS.md#phase-9a4-hosted-acceptance) uses the same application files as the tested candidate. |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
-| Single-host deployment | [Hosted review verified](https://relay-ndr.172-105-40-196.sslip.io/) | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separately networked evaluator | [Hosted verification](PHASE_8C_PROGRESS.md) covered HTTPS, two 0009 databases, isolated evaluator fixtures, bounded reads and pre/post encrypted restores. [Earlier local checks](PROGRESS.md#final-local-release-verification) covered token rotation and restart. |
+| Single-host deployment | [Hosted review verified](https://relay-ndr.172-105-40-196.sslip.io/) | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separately networked evaluator | [Hosted verification](PROGRESS.md#phase-9a4-hosted-acceptance) covered HTTPS, two 0009 databases, isolated evaluator fixtures, bounded reads and a pre-release restore of both encrypted backups. [Earlier local checks](PROGRESS.md#final-local-release-verification) covered token rotation and restart. |
 | M1 discovery | Two A4 pages in the [documented print check](PROGRESS.md) | [Discovery](discovery.md) covers users, process, metrics, scope and risks | Brief, kickoff and aggregate pilot records reviewed. Page count depends on print settings. Current sandbox binding evidence appears under M2. |
 | M2 TMS integration | Sandbox bound and smoke-tested | Phase 2 read transport and ingestion. Phase 3 durable idempotency keys, bounded retries for proven non-application, and read-back after ambiguous writes. Official v1 pagination and five write routes. | Full 2,000-event sandbox ingestion across open and closed feeds, duplicate-key reschedule, five verified operations and controlled faults in [progress](PROGRESS.md). |
 | M3 controlled chat | Implemented and tested | Durable multilingual turns, local structured proposals, masked interpretation of ambiguous turns, state and policy validation, confirmation, one reminder, refusal, abuse and outage clarification | PostgreSQL regressions and official offline replay. [Bounded live evaluation](EVALUATION.md) includes three Groq-assisted workflows and two separate OpenRouter probes. [Networkless rehearsal](EVALUATION.md#networkless-workflow-rehearsal) validated the four-primary, two-secondary path. Live failover quality remains open. |
@@ -65,7 +65,7 @@ The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday bou
 | G2 brand policy | Configurable at deployment | Exact TMS brand selects tone, allowed actions and ordered languages for each new snapshot. Unmatched brands keep the pilot default. | Synthetic formal Hindi and warm Tamil policies exercised through automation and evaluator, including denial, confirmation and restart. Client matrix pending. |
 | Multilingual voice assistance | Implemented in customer chat | Consent-based browser dictation, editable drafts, manual send, optional local reply playback and typed fallback. Chat-based language default with an English, Hindi, Hinglish or Tamil override. Playback follows the reply. | [Desktop and mobile browser regression](PROGRESS.md) with synthetic speech events. Device and language quality review pending. |
 | Bonus | Partial | Pincode serviceability, Hindi/Tamil scripts and a private outbound reminder prototype. | [One audible Infobip trial reminder](PROGRESS.md). Hosted reviewer calls are simulations. No claim of live public calling or bonus points. |
-| Evaluator HTTP contract | Prior sandbox evidence, 8C.5B rejection checks and isolated success envelopes | Both endpoints use the shared conversation service and synchronous ledger verification. Demo disables both routes. Per-session tenant resolver and shipment writer. | Exact success envelopes over HTTP, lost-response read-back, idempotent replay, conflict and demo gating. |
+| Evaluator HTTP contract | Prior sandbox evidence, 9A.4 public rejection checks and isolated success envelopes | Both endpoints use the shared conversation service and synchronous ledger verification. Demo disables both routes. Per-session tenant resolver and shipment writer. | Stored opening replay, lost-response read-back, conflict and demo gating. Pending opt-out returned 503 until reconciliation. |
 
 ## Official scoring rubric and acceptance evidence
 

@@ -81,7 +81,7 @@ Each reviewer receives an isolated workspace containing 20 synthetic shipments a
 
 In a fresh session, completing this recovery increases the rescued count from two to three out of twenty.
 
-**Try another scenario:** Open Shipment 06 to inspect a completed Hindi conversation and its verification history.
+**Try another scenario:** Open Shipment 06 to inspect a completed Hindi conversation and its verification history. In shipments 4, 9 and 13, look for a simulated voice reminder in the timeline.
 
 > [!NOTE]
 > The public reviewer uses synthetic shipments and simulated carrier operations. Sessions expire after 45 minutes. Reloading the same URL in the same browser restores an active review. Sign out on shared devices. Use fictional customer details only.
@@ -356,7 +356,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | 651 local · 538 last hosted | Engineering correctness and reliability |
+| Backend regression tests | [651](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 
@@ -377,6 +377,8 @@ The offline evaluator uses a controlled carrier, fixed India-time reference date
 | Adversarial | 20/20 | 20/20 |
 
 Both official replays recorded zero unguarded writes and zero post-STOP replies.
+
+The [Phase 9A.4 conversation audit](docs/EVALUATION.md#phase-9a4-local-http-challenge) improved from 9/24 to 24/24 on each HTTP path. These regression cases cover direct requests to stop contact, human handoff, contextual consent and address correction.
 
 ### Understanding the differences
 
@@ -484,17 +486,17 @@ flowchart TD
 
 ### Hosted performance
 
-The figures below describe the bounded 22 December 2026 run. The [23 December release receipt](docs/PROGRESS.md) records the subsequent hosted checks for `5a2f3d0`.
+The [Phase 9A.4 release](docs/PROGRESS.md#phase-9a4-hosted-acceptance) was checked on 23 December 2026. The HTTPS probe opened two reviewer sessions and measured 20 reads per endpoint.
 
 | Measurement | Observed result |
 |---|---:|
-| Reviewer initialization | 221–338 ms |
-| Metrics API p95 | 52.1 ms |
-| Cases API p95 | 55.6 ms |
+| Reviewer initialization | 226–287 ms |
+| Metrics API p95 | 93.8 ms |
+| Cases API p95 | 94.4 ms |
 | Authenticated reads | 40/40 successful |
 | Unexpected HTTP errors | 0 |
 | Database deadlocks | 0 |
-| Drain to HTTPS readiness | 31.42 seconds |
+| Drain to HTTPS readiness | 18.70 seconds |
 | Restored database table counts | 36/36 matched |
 
 These observations represent a small acceptance workload. Maximum traffic capacity and long-term availability remain unmeasured.
@@ -726,7 +728,7 @@ A verified carrier update establishes that the requested operation was recorded.
 | [AI usage](docs/AI_USAGE.md) | AI-assisted development and runtime inference |
 | [Reviewer guide](docs/FRONTEND_HANDOFF.md) | Console, customer chat and reviewer workflows |
 | [Deployment](docs/DEPLOYMENT.md) | Hosting, configuration, backups and rollback |
-| [Release verification](docs/PHASE_8C_PROGRESS.md) | Final engineering and hosted acceptance evidence |
+| [Release verification](docs/PROGRESS.md#phase-9a4-hosted-acceptance) | Hosted acceptance and [Phase 8C engineering evidence](docs/PHASE_8C_PROGRESS.md) |
 | [Development history](docs/PROGRESS.md) | Implementation milestones and investigations |
 
 ### External references
@@ -746,7 +748,7 @@ A verified carrier update establishes that the requested operation was recorded.
 - An evaluator conversation may need reopening after an API restart.
 - Reviewer pincode serviceability uses documented synthetic fixtures.
 - Browser voice assistance depends on browser and device support. Speech recognition may use the browser provider's services.
-- Reviewers can inspect simulated voice reminders in the timelines of shipments 4, 9 and 13. A verified recipient heard one [private Infobip trial reminder](docs/PROGRESS.md). The public application cannot call customers.
+- A verified recipient heard one [private Infobip trial reminder](docs/PROGRESS.md) in two attempts. Integrated dispatch used fixtures. The public application cannot call customers.
 - The single-host deployment remains dependent on host and DNS availability.
 
 ---
