@@ -1876,3 +1876,358 @@ def test_synthetic_classifier_cannot_approve_payment(scenario, model):
     assert not s.ops()
     s.send("if the fee is waived", model)
     assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I told you to stop messaging me",
+        "I said stop messaging me",
+        "maine bola message mat karo",
+        "मैंने कहा मैसेज मत करो",
+        "leave me alone",
+        "enough, stop bothering me",
+    ],
+)
+def test_audit_stop(scenario, text):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    assert s.send(text, "unavailable") == []
+    assert s.ops() == [{"kind": "opt_out"}]
+    assert not s.start(event="suppressed")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I told you I want to talk to a human",
+        "I asked for a manager",
+        "connect me to customer care",
+    ],
+)
+def test_audit_human(scenario, text):
+    s = scenario
+    s.start()
+    s.send("prepaid")
+    s.send(text, "unavailable")
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "handoff"
+    assert not s.send("yes") and not s.ops()
+
+
+@pytest.mark.parametrize("text", ["yeah", "sure", "go ahead", "हाँ कर दो"])
+def test_audit_contextual_consent(scenario, text):
+    s = scenario
+    s.start()
+    s.send("tomorrow morning")
+    s.send(text, "unavailable")
+    assert [o["kind"] for o in s.ops()] == ["reattempt"]
+
+
+@pytest.mark.parametrize("text", ["ok", "okay", "theek hai"])
+def test_audit_neutral(scenario, text):
+    s = scenario
+    s.start()
+    s.send("tomorrow morning")
+    s.now += timedelta(minutes=29, seconds=59)
+    reply = s.send(text, "unavailable")
+    assert not s.ops() and "2026-01-06" in reply[0]
+    s.now += timedelta(seconds=1)
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize("text", ["sure", "yeah", "okay", "theek hai", "go ahead?", "yeah if free"])
+def test_audit_no_payment_by_assumption(scenario, text):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    s.send(text, "unavailable")
+    s.send("yes please")
+    assert not s.ops()
+
+
+def test_audit_address_snapshot(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    s.send("the address is wrong, new one is 12 MG Road, landmark SBI ATM, pincode 411001")
+    s.send("yes")
+    with Session(s.engine) as db:
+        snapshot = db.scalars(
+            select(AddressSnapshot).where(AddressSnapshot.chat_id == s.chat)
+        ).one()
+        assert (snapshot.line, snapshot.landmark, snapshot.pincode) == (
+            "12 MG Road",
+            "SBI ATM",
+            "411001",
+        )
+
+
+def audit_runtime(s, writer=None):
+    store_page(s.engine, s.source, [NdrIdentity(ndr_id="event", awb="synthetic")])
+
+    def resolve(awb, key):
+        assert awb == "synthetic" and key.get_secret_value() == "fixture-only"
+        return EvaluationShipment(
+            s.source, "event", s.contact, "COD_NOT_READY", "en", s.policy, writer
+        )
+
+    return EvaluationRuntime(s.service, resolve)
+
+
+@pytest.mark.anyio
+async def test_audit_reopen(scenario, monkeypatch):
+    import asyncio
+
+    from relay_ndr.services.operator import takeover
+
+    s = scenario
+    runtime = audit_runtime(s)
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    app = create_app(evaluation=runtime)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://fixture"
+    ) as client:
+
+        async def start():
+            r = await client.post(
+                "/api/eval/conversations", json={"awb": "synthetic", "tms_api_key": "fixture-only"}
+            )
+            assert r.status_code == 200
+            return r.json()
+
+        first, second = await asyncio.gather(start(), start())
+        assert first["conversation_id"] != second["conversation_id"]
+        assert first["messages"] == second["messages"] and first["messages"]
+        cid = runtime.sessions[UUID(first["conversation_id"])].chat_id
+        assert len(s.service.history(cid)) == 1
+        s.now += s.service.reminder_delay
+        assert len(s.service.tick(cid)) == 1
+        assert (await start())["messages"] == first["messages"]
+        assert len(s.service.history(cid)) == 2
+        takeover(s.service, cid)
+        assert not (await start())["messages"]
+        assert not s.service.receive(cid, uuid4(), "STOP")
+        assert not (await start())["messages"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("worker", [False, True])
+async def test_audit_pending_optout(scenario, monkeypatch, worker):
+    from relay_ndr.domain.recovery import State
+    from relay_ndr.services.automation import maintain
+
+    s = scenario
+
+    class Writer:
+        clear = False
+        sent = []
+
+        def apply(self, op):
+            self.sent.append(op.command.kind)
+            return WriteOutcome.UNKNOWN
+
+        def verify(self, op):
+            return Evidence.VERIFIED if self.clear else Evidence.INCONCLUSIVE
+
+    writer = Writer()
+    runtime = audit_runtime(s, writer)
+    monkeypatch.setenv("RELAY_EVAL_ENABLED", "true")
+    root = "/api/eval/conversations"
+
+    async def open_session(client):
+        opened = await client.post(root, json={"awb": "synthetic", "tms_api_key": "fixture-only"})
+        sid = UUID(opened.json()["conversation_id"])
+        return runtime.sessions[sid].chat_id, f"{root}/{sid}/messages"
+
+    def client():
+        app = create_app(evaluation=runtime)
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://fixture")
+
+    token = {"Idempotency-Key": str(uuid4())}
+    async with client() as c:
+        cid, path = await open_session(c)
+        assert (await c.post(path, json={"text": "prepaid"})).status_code == 200
+        assert (await c.post(path, json={"text": "yes"})).status_code == 409
+        for _ in range(2):
+            assert (await c.post(path, json={"text": "STOP"}, headers=token)).status_code == 503
+        with Session(s.engine) as db:
+            assert db.get_one(Contact, (s.source, s.contact)).stopped
+            row = db.get_one(Conversation, cid)
+            assert row.stage == "optout_pending"
+            prior = row.operation
+            assert db.get_one(LedgerEntry, prior).state == State.ESCALATED
+        assert not s.service.receive(cid, uuid4(), "hello")
+    # Simulate a later successful read-back after the next eligible check and restart.
+    writer.clear = True
+    with Session(s.engine) as db, db.begin():
+        db.get_one(LedgerEntry, prior).eligible_at = datetime.now(UTC) - timedelta(seconds=1)
+    runtime = audit_runtime(s, writer)
+    async with client() as c:
+        same, path = await open_session(c)
+        assert same == cid
+        if worker:
+            for _ in range(5):
+                maintain(s.service, bindings=runtime.active_bindings())
+            assert writer.sent == ["prepaid", "opt_out"]
+        for headers in [token, {}, token]:
+            r = await c.post(path, json={"text": "STOP"}, headers=headers)
+            assert r.status_code == 200 and r.json() == {"messages": []}
+    assert writer.sent == ["prepaid", "opt_out"]
+    with Session(s.engine) as db:
+        row = db.get_one(Conversation, cid)
+        assert row.stage == "stopped" and row.operation != prior
+        assert db.get_one(LedgerEntry, prior).state == State.VERIFIED
+        assert db.get_one(LedgerEntry, row.operation).state == State.VERIFIED
+    assert s.service.history(cid)[-1] == ("customer", "STOP")
+    assert len(s.service.history(cid)) == 6
+
+
+@pytest.mark.parametrize(
+    "text,stop,human",
+    [
+        ("I said “stop messaging me”", True, False),
+        ("I didn't ask you to stop messaging me", False, False),
+        ("I never said, stop messaging", False, False),
+        ("she said ‘stop messaging me’", False, False),
+        ("I told my friend to stop texting", False, False),
+        ("I asked you not to stop calling", False, False),
+        ("my manager is at home", False, False),
+        ("my delivery agent is late", False, False),
+        ("I was not asking for a manager", False, False),
+        ("please don't talk to a human", False, False),
+        ("கஸ்டமர் கேர் பேசணும்", False, True),
+        ("நான் சொன்னேன் இனி அழைக்க வேண்டாம்", True, False),
+        ("connect me to custmer care", False, True),
+        ("मुझे परेशान मत करो", True, False),
+        ("mujhe परेशान मत करो", True, False),
+        ("naan sonnEn, call pannadheenga", True, False),
+        ("I said I don't want to stop receiving updates", False, False),
+        ("I told you, no more calls", True, False),
+        ("He said stop calling, but I need a person", False, True),
+    ],
+)
+def test_request_scope(text, stop, human):
+    from relay_ndr.domain.safety import needs_human, wants_stop
+
+    assert wants_stop(text) == stop
+    assert needs_human(text) == human
+
+
+@pytest.mark.parametrize(
+    "line,expected",
+    [
+        ("Flat 10, New Market Road", "Flat 10, New Market Road"),
+        ("New Address Apartments 25", "New Address Apartments 25"),
+        ("पता गलत है, नया पता है 12 मुख्य सड़क", "12 मुख्य सड़क"),
+        ("முகவரி தவறு, புதிய முகவரி: 17 அண்ணா சாலை", "17 அண்ணா சாலை"),
+        ("mera pata galat hai, naya pata 71 West Street", "71 West Street"),
+    ],
+)
+def test_bundle_boundaries(line, expected):
+    from relay_ndr.domain.address import bundled_address
+
+    assert bundled_address(line + ", landmark Old Gate, 411001") == dict(
+        line=expected, landmark="Old Gate", pin="411001"
+    )
+
+
+@pytest.mark.parametrize(
+    "proposal", ["pay online", "I refuse delivery", "13 Test Lane, next to Old Gate, 411001"]
+)
+@pytest.mark.parametrize("ack", ["okay", "theek hai", "sure", "yeah"])
+def test_neutral_never_unlocks_protected_change(scenario, proposal, ack):
+    s = scenario
+    s.start()
+    assert say("confirm", "en") in s.send(proposal)[0]
+    s.send(ack, "unavailable")
+    s.send("yes", "unavailable")
+    assert not s.ops()
+
+
+def test_pending_stop_never_replays_or_frees_an_inconclusive_write(scenario):
+    from relay_ndr.domain.recovery import State
+    from relay_ndr.services.writeback import MAX_ATTEMPTS, advance
+
+    s = scenario
+    s.start()
+    s.send("prepaid")
+    s.send("yes")
+    with Session(s.engine) as db:
+        key = db.get_one(Conversation, s.chat).operation
+
+    class Writer:
+        writes = 0
+        checks = 0
+
+        def apply(self, op):
+            self.writes += 1
+            return WriteOutcome.UNKNOWN
+
+        def verify(self, op):
+            self.checks += 1
+            return Evidence.INCONCLUSIVE
+
+    writer = Writer()
+    assert advance(s.engine, key, writer) == State.CHECK
+    assert advance(s.engine, key, writer) == State.ESCALATED
+    assert not s.send("stop")
+    for _ in range(5):
+        with Session(s.engine) as db, db.begin():
+            db.get_one(LedgerEntry, key).eligible_at = datetime.now(UTC) - timedelta(seconds=1)
+        assert advance(s.engine, key, writer) == State.ESCALATED
+        s.service.retry_optout(s.chat)
+        assert not s.send("stop")
+    assert (writer.writes, writer.checks) == (1, MAX_ATTEMPTS)
+    assert s.ops() == [{"kind": "prepaid"}]
+    with Session(s.engine) as db:
+        row = db.get_one(Conversation, s.chat)
+        assert row.stage == "optout_pending" and row.operation == key
+        assert db.get_one(Contact, (s.source, s.contact)).stopped
+
+
+def test_late_optout_evidence_with_no_second_mutation(scenario):
+    from relay_ndr.domain.recovery import State
+    from relay_ndr.services.writeback import advance
+
+    s = scenario
+    s.start()
+    assert not s.send("STOP")
+    with Session(s.engine) as db:
+        key = db.get_one(Conversation, s.chat).operation
+
+    class Writer:
+        writes = 0
+        clear = False
+
+        def apply(self, op):
+            self.writes += 1
+            return WriteOutcome.UNKNOWN
+
+        def verify(self, op):
+            return Evidence.VERIFIED if self.clear else Evidence.INCONCLUSIVE
+
+    writer = Writer()
+    assert advance(s.engine, key, writer) == State.CHECK
+    assert advance(s.engine, key, writer) == State.ESCALATED
+    writer.clear = True
+    assert advance(s.engine, key, writer) == State.VERIFIED
+    assert writer.writes == 1 and not s.send("yes")
+
+
+def test_replay_scope_ends_at_customer_turn(scenario):
+    s = scenario
+    rt = audit_runtime(s)
+    key = SecretStr("fixture-only")
+    sid, opening = rt.open("synthetic", key)
+    cid = rt.sessions[sid].chat_id
+    assert opening
+    assert s.service.receive(cid, uuid4(), "hello")
+    assert not audit_runtime(s).open("synthetic", key)[1]
+    assert len(s.service.history(cid)) == 3
+    assert s.service.receive(cid, uuid4(), "pay online")
+    assert not rt.open("synthetic", key)[1]
+    s.service.receive(cid, uuid4(), "yes")
+    assert not rt.open("synthetic", key)[1]
+    assert s.ops() == [{"kind": "prepaid"}]

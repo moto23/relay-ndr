@@ -4,6 +4,12 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "return_paused": (
+        "No return requested. If you want to decline delivery, please request a return.",
+        "वापसी का अनुरोध नहीं भेजा गया। डिलीवरी नहीं चाहिए तो वापसी के लिए कहें।",
+        "Return request nahi bheji. Delivery nahi chahiye toh return ke liye boliye.",
+        "திருப்பி அனுப்பக் கோரவில்லை. வேண்டாம் என்றால் திருப்பி அனுப்பச் சொல்லுங்கள்.",
+    ),
     "clarify_delivery": (
         "Sorry for the confusion. Do you need help with the delivery time, address or payment?",
         "माफ़ कीजिए। समय, पता या भुगतान में से किस बारे में मदद चाहिए?",

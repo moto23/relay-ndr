@@ -28,7 +28,7 @@ from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import REASONS, ConversationService
 from relay_ndr.services.dellivery import BrandSettings, ShipmentWriter, ingest_open
-from relay_ndr.services.writeback import advance
+from relay_ndr.services.writeback import MAX_ATTEMPTS, advance
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +108,12 @@ def maintain(
                     ),
                     and_(Conversation.stage == "submitted", LedgerEntry.state == State.VERIFIED),
                     and_(
+                        Conversation.stage.in_(("optout_pending", "stopped")),
+                        LedgerEntry.state == State.ESCALATED,
+                        LedgerEntry.checks < MAX_ATTEMPTS,
+                        LedgerEntry.eligible_at <= func.clock_timestamp(),
+                    ),
+                    and_(
                         Conversation.stage == "optout_pending",
                         or_(
                             LedgerEntry.state.in_([State.VERIFIED, State.REJECTED]),
@@ -122,7 +128,7 @@ def maintain(
     for chat_id in due:
         service.tick(chat_id)
     for chat_id, stage, key, awb, ndr_id, state in pending:
-        if stage == "optout_pending" and (key is None or state in TERMINAL):
+        if stage == "optout_pending" and (key is None or state in (State.VERIFIED, State.REJECTED)):
             service.retry_optout(chat_id)
             continue
         if state == State.VERIFIED:

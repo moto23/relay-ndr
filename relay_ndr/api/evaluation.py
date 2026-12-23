@@ -114,7 +114,17 @@ class EvaluationRuntime:
             row = db.get_one(Conversation, binding.chat_id)
             operation, stage, language = row.operation, row.stage, row.language
         if stage == "optout_pending":
-            raise HTTPException(503, "Opt-out pending reconciliation")
+            # Resolve the blocker first. The existing claim logic rejects suppressed
+            # unsent work, and a possibly applied write can only be read back.
+            if operation is not None:
+                advance(self.service.engine, operation, binding.writer)
+            self.service.retry_optout(binding.chat_id)
+            with Session(self.service.engine) as db:
+                current = db.get_one(Conversation, binding.chat_id)
+                if current.stage != "stopped" or current.operation is None:
+                    raise HTTPException(503, "Opt-out pending reconciliation")
+                operation = current.operation
+            messages = []
         if operation is not None:
             deadline = monotonic() + 12
             while monotonic() < deadline:

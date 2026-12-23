@@ -89,7 +89,25 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
             raise ValueError("Unknown operation")
         now = _now(db)
         state = State(row.state)
-        if state in TERMINAL or row.eligible_at > now:
+        if row.eligible_at > now:
+            return state
+        if state == State.ESCALATED:
+            # Only a durable STOP can spend remaining read-back attempts on
+            # its blocker or on the opt-out itself.
+            # Never release the shipment lock or replay the original write on ambiguity.
+            if row.checks >= MAX_ATTEMPTS or not db.scalar(
+                select(Contact.stopped)
+                .join(Conversation)
+                .where(
+                    Conversation.operation == key,
+                    Conversation.source == row.source,
+                    Conversation.ndr_id == row.ndr_id,
+                    Conversation.stage
+                    == ("stopped" if row.command["kind"] == "opt_out" else "optout_pending"),
+                )
+            ):
+                return state
+        elif state in TERMINAL:
             return state
         token = uuid4()
         if state in (State.QUEUED, State.RETRY_WRITE):
@@ -116,6 +134,8 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
                 if state in (State.SENDING, State.VERIFYING)
                 else "readback_claimed"
             )
+            if state == State.ESCALATED:
+                reason = "optout_blocker_recheck"
             state = State.VERIFYING
         row.eligible_at = now + LEASE
         row.claim = token
@@ -144,6 +164,8 @@ def _finish(engine: Engine | Connection, claim: Claim, outcome: WriteOutcome | E
             delay = 2**row.checks
         else:
             state = State.ESCALATED
+            if row.checks > 1:
+                delay = 60
         row.eligible_at = _now(db) + timedelta(seconds=delay)
         row.claim = None
         _transition(db, row, state, outcome.value)

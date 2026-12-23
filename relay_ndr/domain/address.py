@@ -21,6 +21,18 @@ def valid_address_text(value: str, *, house: bool = False) -> bool:
     )
 
 
+_REPLACEMENT = re.compile(
+    r"^(?:(?:(?:my|the|current|old) )*add?ress (?:is |was )?(?:wrong|incorrect)|"
+    r"(?:mera )?pata galat(?: hai)?|(?:मेरा )?पता गलत(?: है)?|முகவரி தவறு)\s*[,;]\s*",
+    re.I,
+)
+_NEW_LINE = re.compile(
+    r"^(?:(?:the )?(?:new|correct|updated) (?:address|one)(?: is| should be|(?=\s*[:=-]))|"
+    r"naya pata(?: hai)?|नया पता(?: है)?|புதிய முகவரி)(?:\s*[:=-]\s*|\s+)",
+    re.I,
+)
+
+
 def bundled_address(text: str) -> dict[str, str]:
     """Accept comma-separated house line, landmark and labeled or bare pincode."""
     fields = [part.strip() for part in text.strip().rstrip(".।").rsplit(",", 2)]
@@ -29,7 +41,8 @@ def bundled_address(text: str) -> dict[str, str]:
     line, landmark, pin = fields
     # Split off the request sentence or an explicit address label.
     line = re.split(r"[.!?।]\s+|(?:full\s+)?address:\s*", line, flags=re.I)[-1].strip()
-    line = re.sub(r"^(?:it is|it.s)\s+", "", line, flags=re.I)
+    line = _NEW_LINE.sub("", _REPLACEMENT.sub("", line))
+    line = re.sub(r"^(?:it is|it['’]s)\s+", "", line, flags=re.I)
     landmark = _LANDMARK_SUFFIX.sub("", _LANDMARK_PREFIX.sub("", landmark))
     match = _PIN_FIELD.fullmatch(pin)
     if match and valid_address_text(line, house=True) and valid_address_text(landmark):

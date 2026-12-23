@@ -52,7 +52,7 @@ from relay_ndr.domain.intent import (
     without_declined_perk,
 )
 from relay_ndr.domain.recovery import ChangeDisposition, CorrectAddress, Reattempt, State
-from relay_ndr.domain.safety import affirmative, needs_human, wrong_recipient
+from relay_ndr.domain.safety import acknowledgement, affirmative, needs_human, wrong_recipient
 from relay_ndr.integrations.inference_usage import capture_usage
 from relay_ndr.integrations.recovery_agent import AgentUnavailable, configured_agent
 from relay_ndr.persistence.chat import (
@@ -365,6 +365,23 @@ class ConversationService:
                     db.execute(
                         insert(EvaluationChat).values(chat_id=existing.id).on_conflict_do_nothing()
                     )
+                    # The contact lock also serializes replies, takeover and STOP.
+                    # Replay only the stored opening to this new evaluator capability.
+                    if (
+                        not contact.stopped
+                        and existing.stage == "open"
+                        and not existing.answered
+                        and not existing.operation
+                        and not existing.taken_over_at
+                    ):
+                        opening = db.scalar(
+                            select(ChatTurn.outbound).where(
+                                ChatTurn.chat_id == existing.id,
+                                ChatTurn.delivery_id == uuid5(existing.id, "open"),
+                            )
+                        )
+                        if opening:
+                            return existing.id, [opening]
                 return existing.id, []
             if evaluation:
                 db.add(EvaluationChat(chat_id=identity))
@@ -521,8 +538,10 @@ class ConversationService:
             )
         )
         # A prefix cannot override a trailing correction, condition or withdrawal.
+        neutral = stage == "confirm" and acknowledgement(text)
         retain = stage == "confirm" and (
-            repeat_request(clean)
+            neutral
+            or repeat_request(clean)
             or bool(
                 re.fullmatch(
                     r"rest (?:is )?(?:unchanged|same)|"
@@ -687,6 +706,18 @@ class ConversationService:
                 row.stage, row.draft = "open", {}
                 outcome, subject = "clarify", "message"
                 msg = say("help", row.language)
+            elif neutral and pending != "reattempt":
+                # Acknowledging financial, return or address details is not accepting them.
+                # Keep the draft but require a fresh request before a later yes.
+                outcome, subject = "clarify", pending
+                row.stage = "open"
+                row.draft = {k: v for k, v in row.draft.items() if k != "expires"}
+                key = {
+                    "prepaid": "payment_clarify",
+                    "correct_address": "address_paused",
+                    "return_to_origin": "return_paused",
+                }[pending]
+                msg = say(key, row.language)
             elif retain and not promise:
                 # Never extend a proposal lease for context or an acknowledgement.
                 outcome, subject = "clarify", row.draft["action"]
