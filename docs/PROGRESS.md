@@ -1,5 +1,35 @@
 # Implementation progress
 
+## Phase 9A.4 · verified locally · 23 December 2026 IST
+
+Base and last published release `5a2f3d0`. Local implementation `6673eb1`. No production connection, push, deployment or submission. The two Infobip attempts remain spent. No frontend, schema, dependency, deployment, voice or official evaluation files changed.
+
+### Reproduction and changes
+
+- The reported speech filter discarded first-person requests. Six explicit STOP and three human requests failed. The revised clause handling recognizes direct reminders and filters quotations, third-party statements and negations. Suppression still precedes interpretation, operator replies and scheduled work.
+- Four whole-turn agreements failed after a summarized reattempt. “Yeah” and “sure” now apply to reattempts only. “Go ahead” and “हाँ कर दो” can confirm a current valid proposal. Neutral timing acknowledgements repeat it without extending the original 30-minute deadline. Existing protection against ambiguous financial consent was already effective. A neutral reply to a higher-risk change keeps draft details and requires a fresh proposal.
+- Reopening an eligible unanswered evaluator conversation returned an empty list. The original opening now replays under the existing contact lock with a new session capability. No new turn, reminder or operation is created. Answered, stopped, taken-over and completed conversations cannot restart outreach.
+- STOP already silenced the contact. An inconclusive previous operation could strand the carrier opt-out because escalation blocked the unique shipment slot and the scheduler omitted it. A suppressed contact can use the remaining verification budget on that blocker or the opt-out itself. The same ledger UUID, audit history, leases and maximum of three checks remain in force. An unresolved blocker still returns 503. Exhaustion or a closed shipment without an eligible binding requires manual review. Never treat a local STOP as a verified carrier update.
+- The bundled parser retained the complaint in the house line. Anchored correction labels now separate the supplied line, landmark and PIN while preserving legitimate building names and comma-separated units. Tests inspect the stored snapshot.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Baseline on `5a2f3d0` and first repair pass | 24/74 to 74/74 focused checks. The [frozen challenge](EVALUATION.md#phase-9a4-local-http-challenge) moved from 9/24 to 24/24 separately on reviewer and evaluator. These are targeted synthetic regressions. |
+| PostgreSQL 17 | All 651 passed in 270.13 s, comprising 538 existing and 113 new. Included concurrent delivery, provider failure, STOP races, late read-back, lost acknowledgement, expiry, restart, isolation and voice budget checks. Alembic upgrade and schema drift check passed at 0009. |
+| Official v1.1 fixture replays | Monday 300/300 actions and 285/300 exact. Saturday 253/300 actions and 238/300 exact. The 15 STOP and 47 Sunday conflicts remain. No unguarded writes or post-STOP replies flagged. |
+| Other replays | Development 96/96, prior challenge 58/60 actions and strict, adversarial 20/20 and synthetic 12/12. Original independent action baseline remains 12/60. |
+| Static and browser checks | Ruff lint and format passed for 266 files. Frontend lint, typecheck and production build passed. At 1440 and 390 px, reviewer navigation, filters, takeover, chat, simulated speech, history, isolation, restart and logout passed. The loopback probe passed evaluator gates, four languages, duplicate and conflicting turns, STOP and simulated reminders. |
+
+The private local runner used cached PostgreSQL, a temporary loopback port and a network guard. Commands were `python -B inputs/phase9a4/offline_qa.py` and the same command with `--replays`. The focused selection was `tests/test_conversation_challenge.py tests/test_conversations.py -k "challenge or test_audit_"`. The runner applied `alembic upgrade head`, `alembic check` and `pytest -q`. See [evaluation](EVALUATION.md) for replay commands. The browser run used the current backend source and fresh frontend build mounted into cached local images, ephemeral volumes and isolated evaluator egress. No hosted performance is inferred.
+
+Ran `ruff check --no-cache .`, `ruff format --check --no-cache .`, frontend `npm run lint`, `npm run typecheck`, `npm run build -- --outDir ../inputs/phase9a4/web`, the existing `reviewer-acceptance.cjs`, `voice-chat.cjs`, `continuity.cjs` and `deploy/review_probe.py` against loopback. Disposable databases and the Compose stack were removed. Private evidence stays ignored.
+
+### Release decision
+
+Wait for separate deployment and GitHub approval. Verify remote and VPS identity, drain both APIs, check pending operations, restore a fresh encrypted backup pair in isolation and retain the current images. Replace the backend pair and matching migration jobs only. Verify both schema revisions, HTTPS, isolation, replay and suppression with fixtures. Roll back to the retained 9A.3B backend and release directory if acceptance fails. Preserve both volumes and reconcile writes created after the backup. Rolling back reintroduces the earlier opt-out recovery gap. Keep unresolved records under review. No downgrade or restoration over production is needed.
+
 ## Phase 9A.3B · hosted release · 23 December 2026 IST
 
 Base `f2662a4`. The owner reported 15 free outgoing calls and 13 days remaining before testing. Two free-trial attempts were authorized and both were used. No purchase or upgrade was made. The remaining provider balance, billing statement and exact expiry were not independently verified.

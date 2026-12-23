@@ -2,7 +2,7 @@
 
 ## How to read this matrix
 
-The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements to implementation and evidence. The points table uses the owner's scoring brief. No point award is inferred. Phase entries describe their own checkpoints. The [current release receipt](PHASE_8C_PROGRESS.md) takes precedence for deployment status.
+The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements to implementation and evidence. The points table uses the owner's scoring brief. No point award is inferred. Phase entries describe their own checkpoints. The [progress tracker](PROGRESS.md) distinguishes the local candidate from the last hosted release.
 
 ## Non-functional requirements
 
@@ -49,8 +49,8 @@ The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday bou
 
 | Requirement | Status | Implementation | Verification |
 | --- | --- | --- | --- |
-| Phase 7C visual experience | Initial design approved at `66aa02a`, hosted web `982b576` | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. [Phase 8A hosted desktop and mobile checks](PROGRESS.md#phase-8a-hosted-verification) passed. |
-| Release CI | Verified on hosted Linux at `164ca48` | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Both jobs passed, including 467 PostgreSQL-enabled backend tests and the frontend production build. [Release CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) |
+| Phase 7C visual experience | Initial design approved at `66aa02a`. Phase 9A.3B retained the Phase 9A.2 web image. | Scroll-linked SVG route, compact navigation, animated metrics and case stages, responsive chat and browser speech feedback | [Local screenshots, keyboard checks, reduced motion and performance comparison](PROGRESS.md) on synthetic reviewer data. [Phase 8A hosted desktop and mobile checks](PROGRESS.md#phase-8a-hosted-verification) passed. |
+| Release CI | Last published release `5a2f3d0` | Step exports the PostgreSQL service port, backend migrates and tests PostgreSQL 17, frontend runs npm ci, lint, typecheck and build | Both jobs passed, including 538 PostgreSQL-enabled backend tests and the frontend build. [Release CI](https://github.com/moto23/relay-ndr/actions/runs/51245805138). Phase 9A.4 is local. |
 | Phase 1 foundation | Implemented | FastAPI, health routes, settings, SQLAlchemy, Alembic baseline, Docker and CI | `tests/`, migration checks and [executed checks](PROGRESS.md) |
 | Single-host deployment | [Hosted review verified](https://relay-ndr.172-105-40-196.sslip.io/) | [Compose stack, TLS and recovery](DEPLOYMENT.md) with separately networked evaluator | [Hosted verification](PHASE_8C_PROGRESS.md) covered HTTPS, two 0009 databases, isolated evaluator fixtures, bounded reads and pre/post encrypted restores. [Earlier local checks](PROGRESS.md#final-local-release-verification) covered token rotation and restart. |
 | M1 discovery | Two A4 pages in the [documented print check](PROGRESS.md) | [Discovery](discovery.md) covers users, process, metrics, scope and risks | Brief, kickoff and aggregate pilot records reviewed. Page count depends on print settings. Current sandbox binding evidence appears under M2. |

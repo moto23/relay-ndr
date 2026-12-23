@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Phase 9A.4 · suppression and delayed carrier evidence
+
+Keep the existing unique active-operation constraint on source and AWB. STOP commits contact suppression even if another write owns the shipment. Use the existing `optout_pending` state and remaining read-back allowance to reconcile the blocker. A verified or definitively rejected blocker releases the shipment for the deterministic opt-out key. A locally stopped chat can also reconcile an inconclusive opt-out. No second mutation is authorized by an ambiguous response. Keep the prior ledger and audit entries after the conversation points to the opt-out. Exhaustion leaves the record escalated for investigation. No migration is needed.
+
+Whole-turn agreement applies only to a current proposal. Bare “yeah” and “sure” are sufficient for a dated reattempt. Neutral timing acknowledgements repeat the summary under its original deadline. For payment, return and address changes, a neutral acknowledgement retains the draft and revokes the old authority. The customer must make a fresh request. The transport still cannot identify the proposal a delayed message with a new delivery ID refers to.
+
 ## Phase 8C.5A · pre-dispatch suppression and fresh sessions
 
 Check local contact and active operation state after acquiring the final carrier permit. A STOP committed during preflight must prevent an unsent recovery. Do not keep a database lock over external I/O. Reconcile uncertain sends through the existing stable operation key. Unknown carrier outcomes may require manual review.

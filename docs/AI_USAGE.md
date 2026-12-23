@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 9A.4 · local conversation audit
+
+Codex treated the supplied Claude findings as hypotheses, wrote synthetic regression cases before changing the implementation and compared both HTTP paths using disposable PostgreSQL. The challenge was authored during this audit and informed the fixes. It cannot establish independent hidden-test accuracy. Speech browser checks use synthetic events. No external inference, telephone call, hosted service change or live carrier write was used.
+
 ## Phase 9A.3B · voice preparation and acceptance
 
 Codex reviewed Infobip's contract, prepared the [controlled checks](PROGRESS.md), integrated the reminder scheduler and verified the release. After a reporting permission failure the owner replaced the key. Two authorized standard English text-to-speech requests used synthetic content and the owner's verified number. The first expired. The owner confirmed hearing the delivery-time instruction on the second. No customer transcript, recording or external LLM was used. Scheduler tests used controlled responses. Public reviewers see simulations only.

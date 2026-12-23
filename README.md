@@ -356,7 +356,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | 538 | Engineering correctness and reliability |
+| Backend regression tests | 651 local · 538 last hosted | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 
@@ -403,7 +403,7 @@ The remaining 117 conversations cover other outcomes such as refusal, opt-out, r
 
 A previous 16-case hybrid experiment estimated **₹0.00328 in model inference cost per fixture-verified recovery**, using seven recoveries and an illustrative ₹85/USD conversion.
 
-This excludes infrastructure, messaging, staffing and other operating costs.
+Total operating cost per rescued shipment remains unknown. It requires hosting, messaging, calls, inference and staff time across all attempts, divided by distinct confirmed rescues in the same period.
 
 [Evaluation methodology](docs/EVALUATION.md) · [Independent challenge](docs/CHALLENGE.md) · [Regression tests](tests/)
 
@@ -484,7 +484,7 @@ flowchart TD
 
 ### Hosted performance
 
-Measured during the bounded production acceptance run on 22 December 2026.
+The figures below describe the bounded 22 December 2026 run. The [23 December release receipt](docs/PROGRESS.md) records the subsequent hosted checks for `5a2f3d0`.
 
 | Measurement | Observed result |
 |---|---:|
@@ -501,7 +501,7 @@ These observations represent a small acceptance workload. Maximum traffic capaci
 
 The deployment uses one host, so a host-level outage affects the entire application.
 
-[Deployment runbook](docs/DEPLOYMENT.md) · [Hosted verification](docs/PHASE_8C_PROGRESS.md) · [GitHub Actions](https://github.com/moto23/relay-ndr/actions)
+[Deployment runbook](docs/DEPLOYMENT.md) · [Hosted verification](docs/PROGRESS.md) · [GitHub Actions](https://github.com/moto23/relay-ndr/actions)
 
 ---
 

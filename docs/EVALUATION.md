@@ -2,7 +2,7 @@
 
 ## Reading the release results
 
-The [Phase 9A.3B receipt](PROGRESS.md) records 538 local PostgreSQL tests, including 50 voice tests, and unchanged replay scores. The [earlier Phase 8C CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) ran 467 tests. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
+The last [hosted CI run for 5a2f3d0](https://github.com/moto23/relay-ndr/actions/runs/51245805138) passed 538 PostgreSQL tests, including 50 voice tests. See [progress](PROGRESS.md) for the local candidate. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
 
 The two live trial attempts tested provider delivery separately from scheduler behavior. One expired and one produced nine connected seconds with human confirmation. This sample cannot establish a delivery rate or recovery impact. Automated tests cover both observed report shapes, mismatched identities, timeouts, expiry, consent, concurrency, suppression, restart and fallback. Answering a call contributes zero verified shipment recoveries.
 
@@ -12,6 +12,27 @@ The two live trial attempts tested provider delivery separately from scheduler b
 | 96 development | Were contextual actions and details preserved? | 96/96 after development on these examples |
 | 60 independent synthetic | Did the final action and stricter transition, consent and safety checks pass? | First run 12 actions and 11 strict. Repaired replay 58 each. |
 | 12 synthetic and 20 adversarial | Do known scenarios and restrictions still hold? | 12/12 and 20/20 exact on the candidate |
+
+### Phase 9A.4 local HTTP challenge
+
+The [24 synthetic scenarios](../tests/test_conversation_challenge.py) were authored for this audit and frozen before runtime changes. Both paths start with an unanswered synthetic COD shipment. Each receives only customer turns. The evaluator uses a fixed Monday clock, a controlled writer and a single supported fixture PIN. The reviewer uses a fresh isolated session, an equivalent COD case and its existing simulation. The assertions cover local suppression and silence, escalation, absence of unintended operations, proposal stages, verified ledger results and the confirmed address snapshot. A safe control can pass without judging reply quality.
+
+| Expected behavior | First valid run per path | Post-fix regression per path |
+| --- | ---: | ---: |
+| Silent STOP and verified opt-out | 2/8 | 8/8 |
+| Human handoff | 0/5 | 5/5 |
+| Quoted, negated or ambiguous controls | 7/8 | 8/8 |
+| Explicit payment agreement | 0/2 | 2/2 |
+| Confirmed address components | 0/1 | 1/1 |
+| **Total for each path** | **9/24** | **24/24** |
+
+The evaluator and reviewer passed the same cases. These are 24 scenarios run twice. The initial setup mistakenly enabled reviewer mode for the evaluator and failed its configuration guard. Only that setting changed before the valid baseline. The resulting test file's SHA-256 with LF line endings was `55d5cb78cd63adb669f0b0a2c4c6683715dba0a0a3720a319e1b647b35b42ea6`. The cases reflect known weaknesses and informed the fixes. They provide regression evidence only. The earlier independent 60-case baseline remains separate.
+
+### Interpreting cost
+
+The historical ₹0.00328 estimate divides model inference spend by seven fixture-verified recovery operations at an illustrative ₹85/USD. For a pilot, sum attributable inference, infrastructure, telephony, messaging and staff costs across all attempts, including failures. Divide by distinct rescued shipments in the same period using an agreed carrier outcome. Track eventual delivery separately. Without those costs and a nonzero observed denominator, total cost per rescued shipment and compliance with the ₹10 threshold are unknown.
+
+### Reading the scores
 
 In [the scorer](../evals/replay.py), action accuracy compares the outcome category. Exact accuracy also checks structured values, such as dates, slots and rejected PINs, and the applicable behavior checks. A correct category can fail exact scoring. Review confirmation checks and post-STOP replies separately. For the challenge, a valid final action can still mask a forbidden earlier operation. The [frozen protocol](CHALLENGE.md) checks the observed ledger, fixture calls and communication from the STOP turn onward. Gold fields, reference answers and forbidden actions are evaluator inputs only.
 

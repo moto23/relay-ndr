@@ -77,6 +77,10 @@ Set `RELAY_EVAL_ENABLED=true` before constructing the app to register the routes
 
 Opening returns an opaque, process-local session capability valid for one hour. Session bindings are memory-only. A process restart requires reopening. Message POST accepts an optional UUID `Idempotency-Key` header for retries. A successful confirmed write response requires operation-specific ledger verification. Rejected or escalated writes return 409 and unverified work past the synchronous wait returns 503. The customer's local STOP suppression takes effect immediately.
 
+Reopening the same eligible tenant, event and contact returns a fresh capability. Only an open, unanswered chat without suppression, takeover or an operation can replay its stored opening. A recorded reminder does not reset the timer or replace the opening. Replaying the HTTP response creates no new chat turn or customer outreach.
+
+When a previous write blocks carrier opt-out, the message endpoint returns 503 while reconciliation is pending. The local contact stays silent. An eligible retry can verify the earlier write, then submit and verify the stable opt-out operation. A completed opt-out returns an empty message list. Exhausted read-back requires manual review. A fresh eligibility check may reject reopening a closed shipment.
+
 ## Shared conversation service
 
 `ConversationService.start` consumes a stable source, existing NDR event ID, opaque customer UUID, failure reason, preferred language and validated brand policy. Reuse the source/customer mapping across shipments for opt-out enforcement. `receive` accepts a stable delivery UUID and customer text. Identical delivery retries reuse the recorded response. Conflicting reuse is rejected. Channel adapters must deduplicate delivery and check suppression before transmitting. `history` returns private chronological turns to trusted callers only. Customer proposals expire after 30 minutes, independently of reviewer and evaluator session lifetimes. A correction requires fresh consent. A new delivery UUID cannot tell the server which earlier summary the sender saw.
