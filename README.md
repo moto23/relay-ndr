@@ -411,6 +411,23 @@ Both official replays recorded zero unguarded writes and zero post-STOP replies.
 
 The [Phase 9A.4 conversation audit](docs/EVALUATION.md#phase-9a4-local-http-challenge) improved from 9/24 to 24/24 on each HTTP path. These regression cases cover direct requests to stop contact, human handoff, contextual consent and address correction.
 
+### Independent challenge and remediation
+
+An independently authored 60-conversation challenge exposed
+weaknesses in multilingual interpretation, contextual consent
+and escalation.
+
+| Measurement | First exposure | After remediation |
+|---|---:|---:|
+| Action accuracy | 20% (12/60) | 96.7% (58/60) |
+| Strict accuracy | 18.3% (11/60) | 96.7% (58/60) |
+
+Targeted fixes preserved existing safety policies and official
+replay results. The improved scores measure regression performance,
+not generalization to unseen conversations.
+
+[Challenge methodology and findings](docs/CHALLENGE.md)
+
 ### Understanding the differences
 
 - **15 STOP cases:** The supplied gold labels expect an acknowledgement. RelayNDR immediately suppresses further communication.
