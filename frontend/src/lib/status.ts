@@ -235,6 +235,8 @@ export function canTakeOver(status: string): boolean {
     "pin",
     "confirm",
     "handoff",
+    "escalated",
+    "rejected",
     "provider_unavailable",
   ].includes(status);
 }

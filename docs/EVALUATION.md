@@ -1,8 +1,16 @@
 # Recovery evaluation
 
+## Reliability regression
+
+The original 7/48 is the only first exposure for the non-blind holdout. The safety and context passes reached 18/48 and 34/48. The latest frozen replay again matched 34/48 for both action and exact, or 28/38 excluding flagged cases. It matched 23/35 full operation sequences. The same two alternatives and twelve safe incomplete conversations remain. Observed critical conversational violations, unauthorized effects and post-STOP replies were zero. Clarification prompts remained 23/94, with 12 desk referrals including nine apparent false referrals. Tamil quality remains provisional. The new focused examples demonstrate specific robustness improvements without increasing the holdout score.
+
+In the 20 concurrent STOP trials, 19 sent only opt-out. One scheduled the confirmed slot before suppression was committed. The fixture read the contact flag as false at booking dispatch and true at opt-out dispatch. This is the ordering allowed by SY-11. All 20 verified opt-out, retained suppression and returned no customer message from the racing turns. This sample does not close the check-to-send race. SY-02 still recovered both operations but returned 503 during reconciliation. SY-09 crossed midnight and did not test the intended Sunday case. SY-06 and SY-07 retained their accepted alternatives.
+
+On the prior application an unapplied reschedule POST returning 500 produced one attempt, an inconclusive read and HTTP 409. The applied control verified once. The new fixture verifies a single effect after two identical requests in both the unapplied case and a simulated delayed-visibility case with keyed carrier deduplication. Persistent 500s exhaust three claims and retain the review lock. This is controlled evidence. Live failure frequency and retention are unknown.
+
 ## Reading the release results
 
-The release candidate passed 677 tests on PostgreSQL 17. The Phase 9A.4 suite previously passed 651, including 50 voice tests. See [local release verification](PROGRESS.md#local-release-candidate), [historical hosted evidence](PROGRESS.md#phase-9a4-hosted-acceptance) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain). Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
+Local verification passed 726 PostgreSQL tests. All six replay results matched the previous release, including the scored challenge rows and the official failure lists. The previous release at `6ba452e` passed 677 tests on PostgreSQL 17. The Phase 9A.4 suite previously passed 651, including 50 voice tests. See [local release verification](PROGRESS.md#local-release-candidate), [historical hosted evidence](PROGRESS.md#phase-9a4-hosted-acceptance) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain). Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
 
 The two live trial attempts tested provider delivery separately from scheduler behavior. One expired and one produced nine connected seconds with human confirmation. This sample cannot establish a delivery rate or recovery impact. Automated tests cover both observed report shapes, mismatched identities, timeouts, expiry, consent, concurrency, suppression, restart and fallback. Answering a call contributes zero verified shipment recoveries.
 

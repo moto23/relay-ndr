@@ -40,7 +40,7 @@ def _transition(db: Session, row: LedgerEntry, state: State, reason: str) -> Non
 def cancel_unsent(db: Session, key: UUID) -> bool:
     """Cancel only work for which the ledger can rule out an applied mutation."""
     row = db.get_one(LedgerEntry, key, with_for_update=True)
-    if row.state not in (State.QUEUED, State.RETRY_WRITE):
+    if row.checks or row.state not in (State.QUEUED, State.RETRY_WRITE):
         return False
     _transition(db, row, State.REJECTED, "customer_changed_request")
     return True
@@ -136,14 +136,38 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
         elif state in TERMINAL:
             return state
         token = uuid4()
+        # Once read-back was required, even a scheduled retry is ambiguous.
+        # A STOP, correction or verify-only caller can only reconcile it.
+        replay = state == State.RETRY_WRITE and row.checks > 0
+        if replay and (
+            verify_only
+            or not db.scalar(
+                select(Conversation.id)
+                .join(Contact)
+                .where(
+                    Conversation.operation == row.key,
+                    Conversation.source == row.source,
+                    Conversation.ndr_id == row.ndr_id,
+                    Conversation.stage
+                    == ("stopped" if row.command["kind"] == "opt_out" else "submitted"),
+                    Contact.stopped.is_(row.command["kind"] == "opt_out"),
+                )
+            )
+        ):
+            state = State.CHECK
+            replay = False
         if state in (State.QUEUED, State.RETRY_WRITE):
             if verify_only:
                 return state
             # STOP cancels unsent work. Ambiguous sends still require read-back.
-            if row.command["kind"] != "opt_out" and db.scalar(
-                select(Contact.stopped)
-                .join(Conversation)
-                .where(Conversation.source == row.source, Conversation.ndr_id == row.ndr_id)
+            if (
+                not replay
+                and row.command["kind"] != "opt_out"
+                and db.scalar(
+                    select(Contact.stopped)
+                    .join(Conversation)
+                    .where(Conversation.source == row.source, Conversation.ndr_id == row.ndr_id)
+                )
             ):
                 _transition(db, row, State.REJECTED, "contact_suppressed")
                 return State.REJECTED
@@ -166,7 +190,9 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
         row.eligible_at = now + LEASE
         row.claim = token
         _transition(db, row, state, reason)
-        operation = Operation(key, row.source, row.awb, commands.validate_python(row.command))
+        operation = Operation(
+            key, row.source, row.awb, commands.validate_python(row.command), replay=replay
+        )
         return Claim(operation, token, state)
 
 
@@ -176,13 +202,35 @@ def _finish(engine: Engine | Connection, claim: Claim, outcome: WriteOutcome | E
         if row.claim != claim.token:
             return State(row.state)
         delay = 0
-        if outcome is WriteOutcome.RETRYABLE_NOT_APPLIED:
+        if claim.operation.replay and outcome in (
+            WriteOutcome.RETRYABLE_NOT_APPLIED,
+            WriteOutcome.DEFINITELY_REJECTED,
+        ):
+            # A second attempt cannot rule out an effect from the first.
+            state = State.CHECK
+        elif outcome is WriteOutcome.RETRYABLE_NOT_APPLIED:
             state = State.RETRY_WRITE if row.writes < MAX_ATTEMPTS else State.REJECTED
             delay = 2**row.writes
         elif outcome is WriteOutcome.DEFINITELY_REJECTED:
             state = State.REJECTED
-        elif outcome in (WriteOutcome.ACKNOWLEDGED, WriteOutcome.UNKNOWN):
+        elif outcome in (WriteOutcome.ACKNOWLEDGED, WriteOutcome.UNKNOWN, WriteOutcome.HTTP_500):
             state = State.CHECK
+        elif (
+            outcome is Evidence.UNCHANGED
+            and max(row.writes, row.checks) < MAX_ATTEMPTS
+            # Only a direct read-back of a recorded 500 qualifies. A timeout,
+            # unavailable read, expired lease or restart gives no replay authority.
+            and db.scalar(
+                select(AuditEvent.reason)
+                .where(AuditEvent.operation_key == row.key)
+                .order_by(AuditEvent.id.desc())
+                .offset(1)
+                .limit(1)
+            )
+            == WriteOutcome.HTTP_500.value
+        ):
+            state = State.RETRY_WRITE
+            delay = 2**row.writes
         elif outcome is Evidence.VERIFIED:
             state = State.VERIFIED
         elif outcome is Evidence.UNAVAILABLE and row.checks < MAX_ATTEMPTS:

@@ -247,6 +247,22 @@ def revises_pending_operation(clean: str, language: Language, today: date, comma
     return action == "correct_address"
 
 
+def disputes_update(clean: str) -> bool:
+    """A disagreement prompts review only. Never infer a replacement instruction."""
+    if re.search(r'["“”‘]|(?<!\w)\'|\b(?:said|says|told|not wrong|nothing wrong)\b', clean):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:wrong|incorrect|mistake|not what i (?:asked|wanted)|"
+            r"didn'?t (?:request|confirm|approve)|(?:doesn'?t|won'?t) work|"
+            r"undo (?:it|that)|cancel (?:the |my )?(?:booking|slot)|"
+            r"galat|sahi nahi|badal do)\b|गलत|सही नहीं|बदल दीजिए|"
+            r"தவறு|தப்பா|சரியில்லை|மாற்றுங்கள்|\b(?:thappu|maathunga)\b",
+            clean,
+        )
+    )
+
+
 class RetryTurn(Exception):
     """Another turn committed while the agent was processing. Replay this delivery ID."""
 
@@ -692,6 +708,10 @@ class ConversationService:
                 # A delayed retry must not redisplay a superseded offer or resume a takeover.
                 if contact.stopped or row.stage in {"human", "closed"}:
                     return []
+                if row.stage == "handoff" and prior.outbound in {
+                    say("queued", lang) for lang in LANGS
+                }:
+                    return []
                 if prior.outbound and any(
                     prior.outbound.endswith(say("confirm", lang)) for lang in LANGS
                 ):
@@ -742,6 +762,11 @@ class ConversationService:
             row.version += 1
             row.answered = True
             row.deadline = None
+            operation = (
+                db.get_one(LedgerEntry, row.operation, with_for_update=True)
+                if stage in {"submitted", "verified"} and row.operation
+                else None
+            )
             if suppress:
                 row.draft = {}
                 outcome, subject = "suppressed", "opt_out"
@@ -754,28 +779,24 @@ class ConversationService:
                         subject = "wrong_recipient"
                     row.stage = "optout_review"
                 msg = None
-            elif (
-                stage == "submitted"
-                and row.operation
-                and (
-                    escalate
-                    or revises_pending_operation(
-                        clean,
-                        row.language,
-                        self._today(),
-                        db.get_one(LedgerEntry, row.operation).command,
-                    )
-                )
+            elif operation and (
+                operation.state in (State.ESCALATED, State.REJECTED)
+                or escalate
+                or disputes_update(clean)
+                or revises_pending_operation(clean, row.language, self._today(), operation.command)
             ):
-                # Only the ledger can attest that a claimed write never went out.
-                # Preserve uncertain work for read-back and give the desk both requests.
-                if cancel_unsent(db, row.operation):
+                if operation.state == State.VERIFIED:
+                    notice = "dispute"
+                elif operation.state in (State.ESCALATED, State.REJECTED):
+                    notice = "write_review"
+                elif cancel_unsent(db, operation.key):
                     row.operation = None
-                    msg = say("pending_cancelled", row.language)
+                    notice = "pending_cancelled"
                 else:
-                    msg = say("pending_conflict", row.language)
+                    notice = "pending_conflict"
+                msg = say(notice, row.language)
                 row.stage, row.draft = "handoff", {}
-                outcome, subject = "desk_handoff", "pending_change"
+                outcome, subject = "desk_handoff", notice
             elif stage not in ACTIVE:
                 outcome = "automation_paused"
                 msg = None

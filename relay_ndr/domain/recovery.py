@@ -41,12 +41,14 @@ class Operation:
     source: str
     awb: str
     command: RecoveryCommand
+    replay: bool = False
 
 
 class WriteOutcome(StrEnum):
     ACKNOWLEDGED = "acknowledged"
     DEFINITELY_REJECTED = "definitely_rejected"
     RETRYABLE_NOT_APPLIED = "retryable_not_applied"
+    HTTP_500 = "http_500"
     UNKNOWN = "unknown"
 
 
@@ -55,6 +57,7 @@ class Evidence(StrEnum):
     UNAVAILABLE = "unavailable"
     INCONCLUSIVE = "inconclusive"
     PARTIAL = "partial"
+    UNCHANGED = "unchanged_after_500"
 
 
 class WriteAdapter(Protocol):

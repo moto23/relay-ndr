@@ -252,6 +252,7 @@ def language_hint(text: str, previous: Language) -> Language:
         "venam",
         "vendam",
         "enakku",
+        "maaten",
         "panren",
         "aama",
         "naan",

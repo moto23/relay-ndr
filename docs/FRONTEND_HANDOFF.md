@@ -1,5 +1,9 @@
 # Reviewer and frontend guide
 
+## Reviewing a disputed write
+
+The operator can take over a handoff or a failed write. A disputed verified operation or an escalated write keeps its original ledger reference. The desk can send a localized review reply, with manual shipment changes blocked. STOP still prevents takeover and replies. The hosted reviewer sees synthetic cases only. Evaluator transcripts stay in the evaluator database.
+
 Use the generated [OpenAPI contract](frontend-openapi.json). All routes are under `/api/frontend` and use JSON over the same origin. Proxy that prefix to FastAPI in local development. Use HTTPS outside localhost. All responses carry `Cache-Control: no-store`. Keep role and customer tokens in memory, clear them on logout, and never include them in URLs, logs, telemetry, browser bundles or persistent storage. Render conversation text as plain text.
 
 ## Reviewer onboarding

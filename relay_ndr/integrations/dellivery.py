@@ -214,17 +214,31 @@ def matches(shipment: Shipment, op: Operation, body: dict) -> Evidence:
         return Evidence.INCONCLUSIVE
     if isinstance(cmd, Reattempt):
         expected = Attempt(date=cmd.day.isoformat(), slot=cmd.slot)
+        partial = (
+            shipment.status != "NDR"
+            or shipment.next_attempt is not None
+            or shipment.has("REATTEMPT_SCHEDULED")
+        )
         good = (
             shipment.status == "REATTEMPT_SCHEDULED"
             and shipment.next_attempt == expected
             and shipment.has("REATTEMPT_SCHEDULED")
         )
     elif cmd.kind == "correct_address":
-        good = shipment.address == Address.model_validate(body) and shipment.has("ADDRESS_UPDATED")
+        same = shipment.address == Address.model_validate(body)
+        partial = same or shipment.has("ADDRESS_UPDATED")
+        good = same and shipment.has("ADDRESS_UPDATED")
     elif cmd.kind == "prepaid":
+        partial = shipment.payment_mode != "COD" or shipment.has("PAYMENT_LINK_SENT")
         good = shipment.payment_mode == "PREPAID_PENDING" and shipment.has("PAYMENT_LINK_SENT")
     elif cmd.kind == "return_to_origin":
+        partial = shipment.status != "NDR" or shipment.has("RTO_CONFIRMED")
         good = shipment.status == "RTO_CONFIRMED" and shipment.has("RTO_CONFIRMED")
     else:
+        partial = shipment.opted_out or shipment.has("CUSTOMER_OPTED_OUT")
         good = shipment.opted_out and shipment.has("CUSTOMER_OPTED_OUT")
-    return Evidence.VERIFIED if good else Evidence.INCONCLUSIVE
+    if good:
+        return Evidence.VERIFIED
+    if partial or shipment.opted_out or shipment.status != "NDR" or shipment.next_attempt:
+        return Evidence.PARTIAL
+    return Evidence.INCONCLUSIVE

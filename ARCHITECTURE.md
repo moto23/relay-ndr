@@ -14,7 +14,7 @@ The [Infobip adapter](relay_ndr/integrations/voice.py) uses fixed synthetic text
 
 ## One host, two application boundaries
 
-The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS and applies rate limits. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.
+The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS. The repository does not establish host-level rate settings. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.
 
 ```mermaid
 flowchart TD
@@ -101,7 +101,7 @@ This is a simplified view. Collection covers slot, house line, landmark and PIN.
 3. **Commit against current state.** Lock contact and conversation, check versions and recheck the customer capability. A changed version invalidates stale approval. A draft may retain useful fields while losing its authority. A proposal expires at 30 minutes, including the exact boundary. A neutral acknowledgement can repeat a delivery slot without extending that deadline. For payment, return or address changes it preserves details but clears authorization. A new delivery ID carries no reference to the proposal a sender saw.
 4. **Record the decision.** Validate the brand action list, failure reason, date and serviceability as applicable. Store confirmation and the command together. An address command references a protected snapshot. The timeline distinguishes classifier provenance from the independent write audit.
 
-The [operator path](relay_ndr/services/operator.py) requires takeover before a controlled reply or manual resolution. The operator attests confirmation for a resolution. Sending a reply cannot approve a change. A shared operator role cannot identify an individual employee.
+The [operator path](relay_ndr/services/operator.py) requires takeover before a controlled reply or manual resolution. Disputes and escalated writes retain the operation reference after takeover. The desk can send a localized review reply. Manual mutations remain blocked. The operator attests confirmation for an eligible resolution. Sending a reply cannot approve a change. A shared operator role cannot identify an individual employee.
 
 ## A lost write response
 
@@ -129,7 +129,7 @@ sequenceDiagram
     end
 ```
 
-Both acknowledged and unknown writes require evidence. A proven transient non-application can retry with the same key. The worker bounds writes and checks at three attempts each. A definitive rejection ends the write. An inconclusive read needs investigation. Before reporting success, the conversation service checks suppression again.
+Both acknowledged and unknown writes require evidence. A proven transient non-application can retry with the same key. For HTTP 500, the [adapter](relay_ndr/services/dellivery.py) keeps a temporary fingerprint of the preflight shipment projection and request. The same adapter must observe no change on immediate read-back and again before a same-key retry. Keyed deduplication is essential because both reads could lag a successful write. The 12-second window starts before the original send and cannot renew. Reconstructed adapters, including the private polling worker, fall back to verification and review. The worker normally bounds writes and checks at three attempts each. A definitive rejection ends the write. An inconclusive read needs investigation. Before reporting success, the conversation service checks suppression again.
 
 | Command | Required [carrier evidence](relay_ndr/integrations/dellivery.py) on the same shipment |
 | --- | --- |
@@ -179,7 +179,7 @@ Invalid, unsupported or late advice cannot authorize a write. The workflow can c
 | Sensitive data disclosure | Allowlisted model vocabulary, hidden SQL parameters and encrypted off-server backups | Authorized database readers can see transcripts and address snapshots. |
 | Forged or stale approval | Local policy checks, version checks and expiring proposals | A fresh delivery ID cannot identify the summary the customer saw. |
 | Duplicate writes or dispatch after STOP | Stable operation key, final suppression check and carrier read-back | A request already in flight may complete after STOP. |
-| Resource exhaustion | Proxy rate limits, admission caps and bounded session mutations | Visitors sharing an IP can compete for capacity. |
+| Resource exhaustion | Reviewer admission caps, bounded session mutations and per-key carrier budgets | Bursts can exhaust shared capacity. |
 
 ## Decision matrix
 
@@ -209,4 +209,4 @@ The shared workflow passes grounded requests to deterministic address, timing, p
 
 The optional classifier sees a vocabulary projection and can suggest an intent. Contact suppression, proposal fields, acceptance and carrier effects remain under deterministic policy, ledger and read-back checks.
 
-The final local suite passed 677 PostgreSQL tests. The frozen holdout matched 7/48 on first exposure, 18/48 after safety remediation and 34/48 in the release regression. The reviewer dashboard labels these separately from the official Monday replay. See [evaluation](docs/EVALUATION.md#local-release-candidate).
+The reliability suite passed 726 PostgreSQL tests locally, up from 677. The latest replay retained 34/48. The frozen holdout matched 7/48 on first exposure, 18/48 after safety remediation and 34/48 in the release regression. The reviewer dashboard labels these separately from the official Monday replay. See [evaluation](docs/EVALUATION.md#local-release-candidate).

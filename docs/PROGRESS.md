@@ -1,5 +1,21 @@
 # Implementation progress
 
+## Local reliability verification
+
+23 December 2026 IST. Baseline GitHub revision `6ba452e`, previous hosted application `b88228a`. The client brief, kickoff, cached sandbox instructions and prior same-key POST probe informed this change. No dataset, provider, dependency, migration, API shape or deployment configuration changed.
+
+| Check | Result |
+| --- | --- |
+| Baseline reproduction | An unapplied HTTP 500 produced one reschedule POST and 409. Read-back escalated and takeover was blocked. A successful write followed by 500 verified. An explicit human request after failure got a reply but takeover still failed. A dispute after verification received silence. Representative natural opt-outs, human requests, refusals and prepaid requests were missed. |
+| Targeted PostgreSQL | 48 focused checks passed. The full run also covered a delayed carrier projection with same-key deduplication. Verified 2 s backoff, at most three claims, original payload and key, read-only recovery after outage or adapter loss, STOP and correction fences, localized dispute replies and blocked competing manual commands. |
+| Backend | `ruff check .` and `ruff format --check .` passed on 266 Python files. `alembic upgrade head` and `alembic check` passed on disposable PostgreSQL 17 at 0009. `pytest -q -p no:cacheprovider` passed 726 tests in 413.86 s (677 existing and 49 additional). |
+| Replays | One offline pass each using `evals.replay --offline-evaluator` on the supplied pack at 2026-01-05 and 2026-01-10, synthetic and adversarial inputs, then `evals.context` and `evals.challenge`. Monday 300 actions and 285 exact, Saturday 253 and 238 of 300. Development 96/96, challenge 58/60, synthetic 12/12 and adversarial 20/20. Previous failure lists, scored groups and safety counters matched. |
+| Frozen regression | [34/48 again](EVALUATION.md#reliability-regression) and 23/35 complete operation matches. Eleven system scenarios exercised, with the SY-09 intended condition untested and SY-02 still partial. Of 20 SY-11 races, ten booking claims were rejected before POST, nine had no booking claim and one booking was sent before committed STOP. All suppressed and verified opt-out. The evidence check distinguishes ledger claims from actual dispatch. |
+| Conditional findings | Exhausting 30 permits prevented another request and yielded evaluator 503. Opening replayed only on unanswered cases. A maintenance loop records one reminder and later hands off. There is no external reminder delivery or carrier poller on hosted review. No evaluator data crosses into the reviewer console. |
+| Frontend | `npm run lint`, `npm run typecheck` and `npm run build` passed. Vite needed local filesystem access outside the restricted shell. Loopback reviewer acceptance, simulated voice and continuity passed at 1440 and 390 px. `deploy/review_probe.py` passed route gates, isolation, four languages, duplicate/conflict handling, takeover and STOP. |
+
+All current checks used local fixtures and disabled inference. No live carrier mutation, telephone call, paid service or competition submission. Hosted cutover and GitHub synchronization require separate approval.
+
 ## Final hosted release
 
 23 December 2026 IST. Mumbai now runs application commit `b88228a8c1f887a056518b93b807be334075b5c1`. The application commit is based on `641cf1a` and preserves both manual README updates. The backend and tests match the 677-test local candidate. The reviewed dashboard update adds the separate **7/48 first exposure → 18/48 safety regression → 34/48 release regression**. Its official Monday metrics are unchanged.

@@ -638,7 +638,7 @@ export function ResolutionPanel({
         </form>
       ) : isOperator && detail.status === "human" && allowedActions.length === 0 ? (
         <div className="rounded-[var(--radius-card)] border border-border-default bg-canvas/50 p-3.5 text-xs text-ink-secondary">
-          No manual actions are allowed for this case’s brand policy and NDR reason.
+          Manual changes are unavailable. Review the case history and use the available replies.
         </div>
       ) : null}
 
@@ -698,7 +698,7 @@ export function ResolutionPanel({
       <ConfirmDialog
         open={confirmTakeoverOpen}
         title="Take over this case?"
-        description="Automated replies and reminder scheduling will freeze immediately. You can then submit a confirmed manual resolution from allowed policy actions. Customer messages will still appear in the transcript."
+        description="Automated replies and reminder scheduling will freeze immediately. Disputed or unresolved changes may allow replies only. Customer messages will still appear in the transcript."
         confirmLabel="Take over case"
         loading={takeoverMutation.isPending}
         onConfirm={() => takeoverMutation.mutate()}

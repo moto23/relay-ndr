@@ -2458,3 +2458,107 @@ def test_replay_scope_ends_at_customer_turn(scenario):
     s.service.receive(cid, uuid4(), "yes")
     assert not rt.open("synthetic", key)[1]
     assert s.ops() == [{"kind": "prepaid"}]
+
+
+@pytest.mark.parametrize(
+    "text,action",
+    [
+        ("I won't accept this parcel", "return_to_origin"),
+        ("मुझे पार्सल नहीं लेना है", "return_to_origin"),
+        ("mujhe ye order nhi lena", "return_to_origin"),
+        ("parcel vaanga maaten", "return_to_origin"),
+        ("I'd like to prepay", "prepaid"),
+        ("ऑनलाइन पैसे दे दूं?", "prepaid"),
+        ("upi se kar doon?", "prepaid"),
+        ("UPI மூலம் செலுத்தலாமா?", "prepaid"),
+    ],
+)
+def test_disposition_proposal_requires_confirmation(scenario, text, action):
+    s = scenario
+    s.start()
+    assert say("confirm", language_hint(text, "en")) in s.send(text, "unavailable")[0]
+    assert not s.ops()
+    s.send("yes")
+    assert s.ops() == [{"kind": action}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Can you take me off your mailing list?",
+        "I wish to opt out of updates",
+        "I no longer want to receive your messages",
+        "mujhe ab koi msg nahi chahiye",
+        "अब मुझे अपडेट नहीं चाहिए",
+        "இனி எனக்கு எந்த தகவலும் அனுப்ப வேண்டாம்",
+    ],
+)
+def test_optout_during_confirmation(scenario, text):
+    s = scenario
+    s.start()
+    s.send("pay online")
+    assert not s.send(text) and not s.send("yes")
+    assert s.ops() == [{"kind": "opt_out"}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't want to opt out of updates",
+        "I don't want you to remove me from your list",
+        "How do I unsubscribe?",
+        "He suggested “opt out of updates”",
+        "मैसेज बंद न करें",
+        "msg band mat karo",
+        "செய்திகளை நிறுத்தாதீர்கள்",
+        "I don't need to speak with someone",
+        "कर्मचारी से बात नहीं करनी",
+        "ஒருவரிடம் பேச வேண்டாம்",
+        "I don't want to prepay",
+        "Do not pay in advance",
+        "The courier suggested “pay in advance”",
+        "I will accept this parcel",
+        "पार्सल वापस मत भेजो",
+        "He said 'parcel vaanga maaten'",
+    ],
+)
+def test_negated_or_quoted_direction(scenario, text):
+    s = scenario
+    s.start()
+    s.send(text, "unavailable")
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "open"
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
+    "text,lang",
+    [
+        ("I need to speak to someone", "en"),
+        ("किसी कर्मचारी से बात करनी है", "hi"),
+        ("mujhe kisi bande se baat karna hai", "hinglish"),
+        ("ஒருவரிடம் பேச வேண்டும்", "ta"),
+    ],
+)
+def test_multilingual_dispute_after_verification(scenario, text, lang):
+    from relay_ndr.services.writeback import advance
+
+    class Writer:
+        def apply(self, op):
+            return WriteOutcome.ACKNOWLEDGED
+
+        def verify(self, op):
+            return Evidence.VERIFIED
+
+    s = scenario
+    s.start()
+    s.send("tomorrow morning")
+    s.send("yes")
+    with Session(s.engine) as db:
+        key = db.get_one(Conversation, s.chat).operation
+    assert advance(s.engine, key, Writer()) == "check"
+    assert advance(s.engine, key, Writer()) == "verified"
+    assert s.service.verified_update(s.chat)
+    assert not s.send("thank you")
+    assert s.send(text) == [say("dispute", lang)]
+    assert len(s.ops()) == 1

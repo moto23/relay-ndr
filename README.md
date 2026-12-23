@@ -105,7 +105,7 @@ In a fresh session, completing this recovery increases the rescued count from tw
 | Bonus — Hindi and Tamil | Native-script customer conversations | Hosted verified |
 | Bonus — Outbound voice | Infobip trial delivery and simulated scheduler workflows | Partially verified |
 
-**677 passing backend tests locally · 2,000 validated NDR events ·
+**726 passing backend tests locally · 2,000 validated NDR events ·
 300/300 Monday action matches · 183 fixture-verified recoveries**
 
 [Full requirements traceability](docs/REQUIREMENTS.md) ·
@@ -314,7 +314,9 @@ sequenceDiagram
 | Wrong recipient responds | Protect shipment information and hold the case |
 | Operator takes over | Pause automated conversation handling |
 | Provider unavailable | Continue locally or request clarification |
-| Carrier outcome uncertain | Verify through read-back or escalate |
+| Carrier outcome uncertain | Check the shipment and timeline before reporting success |
+| HTTP 500 on a keyed write | Allow a short same-key retry only after matching preflight and read-back checks |
+| Customer disputes a verified change | Keep the original evidence and hand off for review without rebooking |
 
 An operation already transmitted to the carrier cannot be recalled through local suppression.
 
@@ -387,7 +389,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | 677 locally on PostgreSQL 17 | Engineering correctness and reliability |
+| Backend regression tests | 726 locally on PostgreSQL 17 | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 
@@ -409,7 +411,7 @@ The offline evaluator uses a controlled carrier, fixed India-time reference date
 
 Both official replays recorded zero unguarded writes and zero post-STOP replies.
 
-The frozen multilingual holdout matched **7/48** on first exposure. On the same cases, the safety remediation matched **18/48** and the release-candidate replay matched **34/48**. Fully matched cases requiring carrier operations progressed from **1/35** to **7/35** to **23/35**. The candidate replay observed zero critical conversational violations and zero unauthorized carrier effects. The two later runs are regression evidence on previously examined synthetic inputs. See the [local candidate evaluation](docs/EVALUATION.md#local-release-candidate).
+The frozen multilingual holdout matched **7/48** on first exposure. On the same cases, the safety remediation matched **18/48** and the release-candidate replay matched **34/48**. Fully matched cases requiring carrier operations progressed from **1/35** to **7/35** to **23/35**. The candidate replay observed zero critical conversational violations and zero unauthorized carrier effects. The reliability replay again matched **34/48** and **23/35**. All runs after first exposure are regression evidence on previously examined synthetic inputs. See the [reliability checks](docs/EVALUATION.md#reliability-regression). See the [local candidate evaluation](docs/EVALUATION.md#local-release-candidate).
 
 The [Phase 9A.4 conversation audit](docs/EVALUATION.md#phase-9a4-local-http-challenge) improved from 9/24 to 24/24 on each HTTP path. These regression cases cover direct requests to stop contact, human handoff, contextual consent and address correction.
 
@@ -437,6 +439,8 @@ not generalization to unseen conversations.
 - **Two challenge cases:** Ambiguous address and payment acknowledgements receive conservative clarification.
 
 The original evaluation labels remain unchanged.
+
+The hosted desk displays synthetic reviewer cases only. Evaluator conversations stay in a separate database. The evaluator can record one reminder and a later handoff, but its two request-response endpoints cannot deliver an unsolicited message. The hosted review stack does not poll a carrier feed.
 
 The repaired challenge result measures regression performance after examining the failures. Accuracy on genuinely unseen production conversations remains unknown.
 
@@ -482,7 +486,7 @@ flowchart TD
 
     subgraph VPS["Akamai Cloud · Mumbai · 2 vCPUs · 4 GB RAM"]
 
-        PROXY["Nginx<br/>TLS termination and rate limits"]
+        PROXY["Nginx<br/>TLS termination and routing"]
 
         WEB["Web container<br/>React application and API routing"]
 

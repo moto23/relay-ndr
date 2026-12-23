@@ -2,7 +2,10 @@
 
 import asyncio
 from datetime import datetime
+from hashlib import sha256
+from time import monotonic
 from typing import Literal
+from uuid import UUID
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -51,6 +54,26 @@ class ShipmentWriter:
         self.client = client
         self.awb = shipment.awb
         self.city = shipment.address.city
+        # Ephemeral and bound to this credential/session. No persisted customer snapshot.
+        self._failed: tuple[UUID, bytes, float] | None = None
+
+    @staticmethod
+    def _fingerprint(current: Shipment, body: dict) -> bytes:
+        address = current.address
+        values = (
+            current.awb,
+            current.status,
+            current.payment_mode,
+            current.next_attempt,
+            current.opted_out,
+            current.timeline,
+            address.line1.get_secret_value(),
+            address.city,
+            address.pincode.get_secret_value(),
+            address.landmark.get_secret_value() if address.landmark else None,
+            body,
+        )
+        return sha256(repr(values).encode()).digest()
 
     def serviceable(self, pin: str) -> bool:
         return asyncio.run(self.client.serviceable(pin))
@@ -102,7 +125,8 @@ class ShipmentWriter:
                     return WriteOutcome.DEFINITELY_REJECTED
         except TmsReadError:
             return WriteOutcome.RETRYABLE_NOT_APPLIED
-        if matches(current, op, body) == Evidence.VERIFIED:
+        evidence = matches(current, op, body)
+        if evidence == Evidence.VERIFIED:
             # Already satisfied. Recheck through the normal ledger verification path.
             return WriteOutcome.ACKNOWLEDGED
         if action != "opt-out" and (current.opted_out or current.status != "NDR"):
@@ -114,7 +138,27 @@ class ShipmentWriter:
             return WriteOutcome.DEFINITELY_REJECTED
         if action == "payment-mode" and current.payment_mode != "COD":
             return WriteOutcome.DEFINITELY_REJECTED
-        return await self.client.send(op, action, body, authorized=lambda: self._authorized(op))
+        fingerprint = self._fingerprint(current, body)
+        failed, self._failed = self._failed, None
+        if op.replay:
+            if (
+                evidence != Evidence.INCONCLUSIVE
+                or failed is None
+                or failed[:2] != (op.key, fingerprint)
+            ):
+                return WriteOutcome.UNKNOWN
+            deadline = failed[2]
+        else:
+            # Never extend the replay window on another 500.
+            deadline = monotonic() + 12
+
+        def authorized() -> bool:
+            return self._authorized(op) and (not op.replay or monotonic() < deadline)
+
+        outcome = await self.client.send(op, action, body, authorized=authorized)
+        if outcome == WriteOutcome.HTTP_500 and evidence == Evidence.INCONCLUSIVE:
+            self._failed = (op.key, fingerprint, deadline)
+        return outcome
 
     def _authorized(self, op: Operation) -> bool:
         """Revalidate the committed operation after all preflight reads and rate waits."""
@@ -142,7 +186,17 @@ class ShipmentWriter:
 
     def verify(self, op: Operation, *, current: Shipment | None = None) -> Evidence:
         _, body = self._payload(op)
-        return matches(current or asyncio.run(self.client.shipment(self.awb)), op, body)
+        current = current or asyncio.run(self.client.shipment(self.awb))
+        evidence = matches(current, op, body)
+        failed = self._failed
+        if failed and op.key == failed[0] and evidence == Evidence.INCONCLUSIVE:
+            if self._fingerprint(current, body) != failed[1]:
+                return Evidence.PARTIAL
+            if monotonic() < failed[2]:
+                # The carrier contract permits same-key replay after a 500.
+                # This observation alone does not prove non-application.
+                return Evidence.UNCHANGED
+        return evidence
 
 
 def pilot_policy(brand: str) -> BrandPolicy:

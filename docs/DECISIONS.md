@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Reliability review after 6ba452e
+
+The sandbox instructions say to retry 5xx. The kickoff requires keyed deduplication and the previous sandbox reattempt probe recorded one event after two same-key submissions. Retention is unknown. Restrict replay to an explicit 500, the original adapter and key, matching fresh evidence and a short deadline. Never cancel a possibly applied write as unsent. The existing ledger retains ambiguous operations and fences manual resolution while the operator can acknowledge a dispute. An accepted booking has no documented amendment route.
+
+Preserve the per-key rolling limit and interactive timeout. Preserve unanswered opening replay, reminder history and database separation. The brief asks for desk visibility. The public reviewer cannot inspect evaluator traffic, which remains a demonstration limitation. No public cross-tenant access or extra evaluator endpoint is justified.
+
 ## Context rules for the local release candidate
 
 Resolve relative timing against the current proposal or an explicitly rejected day within its original validity interval. A timing correction requires a fresh summary and confirmation. A pause invalidates immediate consent. Asking to resume can display the summary until the original lease expires.

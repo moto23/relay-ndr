@@ -1,13 +1,5 @@
 # Dellivery NDR pilot discovery
 
-## Open questions from the frozen holdout
-
-Confirm whether a single failed delivery can accept more than one recovery, when a verified booking can be amended, and how results should be communicated after an uncertain write. The carrier contract supplies individual operations and read-back. It does not establish those customer policies. Review Tamil wording with a native speaker. The late Saturday reminder fixture crosses midnight, so its next reply refers to Monday. A separate fixture is needed to measure a Sunday-relative reply after a reminder.
-
-## Phase 8B policy questions
-
-The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Confirm whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).
-
 ## Users and current process
 
 Dellivery’s 40-person NDR desk in Gurugram calls customers from a spreadsheet after failed delivery attempts. The client reports reaching roughly 35% of customers, often after the courier has marked the parcel for return. Customers need a way to resolve the failure in their language. Desk agents need the conversation and shipment history plus takeover. Couriers need confirmed TMS changes on the next run. Operations leads and brands need rescue and cost visibility.
@@ -45,3 +37,11 @@ Group eligible shipments by brand, failure reason and language. Compare attempt 
 The desk needed to answer a customer after takeover. The investigation view now lets an operator preview a permitted localized reply, send it in shipment chat and see who sent it in the history. The audit records role and time. The shared operator credential cannot identify individual staff members. External messaging and outbound telephony remain outside the verified channel.
 
 The dashboard measures average and median elapsed time from conversation opening to the first verified change. Opt-outs and returns count toward resolution. The rescue numerator includes verified delivery attempts, address corrections and prepaid changes. Customer receipt, payment settlement and the four-week RTO target require carrier and business follow-up. A seeded reviewer clock cannot establish the pilot median. [Final replay and cost assumptions](EVALUATION.md#final-official-replay-and-cost)
+
+## Open questions from the frozen holdout
+
+Confirm whether a single failed delivery can accept more than one recovery, when a verified booking can be amended, and how results should be communicated after an uncertain write. The carrier contract supplies individual operations and read-back. It does not establish those customer policies. Review Tamil wording with a native speaker. The late Saturday reminder fixture crosses midnight, so its next reply refers to Monday. A separate fixture is needed to measure a Sunday-relative reply after a reminder.
+
+## Phase 8B policy questions
+
+The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Confirm whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).

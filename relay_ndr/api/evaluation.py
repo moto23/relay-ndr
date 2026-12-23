@@ -113,7 +113,7 @@ class EvaluationRuntime:
         with Session(self.service.engine) as db:
             row = db.get_one(Conversation, binding.chat_id)
             operation, stage, language = row.operation, row.stage, row.language
-        if stage in {"handoff", "optout_review"}:
+        if stage in {"handoff", "human", "optout_review"}:
             return messages
         if stage == "optout_pending":
             # Resolve the blocker first. The existing claim logic rejects suppressed

@@ -157,6 +157,8 @@ class TmsReadClient:
         status = response.status_code
         if status in (429, 503):
             self._budget.defer(retry_after(response.headers.get("retry-after", "")))
+        if status == 500:
+            return WriteOutcome.HTTP_500
         if status == 429:
             return WriteOutcome.RETRYABLE_NOT_APPLIED
         if status in (400, 401, 403, 404, 422):

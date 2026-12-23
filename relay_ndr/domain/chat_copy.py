@@ -18,6 +18,21 @@ COPY = {
         "நிலுவையில் இருந்த கோரிக்கையை நிறுத்திவிட்டேன். புதிய கோரிக்கையைச் செயல்படுத்தவில்லை. "
         "விநியோகக் குழு அதைப் பரிசீலிக்கும்.",
     ),
+    "dispute": (
+        "I've noted your correction. The earlier change was verified. "
+        "I've left it in place for the delivery desk to review.",
+        "आपकी आपत्ति दर्ज की है। पहले से सत्यापित बदलाव को बदला नहीं है। डिलीवरी टीम इसकी जाँच करेगी।",
+        "Baat note kar li hai. Pehla verified change abhi wahi hai. Delivery team check karegi.",
+        "உங்கள் திருத்தத்தைக் குறித்துள்ளேன். உறுதியான முந்தைய மாற்றத்தை மாற்றவில்லை. விநியோகக் குழு சரிபார்க்கும்.",
+    ),
+    "write_review": (
+        "I've noted your message. I couldn't verify the requested change. "
+        "I've referred it to the delivery desk for review.",
+        "आपका संदेश मिला। बदलाव की पुष्टि नहीं हो सकी। मामला डिलीवरी टीम को जाँच के लिए भेजा है।",
+        "Message mil gaya. Change verify nahi hua. Delivery team ko review ke liye bheja hai.",
+        "உங்கள் செய்தி கிடைத்தது. மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. "
+        "விநியோகக் குழுவின் ஆய்வுக்கு அனுப்பியுள்ளேன்.",
+    ),
     "pending_conflict": (
         "The earlier request may already have reached the carrier. "
         "I haven't applied your new request. The delivery desk will review it.",
@@ -145,10 +160,14 @@ COPY = {
         "பொருளைப் பெறும்போது பணம் செலுத்துவதற்குப் பதிலாக இணையத்தில் செலுத்த விரும்புகிறீர்களா?",
     ),
     "help": (
-        "I can only help with this shipment. Change the time, address or payment method?",
-        "मैं इस डिलीवरी में मदद कर सकता हूँ। क्या बदलना है?",
-        "Main is delivery mein madad kar sakta hoon. Kya badalna hai?",
-        "இந்த விநியோகம் தொடர்பாக உதவ முடியும். என்ன மாற்ற வேண்டும்?",
+        "For this shipment, ask about delivery time, address, payment or return. "
+        "Say “human” for the desk or STOP to end messages.",
+        "समय, पता, भुगतान या वापसी के बारे में बताइए। टीम से बात करने के लिए “इंसान से बात” "
+        "और संदेश बंद करने के लिए STOP लिखें।",
+        "Time, address, payment ya return ke baare mein batayein. "
+        "Team ke liye “agent” ya messages band karne ke liye STOP likhein.",
+        "நேரம், முகவரி, கட்டணம் அல்லது திருப்பி அனுப்புதல் பற்றி கேளுங்கள். "
+        "உதவிக்கு “ஒருவரிடம் பேச வேண்டும்”, செய்திகளை நிறுத்த STOP என எழுதுங்கள்.",
     ),
     "slot": (
         "Please give a day and a morning, afternoon or evening slot, "

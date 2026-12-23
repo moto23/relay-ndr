@@ -715,3 +715,151 @@ def test_pin_lost_between_confirmation_and_dispatch(tenants, monkeypatch):
     with Session(engine) as db:
         row = db.get_one(Conversation, binding.chat_id)
         assert db.get_one(LedgerEntry, row.operation).state == "rejected"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["unapplied", "applied", "stale", "partial", "timeline", "unrelated", "persistent", "timeout"],
+)
+def test_write_recovery_and_dispute(tenants, monkeypatch, fault):
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.api.frontend import cases
+    from relay_ndr.domain.chat_copy import say
+    from relay_ndr.domain.recovery import ChangeDisposition
+    from relay_ndr.services.operator import reply_options, resolve, send_reply, takeover
+    from relay_ndr.services.writeback import timeline
+
+    engine, a, other = tenants
+    requests = []
+    stale = json.loads(json.dumps(a.shipment))
+
+    def wire(request):
+        if request.method == "POST":
+            requests.append((request.headers["Idempotency-Key"], request.url.path, request.content))
+            if len(requests) == 1 or fault == "persistent":
+                if fault == "timeout":
+                    raise httpx.ReadTimeout("lost")
+                if fault in ("applied", "stale"):
+                    a.handle(request)
+                elif fault == "partial":
+                    a.shipment.update(next_attempt=dict(date="2026-01-05", slot="evening"))
+                elif fault == "timeline":
+                    a.shipment["timeline"].append({"event": "REATTEMPT_SCHEDULED"})
+                elif fault == "unrelated":
+                    a.shipment["address"]["city"] = "Elsewhere"
+                return httpx.Response(500)
+            if fault == "stale" and requests[-1] == requests[0]:
+                # Carrier has already applied this key. Both preceding GETs lagged.
+                return httpx.Response(200, json=a.shipment)
+        elif fault == "stale" and len(requests) == 1:
+            return httpx.Response(200, json=stale)
+        return a.handle(request)
+
+    a.client.transport = httpx.MockTransport(wire)
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    rt = evaluation.sandbox_runtime(engine)
+    session, _ = rt.open("parcel", a.key)
+    chat = rt.sessions[session].chat_id
+    day = datetime.now(IST).date() + timedelta(days=1)
+    if day.weekday() == 6:
+        day += timedelta(days=1)
+    rt.reply(session, uuid4(), f"{day} morning")
+    delivery = uuid4()
+    verified = fault in ("unapplied", "applied", "stale")
+    if verified:
+        assert rt.reply(session, delivery, "yes")[-1] == say("verified", "en")
+        assert rt.reply(session, uuid4(), "Thanks for your help") == []
+        with pytest.raises(ValueError):
+            takeover(rt.service, chat)
+        followup = "That is wrong, please change the time"
+    else:
+        with pytest.raises(HTTPException) as error:
+            rt.reply(session, delivery, "yes")
+        assert error.value.status_code == 409
+        followup = "What happened?"
+
+    expected = [say("dispute" if verified else "write_review", "en")]
+    request_id = uuid4()
+    assert rt.reply(session, request_id, followup) == expected
+    assert rt.reply(session, request_id, followup) == expected
+    assert not rt.reply(session, uuid4(), "yes")
+    takeover(rt.service, chat)
+    with Session(engine) as db:
+        assert db.execute(cases(a.client.source)).one().status == "human"
+        row = db.get_one(Conversation, chat)
+        assert str(row.operation) == requests[0][0]
+        assert reply_options(row) == [say("operator_review", "en")]
+    send_reply(rt.service, chat, a.client.source, uuid4(), say("operator_review", "en"))
+    with pytest.raises(ValueError):
+        resolve(rt.service, chat, uuid4(), ChangeDisposition(kind="return_to_origin"))
+    assert rt.reply(session, uuid4(), "What now?") == []
+    events = timeline(engine, a.client.source, "parcel")
+    assert events[-1].state == ("verified" if verified else "escalated")
+    if fault in ("partial", "timeline", "unrelated"):
+        assert events[-1].reason == "partial"
+    if fault == "unapplied":
+        assert [e.reason for e in events][2:5] == [
+            "http_500",
+            "readback_claimed",
+            "unchanged_after_500",
+        ]
+        assert (events[5].at - events[4].at).total_seconds() >= 1.99
+    assert len(set(requests)) == 1 and not other.requests
+    assert len(requests) == {"unapplied": 2, "stale": 2, "persistent": 3}.get(fault, 1)
+    assert len(a.writes) == int(verified)
+
+
+@pytest.mark.parametrize(
+    "interrupt", ["stop", "correction", "restart", "late_effect", "changed", "outage", "expired"]
+)
+def test_ambiguous_replay_fences(tenants, monkeypatch, interrupt):
+    from sqlalchemy.orm import Session
+
+    from relay_ndr.domain.recovery import State
+    from relay_ndr.services.writeback import advance
+
+    engine, a, _ = tenants
+    a.reason = "COD_NOT_READY"
+    posts = []
+
+    def wire(request):
+        if request.method == "POST":
+            posts.append(request)
+            return httpx.Response(500)
+        if posts and interrupt == "outage":
+            return httpx.Response(403)
+        return a.handle(request)
+
+    a.client.transport = httpx.MockTransport(wire)
+    monkeypatch.setattr(evaluation, "Dellivery", lambda key: a.client)
+    rt = evaluation.sandbox_runtime(engine)
+    session, _ = rt.open("parcel", a.key)
+    binding = rt.sessions[session]
+    chat, writer = binding.chat_id, binding.writer
+    for turn in ["pay online", "yes"]:
+        rt.service.receive(chat, uuid4(), turn)
+    with Session(engine) as db:
+        key = db.get_one(Conversation, chat).operation
+    assert advance(engine, key, writer) == State.CHECK
+    outage = interrupt == "outage"
+    assert advance(engine, key, writer) == (State.CHECK if outage else State.RETRY_WRITE)
+    if interrupt == "stop":
+        assert not rt.service.receive(chat, uuid4(), "STOP")
+    elif interrupt == "correction":
+        assert rt.service.receive(chat, uuid4(), "I need a human")
+    elif interrupt == "restart":
+        writer = ShipmentWriter(engine, a.client, Shipment.model_validate(a.shipment))
+    elif interrupt == "late_effect":
+        a.handle(posts[0])
+    elif interrupt == "changed":
+        a.shipment["address"]["line1"] = "Changed Street"
+    elif interrupt == "expired":
+        monkeypatch.setattr("relay_ndr.services.dellivery.monotonic", lambda: float("inf"))
+    for _ in range(3):
+        with Session(engine) as db, db.begin():
+            db.get_one(LedgerEntry, key).eligible_at = datetime.now(IST) - timedelta(seconds=1)
+        state = advance(engine, key, writer)
+    assert state == (State.VERIFIED if interrupt == "late_effect" else State.ESCALATED)
+    assert len(posts) == 1

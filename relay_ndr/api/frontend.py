@@ -295,7 +295,7 @@ def customer(
 
 status_expr = case(
     (Contact.stopped.is_(True), "stopped"),
-    (Conversation.stage == "handoff", "handoff"),
+    (Conversation.stage.in_(("human", "handoff")), Conversation.stage),
     (LedgerEntry.state.in_(("verified", "rejected", "escalated")), LedgerEntry.state),
     else_=Conversation.stage,
 )
@@ -663,6 +663,7 @@ def detail(rt: Runtime, _role: Role, case_id: UUID) -> CaseDetail:
             a
             for a in ("reattempt", "prepaid", "return_to_origin")
             if status == "human"
+            and row.operation is None
             and rt.service.allows(BrandPolicy.model_validate(row.policy), row.reason, a)
         ]
         return CaseDetail(

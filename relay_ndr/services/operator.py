@@ -19,15 +19,18 @@ def takeover(service: ConversationService, case_id: UUID) -> None:
         row, contact = service._locked(db, case_id)
         if contact.stopped:
             raise ValueError("Case cannot be taken over")
-        if row.operation is not None:
-            prior = db.get_one(LedgerEntry, row.operation)
-            if row.stage != "handoff" or prior.state not in (State.VERIFIED, State.REJECTED):
-                raise ValueError("Case cannot be taken over")
-            # Keep the prior ledger and shipment timeline. Release only the chat pointer.
-            row.operation = None
         if row.stage == "human":
             return
-        if row.stage not in ACTIVE | {"handoff", "provider_unavailable"}:
+        if row.operation is not None:
+            prior = db.get_one(LedgerEntry, row.operation, with_for_update=True)
+            failed = prior.state in (State.ESCALATED, State.REJECTED)
+            disputed = prior.state == State.VERIFIED and row.stage == "handoff"
+            if not (failed or disputed) or row.stage not in {"submitted", "handoff"}:
+                raise ValueError("Case cannot be taken over")
+            # Retain ambiguous and disputed operations for reply-only review.
+            if prior.state == State.REJECTED:
+                row.operation = None
+        elif row.stage not in ACTIVE | {"handoff", "provider_unavailable"}:
             raise ValueError("Case cannot be taken over")
         row.stage = "human"
         row.taken_over_at = service.clock()
@@ -47,7 +50,11 @@ def resolve(
         if row.operation == key and prior and prior.command == command.model_dump(mode="json"):
             return key
         policy = BrandPolicy.model_validate(row.policy)
-        if row.stage != "human" or not service.allows(policy, row.reason, command.kind):
+        if (
+            row.operation
+            or row.stage != "human"
+            or not service.allows(policy, row.reason, command.kind)
+        ):
             raise ValueError("Manual action prohibited")
         if isinstance(command, Reattempt) and not valid_day(
             command.day.isoformat(), service._today()
@@ -61,8 +68,10 @@ def resolve(
 
 
 def reply_options(row: Conversation) -> list[str]:
-    if row.stage != "human" or row.taken_over_at is None or row.operation:
+    if row.stage != "human" or row.taken_over_at is None:
         return []
+    if row.operation:
+        return [say("operator_review", row.language)]
     policy = BrandPolicy.model_validate(row.policy)
     keys = ["operator_review", "help"]
     if ConversationService.allows(policy, row.reason, "reattempt"):

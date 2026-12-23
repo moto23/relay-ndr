@@ -88,7 +88,12 @@ _SELF_REPORT = re.compile(
 _NEGATED = re.compile(
     r"\b(?:didn't|didnt|did not|never) (?:ask|tell|say|request)\b|"
     r"(?:don't|dont|do not|never|not to)(?: want to)? "
-    r"(?:stop|unsubscribe|lose|remove|delete|erase|leave me alone)|"
+    r"(?:stop|unsubscribe|opt out|lose|remove|delete|erase|leave me alone)|"
+    r"\b(?:don'?t|do not|never) (?:want you to |wish to |want to be )?"
+    r"(?:opt me out|opt out|removed|remove me|stop|unsubscribe)|"
+    r"\b(?:do not|don'?t) (?:want|need) (?:to )?(?:be )?unsubscribed|"
+    r"\b(?:if i|how (?:can|do) i|what if|why did you) (?:opt out|unsubscribe|stop)|"
+    r"बंद न करें|நிறுத்தாதீர்கள்|(?:messages?|updates?) (?:band|bnd) na karo|"
     r"(?:stop|unsubscribe) (?:mat|nahi)|"
     r"\b(?:band|bnd) (?:mat|nahin?|nhi)(?: |$)|बंद (?:मत|नहीं)|நிறுத்த வேண்டாம்"
 )
@@ -126,6 +131,17 @@ _BLOCK = re.compile(
 )
 
 _INDIRECT_BLOCK = re.compile(
+    rf"^(?:(?:please|kindly|can you|could you) )?(?:i (?:wish|want|would like) to |i'd like to )?"
+    rf"(?:opt (?:me )?out(?: (?:of|from) (?:your |all |these )?{_CHANNEL})?|"
+    r"(?:remove|take) me (?:from|off) (?:your |the )?(?:mailing |contact |sms |calling )?list)"
+    r"(?: please| now)?$|"
+    rf"\b(?:i (?:no longer (?:wish|want) to|would prefer not to)|i'd rather not) "
+    rf"(?:receive|get) (?:any |more |your |these |further )*{_CHANNEL}\b|"
+    rf"\b{_CHANNEL} (?:ab )?(?:nahin?|nhi) chahiye\b|"
+    r"(?:संदेश|मैसेज|कॉल|अपडेट) (?:अब )?(?:नहीं चाहिए|न करें|न भेजें)|"
+    r"(?:मेरे|इस) नंबर पर (?:अब )?(?:कोई )?(?:संदेश|मैसेज|कॉल) न (?:भेजें|करें)|"
+    r"(?:தகவல்|தகவலும்|செய்தியும்|செய்திகளை|மெசேஜ்) (?:இனி )?அனுப்ப (?:வேண்டாம்|கூடாது)|"
+    r"(?:என்னை|என்னுடன்) (?:இனி )?தொடர்பு கொள்ளாதீர்கள்|"
     rf"\bi(?:'d| would) (?:rather|prefer)(?: that)? you never "
     rf"(?:{_CHANNEL}|called|texted|messaged|contacted|pinged|bothered) "
     r"(?:me|(?:this|my) (?:phone )?number)\b|"
@@ -212,7 +228,10 @@ def _human_request(clean: str) -> bool:
     if _REPORTED.search(clean) or re.search(
         r"\b(?:don't|dont|do not|never) (?:need|want|call|connect|transfer|speak|talk|ask)|"
         r"\b(?:not|didn't|didnt) (?:ask|asking|request|requesting|to connect)\b|"
-        r"no need to|baat nahi|बात नहीं|பேச வேண்டாம்|"
+        r"no need to|baat nahi|baat mat|बात नहीं|बात मत|பேச வேண்டாம்|பேசவேண்டாம்|"
+        r"\b(?:no|without) (?:an? )?(?:agent|human|manager|supervisor)|"
+        r"(?:agent|human|manager) (?:ki zarurat nahi|nahi chahiye|vendam)|"
+        r"(?:कर्मचारी|एजेंट) (?:नहीं चाहिए|से बात नहीं)|"
         r"\b(?:don't|dont|do not|never) (?:put|route|send|escalate)|"
         r"\b(?:agent|manager|supervisor) (?:called|spoke|came|visited|left)\b",
         clean,
@@ -238,6 +257,11 @@ def _human_request(clean: str) -> bool:
         re.search(
             r"\b(?:human|agent|supervisor|manager|representative|real person)\b|"
             r"\b(?:speak to|talk to|need|connect me to) a person\b|"
+            r"\b(?:speak|talk|connect me) (?:to|with) (?:somebody|someone|a real person)"
+            r"(?: (?:from|on) (?:your |the )?(?:team|support))?(?: please| now)?$|"
+            r"\b(?:kisi|koi) (?:insaan |bande |staff )?se baat\b|"
+            r"(?:कर्मचारी|एजेंट|प्रतिनिधि|अधिकारी|मैनेजर) से (?:मेरी )?बात|"
+            r"(?:ஒருவரிடம்|ஊழியரிடம்|பிரதிநிதியிடம்|யாரிடமாவது) பேச(?:ணும்| வேண்டும்|லாமா)|"
             r"\b(?:get|ask|have) (?:someone|somebody)(?: from (?:your|the) (?:side|team))? "
             r"to (?:call|ring) (?:me|us)\b|"
             r"\b(?:senior|insaan|manager|agent) se baat|किसी से बात|इंसान से बात|"

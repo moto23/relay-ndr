@@ -35,6 +35,7 @@ _REPORTED = _terms(
 )
 _UNCERTAIN = _terms(
     r"unavailable|mudiyathu|matten|vendam|maybe|perhaps|might|unsure|why|when|how|"
+    r"nhi|மாட்டேன்|"
     r"failed|broken|expired|unable|instead of|"
     r"without|if|unless|whether|not|no|never|don't|dont|didn't|"
     r"can't|cannot|won't|wouldn't|didnt|avoid|policy|status|already|paid|"
@@ -70,6 +71,11 @@ _PAYMENT = _terms(
     r"(?:upi|gpay|phonepe|paytm) (?:se |la )?(?:pay|kar sak(?:ta|ti)|karo)|"
     r"(?:online|onlne|onlin|onlyn) pay|online payment|"
     r"(?:payment|upi) link|link (?:to pay|to settle (?:it|this|the amount))|"
+    r"(?:want to|like to|can i|let me|please) prepay|pay in advance|"
+    r"(?:pay|switch|change|convert) (?:my |this )?(?:cod )?(?:order )?to prepaid|"
+    r"(?:online|upi) (?:se )?(?:paise (?:de du|bheju)|kar du|kar doon|payment karu)|"
+    r"(?:ऑनलाइन|यूपीआई से) (?:पैसे (?:दे दूं|दे दूँ|भेज दूँ)|पे कर दूँ)|"
+    r"(?:upi|யூபிஐ) (?:மூலம்|வழியாக) (?:பணம் )?(?:செலுத்தலாமா|கட்டலாமா|செலுத்துகிறேன்)|"
     r"(?:switch|convert)(?: it)? to prepaid|"
     r"ऑनलाइन भुगतान|ऑनलाइन पेमेंट|यूपीआई से भुगतान|"
     r"(?:फ़ोन|फोन|मोबाइल) से (?:ही )?(?:चुका|भुगतान कर|पैसे दे) (?:दूँ|दूं|सकता हूँ|सकती हूँ)|"
@@ -87,7 +93,12 @@ _CIRCUMSTANCE = _terms(
 _DECLINE = re.compile(
     r"(?:please )?(?:i (?:do not|don't|dont|no longer) want "
     r"(?:it|this|(?:the |this |my )?(?:parcel|order|package|delivery))|"
-    r"(?:mujhe )?(?:yeh? |mera )?(?:parcel|order|package) nahin? chahiye|"
+    r"i (?:won't|will not|wont|refuse to) (?:accept|take|receive) "
+    r"(?:(?:this|the|my) )?(?:parcel|order|package|delivery)|"
+    r"(?:mujhe )?(?:yeh? |mera )?(?:parcel|order|package) (?:nahin?|nhi) (?:chahiye|lena(?: hai)?)|"
+    r"(?:मुझे )?(?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) (?:नहीं लेना(?: है)?|लेना नहीं है)|"
+    r"(?:naan )?(?:intha )?(?:parcel|order) (?:vaanga|vanga) ma+te+n|"
+    r"(?:நான் )?(?:இந்த )?(?:பார்சல்|ஆர்டர்) வாங்க மாட்டேன்|"
     r"(?:मुझे )?(?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) नहीं चाहिए|"
     r"मुझे (?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) रखना (?:ही )?नहीं है|"
     r"(?:எனக்கு )?(?:இது|பார்சல்|ஆர்டர்) (?:தேவையில்லை|வேண்டாம்)|"
@@ -114,6 +125,10 @@ def disposition(clean: str, timed: bool) -> Intent | None:
     if switch and re.search(r"\b(?:upi|online|paytm) se (?:le|pay)", phrase):
         phrase = phrase[: switch.start()] + " pay online " + phrase[switch.end() :]
         tokens = set(phrase.split())
+    if re.search(r"""["“”‘]|(?<!\w)'""", clean) and (
+        _PAYMENT.search(phrase) or tokens & (REFUSAL_CUES | PAYMENT_CUES)
+    ):
+        return "unclear"
     if _DECLINE.fullmatch(clean):
         return "refusal"
     insult = _INSULT.search(phrase) or phrase == "stupid"

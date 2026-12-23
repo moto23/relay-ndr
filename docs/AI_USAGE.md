@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Reliability review after 6ba452e
+
+Codex used the supplied Claude audit to select reproductions, checked the client brief, kickoff, cached carrier instructions and prior duplicate-key evidence, then implemented bounded recovery, review and language changes. All new carrier faults used HTTP fixtures. Human review of transcripts and native Tamil validation remain open. The audit score is an estimate and was excluded from verification.
+
 ## Local release candidate
 
 Codex reviewed the frozen traces and used observed error classes to improve scoped timing, address and consent rules. The same frozen runner measured regression after changes, and the six established replay sets were run against both candidates with local fixtures. No external model, live carrier or telephone request was used. Human transcript adjudication and native Tamil review remain outstanding.
