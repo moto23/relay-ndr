@@ -2,7 +2,9 @@
 
 ## Reading the release results
 
-[Release CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) ran 467 backend tests. Pilot and challenge numbers below come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack. The [hosted receipt](PHASE_8C_PROGRESS.md) describes the synthetic browser and API checks.
+The [Phase 9A.3B receipt](PROGRESS.md) records 538 local PostgreSQL tests, including 50 voice tests, and unchanged replay scores. The [earlier Phase 8C CI](https://github.com/moto23/relay-ndr/actions/runs/51087852451) ran 467 tests. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
+
+The two live trial attempts tested provider delivery separately from scheduler behavior. One expired and one produced nine connected seconds with human confirmation. This sample cannot establish a delivery rate or recovery impact. Automated tests cover both observed report shapes, mismatched identities, timeouts, expiry, consent, concurrency, suppression, restart and fallback. Answering a call contributes zero verified shipment recoveries.
 
 | Split | Scoring question | Evidence boundary |
 | --- | --- | --- |

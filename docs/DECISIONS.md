@@ -46,7 +46,11 @@ Keep refusal, payment and direct-abuse evidence in the shared domain interpreter
 - Serialize global and provider admission under the existing PostgreSQL advisory lock. A secondary request needs its own admission. Retain failed and unknown reservations across restarts.
 - Use single-use, path-restricted sandbox write permissions in the bounded check. Keep its ledger for inspection. Use disposable per-test schemas for synthetic frontend tests so repeated runs cannot reuse or expire a shared demo session.
 
-### Outbound telephony assessment
+### Phase 9A.3B · one-way reminders only
+
+Choose an authenticated, message-filtered delivery report over a public callback. Infobip serves a report once, so preserve the receipt and reconcile uncertain results without redialing. Only a private synthetic trial can use the provider. The two approved attempts are spent. The [architecture](../ARCHITECTURE.md#no-response-voice-reminders) describes the dispatch lock and the trade-off between duplicate prevention and missed sends. Use chat for consent and operator contact. One English reminder was heard. No live interactive recovery or outbound bonus is claimed.
+
+### Earlier outbound telephony assessment
 
 The current speech controls require a customer in the browser. An outbound pilot would need an approved calling account and number, verified consent and suppression checks before dialing, authenticated callbacks, caller verification before discussing a shipment, stable delivery IDs, and a staffed transfer path. Reuse the conversation service for reviewed transcripts and explicit confirmation. Evaluate language accuracy, interruption handling, call latency, retention and cost per verified rescue using approved synthetic numbers first. Vendor access, policy approval and measurements are pending. No outbound bonus claimed.
 

@@ -1,6 +1,8 @@
 import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from datetime import timedelta
 from logging import getLogger
 
 from fastapi import FastAPI, Request
@@ -19,9 +21,12 @@ from relay_ndr.api.frontend import router as frontend_router
 from relay_ndr.api.health import router as health_router
 from relay_ndr.core.config import Settings
 from relay_ndr.integrations.dellivery import Dellivery
+from relay_ndr.integrations.recovery_agent import DisabledAgent
 from relay_ndr.persistence.database import create_db_engine
 from relay_ndr.services.automation import AutomationSettings, Operations, maintain, periodic
+from relay_ndr.services.conversations import ConversationService
 from relay_ndr.services.reviewer import cleanup
+from relay_ndr.services.voice import TrialSettings, trial_cycle
 
 logger = getLogger(__name__)
 
@@ -64,6 +69,25 @@ def create_app(
 
                 tasks.append(asyncio.create_task(periodic(resume_sessions, 10)))
             automation = AutomationSettings()
+            if (
+                cfg.mode == "disabled"
+                and not enable_eval
+                and not automation.enabled
+                and os.getenv("RELAY_INFOBIP_VOICE_ENABLED", "").lower() == "true"
+            ):
+                # Dedicated, operator-prepared synthetic database only. No TMS binding.
+                trial = TrialSettings()
+                private = ConversationService(
+                    engine,
+                    DisabledAgent(),
+                    reminder_delay=timedelta(minutes=30),
+                    handoff_delay=timedelta(minutes=30),
+                )
+
+                async def check_trial() -> None:
+                    await asyncio.to_thread(trial_cycle, private, trial)
+
+                tasks.append(asyncio.create_task(periodic(check_trial, 10)))
             if automation.enabled:
                 if enable_eval or cfg.mode != "live" or not automation.tms_key:
                     raise ValueError("Automation requires dedicated live operations")

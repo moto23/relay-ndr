@@ -1,6 +1,16 @@
 # Single-host release runbook
 
-## Phase 9A.2 · production release
+## Phase 9A.3B · production release
+
+The [release receipt](PROGRESS.md) identifies the application snapshot and images. Both APIs and migration services use the same verified backend. The frontend image, Compose files, volumes and schema 0009 are unchanged. The build snapshot is a Git tree created before publishing documentation. Only allowlisted paths enter the archive.
+
+**Keep calling disabled.** No Infobip variables belong in the hosted reviewer or evaluator environment. A new reviewer session shows simulated reminders on shipments 4, 9 and 13. Use the existing HTTPS probe below to check those histories and access isolation.
+
+The private scheduler requires the frontend, evaluator and carrier automation to be disabled. It reads process variables under `RELAY_INFOBIP_` only when `VOICE_ENABLED` is explicitly true. A future authorized test needs a dedicated synthetic database, source `voice-trial`, a synthetic AWB starting with `SYNTHETIC-`, a specific `CONSENT_CHAT`, timezone-aware `CONSENT_UNTIL` and `EXPIRES_AT`, verified `TEST_TO_NUMBER`, trial `FROM_NUMBER`, `BASE_URL` and protected `API_KEY`. Default `MAX_CALLS` is zero and `PREVIOUS_ATTEMPTS` defaults to two. Preserve both prior attempts across database restores. No additional budget is authorized. Do not infer an expiry from the displayed remaining days.
+
+For rollback, drain web and both APIs, preserve current records and verify the schema. Confirm the `pre-9a3b` tags match the prior API and web digests in [progress](PROGRESS.md) and migration prefixes `e1cc69cbd1a6` and `0ba98fd0d6ee` respectively for reviewer and evaluator. Restore the four backend latest tags, switch the current symlink atomically to `/srv/relay/b69e4ca06779eec7017ad19d7bd17e02d3dbd7f3` and use the existing wrapper with `up -d --no-deps --no-build --pull never --force-recreate migrate evaluator-migrate`. Require both exit codes zero. Repeat for `api evaluator-api` with `--wait`. Check drift, start the unchanged web container and verify HTTPS and isolation with the matching prior probe. Do not overwrite either database. Reopen evaluator sessions as needed.
+
+## Phase 9A.2 · previous production release
 
 The web, API and migration images use the staged Git tree `b69e4ca06779eec7017ad19d7bd17e02d3dbd7f3` (tag `b69e4ca06`). The release preceded the publication commit. The archive excludes tests and documentation. The tree ID identifies the local build snapshot. It is not a public commit. The release check compares the allowlisted archive contents against the publication tree. Both databases remain at `0009_workflow_decision`. See [verification](PROGRESS.md) for image digests and restore checks.
 

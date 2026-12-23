@@ -51,6 +51,19 @@ def exercise(client: httpx.Client, load: bool) -> None:
     owner, items = session()
     other, second = session()
     require(len(items) == 20 and set(items.values()).isdisjoint(second.values()), "isolation")
+    for number, language in [(4, "hi"), (9, "en"), (13, "hinglish")]:
+        path = FRONT + "/cases/" + items[f"SYNTHETIC-{number}"]
+        events = request("GET", path, headers=owner)["timeline"]
+        simulated = [e for e in events if e["state"] == "simulated_voice_reminder"]
+        require(
+            len(simulated) == 1
+            and simulated[0]["reason"].startswith(language + ":")
+            and simulated[0]["action"] == "automation"
+            and not any(e["state"].startswith("voice_") for e in events),
+            "localized simulated reminder only",
+        )
+        request("GET", path, 404, other)
+    print("Three scoped simulated voice reminders passed")
     case = FRONT + "/cases/" + items["SYNTHETIC-1"]
     request("GET", case, 404, other)
     request("POST", case + "/customer-access", 404, other)

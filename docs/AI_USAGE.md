@@ -1,5 +1,9 @@
 # AI assistance and verification
 
+## Phase 9A.3B · voice preparation and acceptance
+
+Codex reviewed Infobip's contract, prepared the [controlled checks](PROGRESS.md), integrated the reminder scheduler and verified the release. After a reporting permission failure the owner replaced the key. Two authorized standard English text-to-speech requests used synthetic content and the owner's verified number. The first expired. The owner confirmed hearing the delivery-time instruction on the second. No customer transcript, recording or external LLM was used. Scheduler tests used controlled responses. Public reviewers see simulations only.
+
 ## Phase 9A.2 · conversational recovery and reviewer continuity
 
 Codex reproduced the reported sequence, edited the workflow and UI, and ran synthetic tests. No external inference, audio upload or live carrier operation was used for this work. A local structured classifier received two masked turns on the existing 60-case replay. Its detail and reattempt suggestions left actions and strict matches at 58/60. Neither failure justified relaxing consent. Scripted provider responses covered payment, refusal, suppression and unavailability. These checks measure application behavior, not a provider's accuracy.

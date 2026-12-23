@@ -356,7 +356,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | 488 | Engineering correctness and reliability |
+| Backend regression tests | 538 | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 
@@ -746,7 +746,7 @@ A verified carrier update establishes that the requested operation was recorded.
 - An evaluator conversation may need reopening after an API restart.
 - Reviewer pincode serviceability uses documented synthetic fixtures.
 - Browser voice assistance depends on browser and device support. Speech recognition may use the browser provider's services.
-- Outbound telephone calls and external customer messaging are outside the current demonstration.
+- Reviewers can inspect simulated voice reminders in the timelines of shipments 4, 9 and 13. A verified recipient heard one [private Infobip trial reminder](docs/PROGRESS.md). The public application cannot call customers.
 - The single-host deployment remains dependent on host and DNS availability.
 
 ---

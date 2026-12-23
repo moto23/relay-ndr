@@ -4,6 +4,14 @@ A customer can change their mind while a carrier request is waiting. Two questio
 
 [Review the product](README.md#two-minute-review) · [Wire contracts](docs/API_CONTRACT.md) · [Runbook](docs/DEPLOYMENT.md) · [Decision history](docs/DECISIONS.md)
 
+## No-response voice reminders
+
+The [scheduler](relay_ndr/services/conversations.py) commits the existing chat reminder and a voice reservation together. A [private trial](relay_ndr/services/voice.py) binds consent to one synthetic chat. A PostgreSQL transaction advisory lock serializes the lifetime budget check. Committed reservations count even if the process exits before sending. Message IDs derive from the conversation UUID. A restart polls outstanding decisions and never replays the POST.
+
+The dispatcher reacquires the contact and chat locks in the same order as STOP. It rechecks version, consent, expiry, Sunday in India, takeover, replies and stage. It holds those locks during one bounded provider request. This can briefly delay a competing STOP. Suppression committed before dispatch wins. An already submitted call cannot be recalled by a chat message. Polling uses a separate lock and a filtered authenticated GET. Missing or uncertain reports become unresolved after three minutes. A report consumed immediately before a crash may need manual investigation.
+
+The [Infobip adapter](relay_ndr/integrations/voice.py) uses fixed synthetic text and one configured test recipient. A report records an outcome in the existing decision timeline. It cannot confirm a proposal or submit a carrier operation. The original handoff deadline remains active. Reviewers receive a local simulation with a localized script. Evaluator jobs receive no voice provider.
+
 ## One host, two application boundaries
 
 The [production Compose file](compose.production.yaml) and [review overlay](compose.review.yaml) run on the existing Mumbai VPS. Host Nginx terminates HTTPS and applies rate limits. Unprivileged web Nginx binds to loopback through Docker, serves the compiled React application and routes only approved API paths. The two FastAPI processes run the same code with different configuration.

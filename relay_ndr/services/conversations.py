@@ -65,6 +65,7 @@ from relay_ndr.persistence.chat import (
     WorkflowDecision,
 )
 from relay_ndr.persistence.ledger import LedgerEntry
+from relay_ndr.services.voice import VoiceReminders
 from relay_ndr.services.writeback import submit_in_session
 
 REASONS = {
@@ -426,7 +427,7 @@ class ConversationService:
             )
             return [msg]
 
-    def tick(self, chat_id: UUID) -> list[str]:
+    def tick(self, chat_id: UUID, *, voice: VoiceReminders | None = None) -> list[str]:
         with Session(self.engine) as db, db.begin():
             row, contact = self._locked(db, chat_id)
             if contact.stopped:
@@ -450,7 +451,11 @@ class ConversationService:
             msg = say("reminder", row.language)
             self.record(db, row, "reminder", "no_response")
             db.add(ChatTurn(chat_id=chat_id, delivery_id=uuid5(chat_id, "reminder"), outbound=msg))
-            return [msg]
+            version = row.version
+            reserved = voice is not None and voice.reserve(self, db, row)
+        if reserved and voice is not None:
+            voice.dispatch(self, chat_id, version)
+        return [msg]
 
     def receive(
         self,

@@ -1,5 +1,60 @@
 # Implementation progress
 
+## Phase 9A.3B · hosted release · 23 December 2026 IST
+
+Base `f2662a4`. The owner reported 15 free outgoing calls and 13 days remaining before testing. Two free-trial attempts were authorized and both were used. No purchase or upgrade was made. The remaining provider balance, billing statement and exact expiry were not independently verified.
+
+**No further calls authorized.** Both local reservations have terminal receipts. Public reviewer reminders are simulations. Neither deployed API has Infobip credentials or calling enabled.
+
+The [Voice OpenAPI contract](https://api.infobip.com/platform/1/openapi/voice) (3.295.0) specifies `POST /tts/3/advanced` and authenticated `GET /voice/1/reports`. Reports are returned once. Poll by a preallocated message ID, persist the outcome and consult filtered logs for reconciliation only. A queued response, provider answer or keypad event cannot authorize shipment changes. Use synthetic input only. The existing scheduler sends one reminder before silent handoff. Reviewer admission and evaluator maintenance have separate scopes.
+
+Preparation and private identifiers remain under ignored `inputs/phase9a3b/`. The live provider check preceded scheduler integration. The integrated workflow used fixtures only.
+
+### Offline results on the unchanged release
+
+Run from the repository root with the project virtual environment. The QA helper uses a cached PostgreSQL 17 image, a fresh loopback database per run and a Python network guard. Each run passed `alembic upgrade head` and `alembic check` and removed its own container. The helper and prototypes are private working files, outside the shipped test suite.
+
+| Command | Result |
+| --- | --- |
+| `python -B inputs/phase9a3b/offline_qa.py` | 488 existing tests passed in 103.43 s |
+| `python -B inputs/phase9a3b/offline_qa.py inputs/phase9a3b/test_contract.py inputs/phase9a3b/test_workflow.py -x` | 48 mock contract and reservation checks plus 18 workflow fixtures passed in 4.47 s |
+| `python -B inputs/phase9a3b/offline_qa.py --replays` | Monday 300 actions and 285 exact of 300, Saturday 253 and 238 of 300. Synthetic 12/12, adversarial 20/20, development 96/96, challenge regression 58/60 for both measures. Original independent baseline remains 12/60. No safety flags in the checked counters. |
+| `ruff check --no-cache .` and `ruff format --check --no-cache .` | Passed. Private Python files also checked separately. |
+| In `frontend/`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run build -- --outDir ../inputs/phase9a3b/build` | Passed offline |
+
+The prototype commits a reservation before simulated dispatch, then rechecks the contact and conversation under the existing locks. STOP, a reply, wrong number, takeover, withdrawn consent, deadline expiry and Sunday in India all prevented simulated dispatch. Concurrent schedules and a restart produced at most one simulated attempt. A lost response retained the reservation and allowed normal handoff. A mock terminal report was recoverable from a minimal local receipt. A crash before saving a consumed report still requires reconciliation. Language checks cover workflow metadata only.
+
+### Live preflight blocked before dialing · 23 December 2026 IST
+
+The owner confirmed availability. Two authenticated, filtered `GET /voice/1/reports` requests using unused message IDs and `limit=1` both returned HTTP 403 with service exception `UNAUTHORIZED`. No specific cause was confirmed. Sanitized diagnostics are in ignored `inputs/phase9a3b/preflight-1.jsonl`. No attempt was reserved, no send request was made and both calls remain unused. No account, application or production changes.
+
+### First controlled acceptance attempt · 23 December 2026 IST
+
+With the owner-configured replacement key, filtered reporting access returned HTTP 200 at 09:21:17. The owner had confirmed availability and received notice before dialing. One synthetic English reminder was submitted to the configured verified mobile using the trial sender, with a 15 s ringing limit, 25 s call limit and one minute of validity.
+
+| Time (IST) | Evidence |
+| --- | --- |
+| 09:21:52 | `POST /tts/3/advanced` returned HTTP 200, `PENDING_ACCEPTED`. Message ID and recipient matched. |
+| 09:22:09 | Authenticated `GET /voice/1/reports` returned HTTP 200. Message ID, sender and recipient matched. Terminal status `EXPIRED_EXPIRED`, error `USER_ERRORS / NO_ANSWER` (10200), no answer time, zero connected seconds. |
+
+The owner reported that the phone never rang. Work paused until the owner authorized using the last attempt for a longer ring window.
+
+### Final authorized attempt and timeout analysis
+
+The first request was reserialized from its original inputs. The private dashboard snippet and an independent wire capture were unavailable. Compared with the [official example](https://www.infobip.com/docs/tutorials/inform-customers-about-high-priority-alerts), both sends used the advanced message envelope, numeric trial sender, one verified destination, a unique message ID, English text and no transfer, webhook or retry schedule. The first omitted the voice, which defaults to Joanna for English. Infobip documents 45 seconds as the default and recommended upper ring setting, subject to operator limits. The message validity range is 1–2,880 minutes. The call timeout is in seconds with no numeric bounds published in the inspected schema.
+
+The authenticated log showed expiry after 15.284 s. This matches the 15 s ring limit more closely than the one-minute validity or 25 s call limit. The owner received notice before the second attempt. It kept one minute of validity, named standard Joanna explicitly, shortened the synthetic reminder and allowed 45 s ringing and 60 s total call time. The log interval was 25.077 s, including nine connected seconds. A longer ringing window plausibly helped. The exact cause cannot be isolated.
+
+At 09:29:06 IST the authenticated report matched sender, destination and message ID. It showed `DELIVERED_TO_HANDSET`, answer and end timestamps and [normal hangup 10000](https://www.infobip.com/docs/developer-resources/api-fundamentals/error-code-reference). The mock assumed only `VOICE_ANSWERED` and a fixed feature tag. The initial parser therefore marked the result uncertain. A matching filtered log and the owner's independent confirmation of the RelayNDR delivery-time instruction resolved it. The owner did not repeat the parcel detail. The adapter now tests both success variants and still requires positive connected duration and matching identity. A connected call supplies no shipment consent.
+
+### Integrated verification and release receipt
+
+- The same disposable PostgreSQL commands above passed 538 tests in 160.62 s (488 existing plus 50 new), migrations and drift checks. The targeted run before the final two additions passed 65 tests. All six replay totals were unchanged. Ruff checked formatting across 265 files. Frontend lint and typecheck passed. The build passed outside the restricted Windows path sandbox after esbuild could not resolve its configuration inside it.
+- Release tree `8740809cb6a72045c817bdc2728b76872a121fb4` contains five changed application files in the 108-file deployment archive. Archive SHA-256 `bce2315203bbf1c9e21d1005be20ccaac3cd53c74e7d73a8ba1c5b768450d06b`. The first network-disabled image build missed its dependency cache. The standard build used the unchanged Dockerfile and lockfile. Network-isolated import and both running API source manifests matched `54d85e04a46012d7222ada6a0d87e78b49325d8b1ca7f83e47f5fb0fb5997ebb`.
+- Both API and migration pairs use image SHA-256 `dd1c30d2db30b05b21daf7e62fdbedd29662ab8e400311d1c41fde4d529a62e4`. Web remains `b9565161f2eef1e8daa7c29cf036e58a4e9a0a5bdbb4021ff376ffedb4a20d32`. Encrypted pair `20261223T041224Z` transferred off-server and restored to isolated tmpfs PostgreSQL. All 24 reviewer and 12 evaluator table counts matched before and after cutover. Both schemas remained `0009_workflow_decision`. Both migrations and drift checks passed. Drain through HTTPS readiness took 19.04 s. [Rollback](DEPLOYMENT.md) retains all five prior images.
+- `python deploy/review_probe.py <origin> --load` passed routing, isolation, three scoped simulation histories, four languages, duplicate/conflicting turns, takeover and STOP. Two admissions took 296 and 251 ms. Metrics p50/p95 were 35.6/59.1 ms and cases 41.0/75.2 ms (20 reads each). The hosted `reviewer-acceptance.cjs`, `voice-chat.cjs` and `continuity.cjs` checks passed at 1440 and 390 px including synthetic browser speech, filters, restart, recovery, history and logout.
+- Five services were healthy, the monitor passed and renewal and backup timers were active. The certificate expires 22 March 2027. One sample showed 69 GiB free disk, 3,044 MiB available RAM and reviewer/evaluator API CPU 0.13%/0.11% with 69.42/66.86 MiB memory. No external LLM request or live TMS write was made. No hosted real calling or verified live telephony bonus is claimed.
+
 ## Phase 9A.2 · hosted release · 22 December 2026
 
 The verified source came from the staged Git tree `b69e4ca06779eec7017ad19d7bd17e02d3dbd7f3` on `59e5051`. The owner authorized publication after hosted acceptance. Only the browser test pacing and documentation changed after packaging. The 106-file release manifest digest (sorted SHA-256 list) is `3615ef8f84466620feb45def76909f7d99a9ff6e8ba1930e81ec38159b3218c6`. Both running API file manifests matched `35682c1c6102e6d25d9bb5521ef7849bff7ade7f352fcce57a99930e726b4c22`.

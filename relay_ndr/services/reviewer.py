@@ -26,6 +26,7 @@ from sqlalchemy import (
 
 from relay_ndr.domain.chat import BrandPolicy
 from relay_ndr.domain.recovery import Evidence, Operation, State, WriteOutcome
+from relay_ndr.integrations.voice import SimulatedVoice
 from relay_ndr.persistence.chat import (
     AddressSnapshot,
     ChatTurn,
@@ -37,6 +38,7 @@ from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import ConversationService
 from relay_ndr.services.operator import takeover
+from relay_ndr.services.voice import VoiceReminders
 from relay_ndr.services.writeback import advance
 
 TTL = timedelta(minutes=45)
@@ -219,7 +221,7 @@ def seed(service: ConversationService, conn: Connection, source: str) -> None:
         case_id, opened = chat["id"], chat["opened_at"]
         if scenario in {"handoff", "reminder"}:
             historical.clock = lambda at=opened + service.reminder_delay: at
-            historical.tick(case_id)
+            historical.tick(case_id, voice=VoiceReminders(SimulatedVoice()))
         if scenario == "handoff":
             service.tick(case_id)
         for text in turns:

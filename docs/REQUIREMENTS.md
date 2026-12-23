@@ -64,7 +64,7 @@ The [acceptance report](EVALUATION.md#phase-8b-acceptance) maps STOP, Sunday bou
 | G1 evaluator runtime | Optional Groq and pinned OpenRouter fallback | Independent provider admission and shared cumulative starts, cooldowns, allowlisted provenance and per-route usage | Controlled fallback on primary exhaustion and spacing, global denial, permanent rejection, concurrency and restart. Latest live fallback classification remains unverified. |
 | G2 brand policy | Configurable at deployment | Exact TMS brand selects tone, allowed actions and ordered languages for each new snapshot. Unmatched brands keep the pilot default. | Synthetic formal Hindi and warm Tamil policies exercised through automation and evaluator, including denial, confirmation and restart. Client matrix pending. |
 | Multilingual voice assistance | Implemented in customer chat | Consent-based browser dictation, editable drafts, manual send, optional local reply playback and typed fallback. Chat-based language default with an English, Hindi, Hinglish or Tamil override. Playback follows the reply. | [Desktop and mobile browser regression](PROGRESS.md) with synthetic speech events. Device and language quality review pending. |
-| Bonus | Partial | Pincode serviceability and Hindi/Tamil script handling implemented. Outbound telephony remains unimplemented and unclaimed. It needs an authorized vendor, caller verification, consent and STOP policy, human transfer, latency and cost checks. | Live address preflight passed. No outbound call placed. |
+| Bonus | Partial | Pincode serviceability, Hindi/Tamil scripts and a private outbound reminder prototype. | [One audible Infobip trial reminder](PROGRESS.md). Hosted reviewer calls are simulations. No claim of live public calling or bonus points. |
 | Evaluator HTTP contract | Prior sandbox evidence, 8C.5B rejection checks and isolated success envelopes | Both endpoints use the shared conversation service and synchronous ledger verification. Demo disables both routes. Per-session tenant resolver and shipment writer. | Exact success envelopes over HTTP, lost-response read-back, idempotent replay, conflict and demo gating. |
 
 ## Official scoring rubric and acceptance evidence
@@ -84,7 +84,7 @@ Point allocations are from the owner's updated problem statement. The mandatory 
 
 | Bonus features working live (+30 collectively) | Evidence | Remaining verification |
 | --- | --- | --- |
-| Outbound voice calls | The browser supports consent-based dictation and optional local reply playback. | Outbound telephony is unimplemented. |
+| Outbound voice calls | A verified recipient heard English speech. The no-response scheduler was tested with controlled providers. | Live integrated dispatch, customer identity checks, interactive voice and staffed transfer remain unverified. |
 | Pincode serviceability checks | Address confirmation and dispatch validate the matching pincode and carrier response. Prior sandbox address preflight and fixture denial/retry checks are recorded in the [contract](API_CONTRACT.md) and [progress](PROGRESS.md). | Hosted reviewer checks passed for supported, unsupported and temporarily unavailable fixtures. Final hosted carrier coverage remains untested. |
 | Hindi or Tamil script responses | Native-script openings and replies were verified in the [official offline replay](EVALUATION.md). A fresh Phase 7D reviewer session returned assistant text in both scripts through the local case-detail API. | Hosted Hindi and Tamil turns passed. Independent language quality review remains open. |
 

@@ -63,6 +63,13 @@ async def test_reviewer_workflows_and_cleanup(reviewer_app, monkeypatch):
         assert {c["id"] for c in cases_a}.isdisjoint(c["id"] for c in cases_b)
         assert len({c["brand"] for c in cases_a}) == 3
         assert len({(c["reason"], c["language"]) for c in cases_a}) == 20
+        for case in cases_a:
+            if case["awb"] in {"SYNTHETIC-4", "SYNTHETIC-9", "SYNTHETIC-13"}:
+                path = ROOT + "/cases/" + case["id"]
+                timeline = (await client.get(path, headers=a)).json()["timeline"]
+                voice = [x for x in timeline if x["state"] == "simulated_voice_reminder"]
+                assert len(voice) == 1 and voice[0]["reason"].startswith(case["language"] + ":")
+                assert (await client.get(path, headers=b)).status_code == 404
         assert {c["status"] for c in cases_a} >= {
             "open",
             "confirm",
