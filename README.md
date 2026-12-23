@@ -88,6 +88,37 @@ In a fresh session, completing this recovery increases the rescued count from tw
 
 [Complete reviewer guide](docs/FRONTEND_HANDOFF.md) · [API contracts](docs/API_CONTRACT.md)
 
+
+## Requirements at a glance
+
+| Requirement | Implementation and evidence | Status |
+|---|---|---|
+| M1 — Discovery | [Client discovery, scope and success metrics](docs/discovery.md) | Complete |
+| M2 — TMS integration | [Pagination, rate limiting, retries and idempotency](docs/API_CONTRACT.md) | Sandbox verified |
+| M3 — Conversation agent | Multilingual recovery, structured outcomes and explicit confirmation | Implemented |
+| M4 — Write-back | [Persistent operation ledger, reconciliation and audit timeline](ARCHITECTURE.md) | Sandbox verified |
+| M5 — Operations console | [Filtering, customer chat, metrics and human takeover](docs/FRONTEND_HANDOFF.md) | Hosted verified |
+| M6 — Safety | STOP suppression, PII masking, consent and policy enforcement | Regression verified |
+| G1 — Evaluation and cost | [300 gold conversations, evaluation harness and inference cost estimates](docs/EVALUATION.md) | Implemented |
+| G2 — Brand configuration | Configurable tone, languages and permitted actions | Implemented |
+| Bonus — Pincode serviceability | Carrier validation and synthetic reviewer fixtures | Verified within test scope |
+| Bonus — Hindi and Tamil | Native-script customer conversations | Hosted verified |
+| Bonus — Outbound voice | Infobip trial delivery and simulated scheduler workflows | Partially verified |
+
+**651 passing backend tests · 2,000 validated NDR events ·
+300/300 Monday action matches · 183 fixture-verified recoveries**
+
+[Full requirements traceability](docs/REQUIREMENTS.md) ·
+[Architecture](ARCHITECTURE.md) ·
+[Engineering decisions](docs/DECISIONS.md) ·
+[Deployment and rollback](docs/DEPLOYMENT.md)
+
+Verification boundaries, evaluation methodology and remaining
+limitations are documented below. No competition points are
+self-awarded.
+
+---
+
 ---
 
 ## A recovery in action
