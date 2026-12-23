@@ -1,5 +1,23 @@
 # Engineering decisions
 
+## Context rules for the local release candidate
+
+Resolve relative timing against the current proposal or an explicitly rejected day within its original validity interval. A timing correction requires a fresh summary and confirmation. A pause invalidates immediate consent. Asking to resume can display the summary until the original lease expires.
+
+For numeric address corrections, bind the labelled component and rejected value to the current carrier or draft snapshot. Separate a bounded address from prose after its terminal PIN. Check serviceability after confirmation and again before dispatch. Keep payment and return confirmation scoped to their respective proposals.
+
+Keep the optional classifier's vocabulary projection, proposed-intent authority and provider gates. Local regressions in this phase measure deterministic behavior and provide no comparative evidence for enabling a provider.
+
+## Targeted local remediation after the frozen holdout
+
+Keep STOP, recipient mismatch and confirmation in deterministic code. Apply negation and reported-speech checks before looking for requests to stop contact. A recipient mismatch suppresses contact locally and records the reason for review without requesting a carrier mutation. An explicit opt-out also schedules the existing carrier operation.
+
+Reserve two read-only checks for an accepted STOP when carrier unavailability exhausted the normal budget. Keep the active shipment constraint, original write key and audit trail. The first extra check becomes eligible after two seconds. A second outage check becomes eligible one minute later. Exhaustion requires review.
+
+A customer correction can cancel only a queued write or a retry confirmed as unapplied. Preserve an uncertain write for read-back and route the correction to the desk. A verified earlier write does not close the newer handoff. Operator takeover becomes available after the previous write verifies or is rejected.
+
+Optional inference remains gated. Its input is vocabulary-projected text and its output can only suggest a grounded proposal. The holdout provides no measured benefit from using external inference.
+
 ## Phase 9A.4 · suppression and delayed carrier evidence
 
 Keep the existing unique active-operation constraint on source and AWB. STOP commits contact suppression even if another write owns the shipment. Use the existing `optout_pending` state and remaining read-back allowance to reconcile the blocker. A verified or definitively rejected blocker releases the shipment for the deterministic opt-out key. A locally stopped chat can also reconcile an inconclusive opt-out. No second mutation is authorized by an ambiguous response. Keep the prior ledger and audit entries after the conversation points to the opt-out. Exhaustion leaves the record escalated for investigation. No migration is needed.

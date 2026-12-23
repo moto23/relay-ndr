@@ -295,6 +295,7 @@ def customer(
 
 status_expr = case(
     (Contact.stopped.is_(True), "stopped"),
+    (Conversation.stage == "handoff", "handoff"),
     (LedgerEntry.state.in_(("verified", "rejected", "escalated")), LedgerEntry.state),
     else_=Conversation.stage,
 )

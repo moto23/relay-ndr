@@ -2,6 +2,8 @@
 
 ## Current boundary
 
+The verified candidate is in final publication preparation. The [evaluation](EVALUATION.md#local-release-candidate) records its synthetic evidence. Follow the [publication and rollback plan](DEPLOYMENT.md#local-release-candidate--pending-owner-approval) for the separate cutover and GitHub synchronization. Engineering is frozen for submission.
+
 [Phase 9A.4](PROGRESS.md#phase-9a4-hosted-acceptance) is deployed. Prepare the owner walkthrough using the synthetic reviewer. Both private voice attempts have been used. Keep inference and real calling off. Organizer clarification on STOP and Sunday remains open. Maintain availability through 31 January 2027 and review hosting continuation on 2 February. No automatic deletion. Earlier planning entries below preserve their original scope.
 
 ## Phase 8B acceptance boundary

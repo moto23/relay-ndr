@@ -122,8 +122,28 @@ SLOTS = {
         "सुबह",
         "காலை",
     ),
-    "afternoon": ("afternoon", "madhiyam", "dopahar", "mathiyam", "दोपहर", "மதியம்"),
-    "evening": ("evening", "evning", "shm", "shaam", "sham", "maalai", "शाम", "மாலை"),
+    "afternoon": (
+        "afternoon",
+        "madhiyam",
+        "dopahar",
+        "mathiyam",
+        "दोपहर",
+        "மதியம்",
+        "மத்தியானம்",
+    ),
+    "evening": (
+        "evening",
+        "evning",
+        "shm",
+        "shaam",
+        "sham",
+        "maalai",
+        "saayankalam",
+        "saayangalam",
+        "शाम",
+        "மாலை",
+        "சாயங்காலம்",
+    ),
 }
 DAYS = {
     0: ("today", "aaj", "innaiku", "आज", "இன்று"),
@@ -141,8 +161,17 @@ DAYS = {
         "kal",
         "कल",
         "நாளை",
+        "நாளைக்கு",
     ),
-    2: ("day after tomorrow", "நாளன்னைக்கு", "parso", "parson", "परसों", "நாளை மறுநாள்"),
+    2: (
+        "day after tomorrow",
+        "நாளன்னைக்கு",
+        "naalanniku",
+        "parso",
+        "parson",
+        "परसों",
+        "நாளை மறுநாள்",
+    ),
 }
 WEEKDAYS = (
     ("monday", "somvar", "सोमवार", "திங்கள்", "திங்கட்கிழமை"),
@@ -294,9 +323,44 @@ def resolved_timing(clean: str) -> str:
     # A rejected day or payment method may precede a distinct delivery request.
     clean = re.sub(r"^(?:please )?(?:don't|do not) stop (?:the |my )?delivery[, ]+", "", clean)
     clean = re.sub(r"^cancel mat karna[!,. ]+", "", clean)
+    clean = re.sub(
+        r"^(?:message|messages|updates?) (?:band|bnd) (?:mat|nahi) kar(?:na|o)[, ]+",
+        "",
+        clean,
+    )
+    leading_revision = re.match(r"^(?:no|nahi|नहीं|இல்லை)[,;]\s+(.+)$", clean)
+    temporal_words = {
+        term for terms in (*DAYS.values(), *SLOTS.values(), *WEEKDAYS) for term in terms
+    }
+    if leading_revision and temporal_words.intersection(words(leading_revision[1])):
+        clean = leading_revision[1]
+    lead, separator, request = clean.partition(",")
+    if (
+        separator
+        and re.search(
+            r"\b(?:was|were|tha|thi|the) (?:out|at work|busy)\b|\bnikal gay[ai] tha\b", lead
+        )
+        and re.search(r"\b(?:bhej|send|come|deliver|bring)\b|भेज|வர|அனுப்ப", request)
+        and not re.search(r"\b(?:not|never|stop|return|cancel|if|said)\b", lead)
+    ):
+        clean = request.strip()
+    clean = re.sub(
+        r"\b(?:can't|cannot|won't|unable to) (?:take|receive|accept) (?:it|delivery) "
+        r"(?:today|tomorrow)[.!;,]+ +(?=[a-z])",
+        "",
+        clean,
+    )
     # Dates of earlier purchases and moves do not specify delivery dates.
     clean = re.sub(r"\b(?:shifted|moved|relocated) (?:yesterday|last week)\b", "moved", clean)
     clean = re.sub(r"^(?:i )?(?:bought|ordered) [^,]{1,75} yesterday so ", "", clean)
+    # Remove a rejected slot only when both sides of a correction name a slot.
+    slot_names = "|".join(re.escape(term) for terms in SLOTS.values() for term in terms)
+    clean = re.sub(
+        rf"(?<!\w)(?:{slot_names}) (?:नहीं|नही|nahi|nahin|இல்லை)[, ]+"
+        rf"(?=(?:{slot_names})(?!\w))",
+        "",
+        clean,
+    )
     split = re.split(r"[,।.!]+\s*", clean)
     if (
         not re.search(
@@ -317,6 +381,26 @@ def resolved_timing(clean: str) -> str:
         "day after tomorrow",
         clean,
     )
+
+
+def contextual_timing(text: str, previous_day: str | None, rejected_day: str | None) -> str:
+    """Resolve a relative correction only when its referent was in the current draft."""
+    clean = normalize(text)
+    later = re.fullmatch(
+        r"(?:(?:no|nahi)(?: yaar)?[, ]+)?"
+        r"(?:the following day|the next day instead|uske agle din)"
+        r"(?:[, ]+(?:same time|same slot|time wahi))?",
+        clean,
+    )
+    earlier = re.fullmatch(
+        r"(?:(?:ok(?:ay)?|fine)[, ]+)?(?:the day before)(?: then)?"
+        r"(?:[, ]+(?:same time|same slot))?",
+        clean,
+    )
+    base, offset = (previous_day, 1) if later else (rejected_day, -1) if earlier else (None, 0)
+    if base:
+        return (date.fromisoformat(base) + timedelta(days=offset)).isoformat()
+    return text
 
 
 def slot_values(text: str, today: date) -> dict[str, str]:

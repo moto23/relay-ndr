@@ -202,3 +202,11 @@ Invalid, unsupported or late advice cannot authorize a write. The workflow can c
 **A high pilot score hid weak generalization.** The [independent challenge](docs/CHALLENGE.md) matched 12/60 actions with 52 clarifications and 11 flagged cases. Missing context, language recognition and consent handling contributed. Reusable field corrections and scoped safety rules brought replay to 58/60 with zero final flags. Two ambiguous consent cases remain. The original baseline is the only first exposure.
 
 **Slow reviewer admission.** A fresh session used about 375 SQL executions, including 154 inserts. Instrumentation identified repeated setup for twenty contacts. [Batching five groups of opening rows](relay_ndr/services/reviewer.py) retained unique sources and normal subsequent transitions. Local ten-start p95 fell from 5,671 to 2,588 ms without raising caps. The [measurement record](docs/PHASE_8C_PROGRESS.md) separates these local bursts from staggered hosted probes.
+
+## Local conversation interpretation
+
+The shared workflow passes grounded requests to deterministic address, timing, payment and return collectors. Relative timing can use a date already present in a valid proposal. Replacing a slot or address field produces a new summary. A brief scheduling pause removes immediate consent and retains the original expiry for a requested repeat. Numeric address edits match a rejected value against the current snapshot before accepting a replacement.
+
+The optional classifier sees a vocabulary projection and can suggest an intent. Contact suppression, proposal fields, acceptance and carrier effects remain under deterministic policy, ledger and read-back checks.
+
+The final local suite passed 677 PostgreSQL tests. The frozen holdout matched 7/48 on first exposure, 18/48 after safety remediation and 34/48 in the release regression. The reviewer dashboard labels these separately from the official Monday replay. See [evaluation](docs/EVALUATION.md#local-release-candidate).

@@ -6,6 +6,10 @@ The M1–M6, G1–G2 and bonus rows below map the supplied problem requirements 
 
 ## Non-functional requirements
 
+The local release candidate passed 677 PostgreSQL tests and preserved the official, development, challenge, synthetic and adversarial replay scores. The frozen holdout matched 7/48 on first exposure, 18/48 after safety remediation and 34/48 in the candidate regression. The candidate run observed zero critical conversational violations and unauthorized carrier effects. See [local candidate evidence](EVALUATION.md#local-release-candidate).
+
+The targeted local checkpoint exercises contact suppression, the carrier read-back budget and conflicting instructions with disposable PostgreSQL. See [local remediation verification](PROGRESS.md#targeted-local-remediation) for evidence and outstanding release risks.
+
 The [hosted checks](PROGRESS.md#phase-9a4-hosted-acceptance) and [local release drill](PHASE_8C_PROGRESS.md#local-release-drill-and-remaining-gates) cover different workloads. Measurements below describe those runs. No latency or uptime guarantee was established.
 
 | Requirement | Existing evidence |

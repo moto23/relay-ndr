@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from relay_ndr.domain.chat import BrandPolicy, valid_day
 from relay_ndr.domain.chat_copy import say
-from relay_ndr.domain.recovery import ChangeDisposition, Reattempt
+from relay_ndr.domain.recovery import ChangeDisposition, Reattempt, State
 from relay_ndr.persistence.chat import ChatTurn, Conversation, OperatorReply
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.conversations import ACTIVE, ConversationService
@@ -17,8 +17,14 @@ from relay_ndr.services.writeback import submit_in_session
 def takeover(service: ConversationService, case_id: UUID) -> None:
     with Session(service.engine) as db, db.begin():
         row, contact = service._locked(db, case_id)
-        if contact.stopped or row.operation is not None:
+        if contact.stopped:
             raise ValueError("Case cannot be taken over")
+        if row.operation is not None:
+            prior = db.get_one(LedgerEntry, row.operation)
+            if row.stage != "handoff" or prior.state not in (State.VERIFIED, State.REJECTED):
+                raise ValueError("Case cannot be taken over")
+            # Keep the prior ledger and shipment timeline. Release only the chat pointer.
+            row.operation = None
         if row.stage == "human":
             return
         if row.stage not in ACTIVE | {"handoff", "provider_unavailable"}:

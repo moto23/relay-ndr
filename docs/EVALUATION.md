@@ -2,7 +2,7 @@
 
 ## Reading the release results
 
-The Phase 9A.4 suite contains 651 PostgreSQL-enabled tests, including 50 voice tests. See [release evidence](PROGRESS.md#phase-9a4-hosted-acceptance) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) for the backend and frontend checks. Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
+The release candidate passed 677 tests on PostgreSQL 17. The Phase 9A.4 suite previously passed 651, including 50 voice tests. See [local release verification](PROGRESS.md#local-release-candidate), [historical hosted evidence](PROGRESS.md#phase-9a4-hosted-acceptance) and [main CI](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain). Pilot and challenge numbers come from separate offline runs with a fixture carrier. CI does not distribute or replay the private pack.
 
 The two live trial attempts tested provider delivery separately from scheduler behavior. One expired and one produced nine connected seconds with human confirmation. This sample cannot establish a delivery rate or recovery impact. Automated tests cover both observed report shapes, mismatched identities, timeouts, expiry, consent, concurrency, suppression, restart and fallback. Answering a call contributes zero verified shipment recoveries.
 
@@ -324,3 +324,17 @@ Run `python -m evals.replay evals/adversarial.jsonl` against disposable PostgreS
 The Monday IST v1.1 offline run matched 300/300 actions and 285/300 exact outcomes with 15 silent STOP conflicts. The Sunday restriction remains in force. The harness checks confirmation before new operations and suppression from STOP onwards. It reports safety violations independently of action matches, per-provider outcomes and latency, and assisted workflow counts by language, reason and action. Missing token metadata leaves total cost unknown. All offline writes use fixture read-back.
 
 Optional human review can rate each masked, approved transcript for language naturalness, clarity of the next action and respectful tone (0 unacceptable, 1 adequate, 2 strong). Report each dimension by language with reviewer counts. Keep these ratings separate from deterministic safety and task scores. No human rubric scores were collected.
+## Local release candidate
+
+The frozen 48-conversation holdout had 7 action and exact matches on first exposure, 18 after safety remediation and 34 for the local release candidate. Fully matched cases with required carrier operations moved from 1/35 to 7/35 to 23/35. The latest run matched 28/38 after excluding the ten flagged cases, versus 13/38 for the previous candidate. Two accepted alternatives and twelve safe non-completions remain. On the candidate replay, no critical conversational violations or unauthorized carrier effects were observed. Human adjudication and native Tamil validation remain outstanding.
+
+| Evaluation | Previous candidate action / exact | Local candidate action / exact |
+|---|---:|---:|
+| Official Monday | 300/300 · 285/300 | 300/300 · 285/300 |
+| Official Saturday | 253/300 · 238/300 | 253/300 · 238/300 |
+| Development | 96/96 · 96/96 | 96/96 · 96/96 |
+| Challenge | 58/60 · 58/60 | 58/60 · 58/60 |
+| Synthetic | 12/12 · 12/12 | 12/12 · 12/12 |
+| Adversarial | 20/20 · 20/20 | 20/20 · 20/20 |
+
+The eleven system scenarios preserved the prior classifications. Seven primary system cases passed, including twenty STOP races and one provisional language judgement. Two matched listed alternatives. SY-02 verified opt-out after outage recovery but kept the documented pending 503 and failed its frozen status assertion. SY-09's reference time crosses midnight before the reply, leaving its intended Sunday test unrun. The 20 races produced no booking POST and all 20 opt-outs verified.

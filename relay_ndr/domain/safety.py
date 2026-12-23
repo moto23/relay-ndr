@@ -32,15 +32,35 @@ def affirmative(text: str, action: str | None = None) -> bool:
 
 # Only accept a disposition-specific affirmation for that same proposed action.
 _ACTION_CONFIRM = {
-    "prepaid": re.compile(r"yes (?:pls |please )?switch(?: it)?|ஆமா(?:ங்க)? மாத்துங்க"),
+    "prepaid": re.compile(
+        r"yes (?:pls |please )?(?:switch(?: it)?|send (?:me )?the (?:payment )?link)|"
+        r"please send (?:me )?the (?:payment )?link|"
+        r"(?:हाँ|हां|ठीक है) (?:जी )?(?:पेमेंट |भुगतान )?लिंक भेज (?:दीजिए|दो|दें)|"
+        r"haa?n? (?:payment )?link bhej ?(?:do|dijiye)|"
+        r"ஆமா(?:ங்க)? மாத்துங்க|aama (?:link )?anupp?unga"
+    ),
     "return_to_origin": re.compile(
         r"yes (?:please )?return (?:it|the parcel)|haa?n return (?:maar |kar )?do|"
-        r"हा[ँं](?: भाई)? वापस (?:ही )?करना है|aama return (?:thaan|than)"
+        r"haa?n return (?:hi )?karna hai|"
+        r"हा[ँं](?: भाई)? वापस (?:ही )?करना है|हा[ँं] वापसी (?:पक्की|पुष्ट) (?:करें|कीजिए)|"
+        r"aama return (?:thaan|than)|ஆம் உறுதியாக(?:த்தான்)? சொல்கிறேன்"
     ),
     "correct_address": re.compile(
-        r"correct|yes add (?:it|that)|(?:जी )?हा[ँं] लिख लीजिए|ஆம் சேர்த்துடுங்க"
+        r"correct|yes add (?:it|that)|(?:जी )?हा[ँं] लिख लीजिए|"
+        r"(?:हाँ|हां) (?:जी )?यही (?:पता )?(?:लिख|डाल|रख) (?:दीजिए|दें|दो)|"
+        r"(?:हाँ|हां) जी यही सही (?:है|रहेगा)|"
+        r"haa?n (?:address|pata) sahi hai|"
+        r"(?:yep|yup|yes) (?:wahi |yahi )?(?:pincode )?update (?:kar do|maar do)|ஆம் சேர்த்துடுங்க"
     ),
-    "reattempt": re.compile(r"yeah|sure|sari|seri|சரி(?:ங்க)?"),
+    "reattempt": re.compile(
+        r"yeah|sure|sari|seri|சரி(?:ங்க)?|சரிதான்|s[ae]ri (?:pannidunga|pannunga)|"
+        r"(?:done )?pakka (?:kar do|rakho)|(?:ok|aama|ஆமா) correct|"
+        r"th[ei]+k(?: hai)? (?:yahi|wahi) (?:final|pakka)|"
+        r"चल(?:ेगा|ेगी)|ठीक रहेगा|that (?:works|suits)(?: for me)?|"
+        r"जी बिल्कुल (?:यही|वही) (?:रखिए|रखें)|"
+        r"ஆமாம் (?:அதையே|இதை) (?:பதிவு செய்யுங்கள்|உறுதி செய்யுங்கள்)|"
+        r"(?:yes|yep|yeah) (?:that's|thats|that is) the one(?: (?:please )?book it)?"
+    ),
 }
 
 
@@ -69,7 +89,8 @@ _NEGATED = re.compile(
     r"\b(?:didn't|didnt|did not|never) (?:ask|tell|say|request)\b|"
     r"(?:don't|dont|do not|never|not to)(?: want to)? "
     r"(?:stop|unsubscribe|lose|remove|delete|erase|leave me alone)|"
-    r"(?:stop|unsubscribe) (?:mat|nahi)|बंद मत|நிறுத்த வேண்டாம்"
+    r"(?:stop|unsubscribe) (?:mat|nahi)|"
+    r"\b(?:band|bnd) (?:mat|nahin?|nhi)(?: |$)|बंद (?:मत|नहीं)|நிறுத்த வேண்டாம்"
 )
 _CHANNEL = (
     r"(?:calls?|calling|phone|contact(?:ing)?|messagg?(?:e[sd]?|ing)|"
@@ -104,6 +125,24 @@ _BLOCK = re.compile(
     rf"\b(?:{_CHANNEL}|thodarbu) (?:panna|anuppa|seiyya)(?:th(?:a|ee|e)\w*| ve+n[ad]+\w*)"
 )
 
+_INDIRECT_BLOCK = re.compile(
+    rf"\bi(?:'d| would) (?:rather|prefer)(?: that)? you never "
+    rf"(?:{_CHANNEL}|called|texted|messaged|contacted|pinged|bothered) "
+    r"(?:me|(?:this|my) (?:phone )?number)\b|"
+    rf"\b(?:no|never) (?:further |any more )?{_CHANNEL} (?:to|on) "
+    r"(?:this|my) (?:phone )?number\b|"
+    r"\b(?:mera|is) (?:phone )?number (?:apni |aapki |tumhari )?"
+    r"(?:contact |message )?list se (?:hata|nikaal|nikal) (?:do|dijiye|dena)\b|"
+    r"(?:मेरा|इस) (?:नंबर|नम्बर) (?:अपनी |आपकी )?(?:लिस्ट|सूची) से "
+    r"(?:हटा|निकाल) (?:दो|दीजिए|दें)|"
+    r"(?:आगे से|अब से|इसके बाद|दोबारा).{0,28}(?:नंबर|नम्बर) पर "
+    r"(?:(?:आपकी|आप लोगों की) तरफ़? से )?(?:कुछ(?: भी)?|कोई (?:संदेश|मैसेज|कॉल)) "
+    r"नहीं (?:आना चाहिए|भेजना)|"
+    r"(?:இனிமேல்|இனி|இதற்குப் பிறகு) இந்த (?:எண்ணுக்கு|எண்ணிற்கு) "
+    r"(?:(?:உங்களிடமிருந்து|உங்களிடம் இருந்து) )?"
+    r"(?:எதுவும்|எந்த (?:செய்தியும்|அழைப்பும்)) வர (?:வேண்டாம்|கூடாது)"
+)
+
 
 def clauses(text: str):
     raw = normalize(text)
@@ -130,7 +169,7 @@ def wants_stop(text: str) -> bool:
             value,
         ):
             return True
-        if _BLOCK.search(value):
+        if _BLOCK.search(value) or _INDIRECT_BLOCK.search(value):
             return True
     return False
 
@@ -144,14 +183,20 @@ def wrong_recipient(text: str) -> bool:
     ):
         return True
     return any(
-        not _REPORTED.search(part)
+        not (_REPORTED.search(part) or _NEGATED.search(part))
         and not re.search(r"\b(?:not (?:a |the )?wrong|if|is this)\b", part)
         and re.search(
             r"\b(?:wrong (?:number|person|recipient|customer)|not my (?:phone )?number|"
             r"mera number nahin?|galat (?:number|aadmi)|wrong num)\b|गलत (?:नंबर|नम्बर|व्यक्ति)|"
             r"தவறான (?:எண்|நபர்)|(?:இது )?என் (?:எண்|பார்சல்) இல்லை|"
             r"\b(?:his|her|uska|uski) (?:roommate|flatmate|neighbour)\b|"
-            r"\b(?:raang?a?|rang[a]?|rong) number\b|yaaru order .{0,30}theriyadhu",
+            r"\b(?:raang?a?|rang[a]?|rong) number\b|yaaru order .{0,30}theriyadhu|"
+            r"\b(?:you(?:'ve| have) got|you (?:reached|contacted|messaged|called)) "
+            r"(?:the )?wrong (?:bloke|guy|lady|individual)\b|"
+            r"(?:यह|ये) (?:पार्सल|ऑर्डर) मेरा नहीं (?:है|हैं)|"
+            r"\b(?:yeh? |is )?(?:uska|unka|uski|unki) number nahi[n]? (?:raha|hai)\b|"
+            r"\b(?:thappana|tappana) (?:aalukku|nabarukku) "
+            r"(?:message|call|phone|text) pan(?:reenga|ringa|neenga)\b",
             part,
         )
         for part in clauses(text)
@@ -193,6 +238,8 @@ def _human_request(clean: str) -> bool:
         re.search(
             r"\b(?:human|agent|supervisor|manager|representative|real person)\b|"
             r"\b(?:speak to|talk to|need|connect me to) a person\b|"
+            r"\b(?:get|ask|have) (?:someone|somebody)(?: from (?:your|the) (?:side|team))? "
+            r"to (?:call|ring) (?:me|us)\b|"
             r"\b(?:senior|insaan|manager|agent) se baat|किसी से बात|इंसान से बात|"
             r"(?:ஆள்|மனிதர்|அதிகாரி).{0,18}பேச|(?:aal|agent).{0,18}pesanum|"
             r"(?:पैसे|राशि).{0,18}कट (?:चुके|गए)|(?:charged|debited) twice",

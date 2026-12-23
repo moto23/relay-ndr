@@ -113,6 +113,8 @@ class EvaluationRuntime:
         with Session(self.service.engine) as db:
             row = db.get_one(Conversation, binding.chat_id)
             operation, stage, language = row.operation, row.stage, row.language
+        if stage in {"handoff", "optout_review"}:
+            return messages
         if stage == "optout_pending":
             # Resolve the blocker first. The existing claim logic rejects suppressed
             # unsent work, and a possibly applied write can only be read back.
@@ -146,6 +148,11 @@ class EvaluationRuntime:
                 sleep(0.1)
             else:
                 raise HTTPException(503, "Verification pending")
+        # A concurrent STOP can commit while this request is waiting on read-back.
+        with Session(self.service.engine) as db:
+            current = db.get_one(Conversation, binding.chat_id)
+            if db.get_one(Contact, (current.source, current.contact_ref)).stopped:
+                return []
         return messages
 
 

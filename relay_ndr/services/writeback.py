@@ -23,6 +23,8 @@ from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 
 MAX_ATTEMPTS = 3
+MAX_STOP_CHECKS = MAX_ATTEMPTS + 2
+STOP_RECOVERY_DELAY = 2
 LEASE = timedelta(seconds=60)
 
 
@@ -33,6 +35,42 @@ def _now(db: Session) -> datetime:
 def _transition(db: Session, row: LedgerEntry, state: State, reason: str) -> None:
     row.state = state
     db.add(AuditEvent(operation_key=row.key, state=state, reason=reason))
+
+
+def cancel_unsent(db: Session, key: UUID) -> bool:
+    """Cancel only work for which the ledger can rule out an applied mutation."""
+    row = db.get_one(LedgerEntry, key, with_for_update=True)
+    if row.state not in (State.QUEUED, State.RETRY_WRITE):
+        return False
+    _transition(db, row, State.REJECTED, "customer_changed_request")
+    return True
+
+
+def _can_recheck_stop(db: Session, row: LedgerEntry) -> bool:
+    if row.checks >= MAX_STOP_CHECKS:
+        return False
+    if row.checks >= MAX_ATTEMPTS:
+        last_reason = db.scalar(
+            select(AuditEvent.reason)
+            .where(AuditEvent.operation_key == row.key)
+            .order_by(AuditEvent.id.desc())
+            .limit(1)
+        )
+        if last_reason != Evidence.UNAVAILABLE.value:
+            return False
+    return bool(
+        db.scalar(
+            select(Contact.stopped)
+            .join(Conversation)
+            .where(
+                Conversation.operation == row.key,
+                Conversation.source == row.source,
+                Conversation.ndr_id == row.ndr_id,
+                Conversation.stage
+                == ("stopped" if row.command["kind"] == "opt_out" else "optout_pending"),
+            )
+        )
+    )
 
 
 def submit(engine: Engine, key: UUID, source: str, ndr_id: str, command: RecoveryCommand) -> State:
@@ -91,21 +129,9 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
         state = State(row.state)
         if row.eligible_at > now:
             return state
+        stop_recheck = state == State.ESCALATED and _can_recheck_stop(db, row)
         if state == State.ESCALATED:
-            # Only a durable STOP can spend remaining read-back attempts on
-            # its blocker or on the opt-out itself.
-            # Never release the shipment lock or replay the original write on ambiguity.
-            if row.checks >= MAX_ATTEMPTS or not db.scalar(
-                select(Contact.stopped)
-                .join(Conversation)
-                .where(
-                    Conversation.operation == key,
-                    Conversation.source == row.source,
-                    Conversation.ndr_id == row.ndr_id,
-                    Conversation.stage
-                    == ("stopped" if row.command["kind"] == "opt_out" else "optout_pending"),
-                )
-            ):
+            if not stop_recheck:
                 return state
         elif state in TERMINAL:
             return state
@@ -124,7 +150,7 @@ def _claim(engine: Engine | Connection, key: UUID, *, verify_only: bool = False)
             row.writes += 1
             state, reason = State.SENDING, "dispatch_claimed"
         else:
-            if row.checks >= MAX_ATTEMPTS:
+            if row.checks >= MAX_ATTEMPTS and not stop_recheck:
                 _transition(db, row, State.ESCALATED, "verification_exhausted")
                 row.claim = None
                 return State.ESCALATED
@@ -164,7 +190,9 @@ def _finish(engine: Engine | Connection, claim: Claim, outcome: WriteOutcome | E
             delay = 2**row.checks
         else:
             state = State.ESCALATED
-            if row.checks > 1:
+            if outcome is Evidence.UNAVAILABLE and row.checks < MAX_STOP_CHECKS:
+                delay = STOP_RECOVERY_DELAY if row.checks == MAX_ATTEMPTS else 60
+            elif row.checks > 1:
                 delay = 60
         row.eligible_at = _now(db) + timedelta(seconds=delay)
         row.claim = None

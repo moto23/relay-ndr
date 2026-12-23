@@ -4,6 +4,30 @@ from relay_ndr.domain.chat import Language
 
 LANGS = ("en", "hi", "hinglish", "ta")
 COPY = {
+    "timing_paused": (
+        "Take your time. Ask me to repeat the slot when you're ready.",
+        "समय लीजिए। तैयार होने पर स्लॉट दोबारा पूछें।",
+        "Aaram se. Jab ready hon, slot dobara poochhein.",
+        "நேரம் எடுத்துக்கொள்ளுங்கள். தயாரானதும் நேரத்தை மீண்டும் கேளுங்கள்.",
+    ),
+    "pending_cancelled": (
+        "I stopped the pending request. I haven't applied your new request. "
+        "The delivery desk will review it.",
+        "लंबित अनुरोध रोक दिया है। नया अनुरोध लागू नहीं किया है। डिलीवरी टीम इसकी समीक्षा करेगी।",
+        "Pending request rok di hai. Nayi request apply nahi hui. Delivery team review karegi.",
+        "நிலுவையில் இருந்த கோரிக்கையை நிறுத்திவிட்டேன். புதிய கோரிக்கையைச் செயல்படுத்தவில்லை. "
+        "விநியோகக் குழு அதைப் பரிசீலிக்கும்.",
+    ),
+    "pending_conflict": (
+        "The earlier request may already have reached the carrier. "
+        "I haven't applied your new request. The delivery desk will review it.",
+        "पहला अनुरोध कैरियर तक पहुँच चुका हो सकता है। नया अनुरोध लागू नहीं किया है। "
+        "डिलीवरी टीम इसकी समीक्षा करेगी।",
+        "Pehli request carrier tak pahunch chuki ho sakti hai. Nayi request apply nahi hui. "
+        "Delivery team review karegi.",
+        "முந்தைய கோரிக்கை விநியோக நிறுவனத்தை அடைந்திருக்கலாம். புதிய கோரிக்கையைச் செயல்படுத்தவில்லை. "
+        "விநியோகக் குழு அதைப் பரிசீலிக்கும்.",
+    ),
     "return_paused": (
         "No return requested. If you want to decline delivery, please request a return.",
         "वापसी का अनुरोध नहीं भेजा गया। डिलीवरी नहीं चाहिए तो वापसी के लिए कहें।",

@@ -19,6 +19,7 @@ from relay_ndr.domain.address import (
     disputed_field,
     partial_address,
     pincode_reply,
+    unit_number,
     valid_address_text,
 )
 from relay_ndr.domain.chat import (
@@ -32,6 +33,7 @@ from relay_ndr.domain.chat import (
     BrandPolicy,
     Interpretation,
     Language,
+    contextual_timing,
     language_hint,
     mask,
     normalize,
@@ -46,6 +48,7 @@ from relay_ndr.domain.chat_copy import LANGS, say
 from relay_ndr.domain.intent import (
     PAYMENT_CUES,
     REFUSAL_CUES,
+    asks_to_pause,
     disposition,
     information_request,
     repeat_request,
@@ -66,7 +69,7 @@ from relay_ndr.persistence.chat import (
 )
 from relay_ndr.persistence.ledger import LedgerEntry
 from relay_ndr.services.voice import VoiceReminders
-from relay_ndr.services.writeback import submit_in_session
+from relay_ndr.services.writeback import cancel_unsent, submit_in_session
 
 REASONS = {
     "ADDRESS_ISSUE",
@@ -221,6 +224,27 @@ def explicit_request(
     ):
         return Interpretation(intent="detail", language=language)
     return None
+
+
+def revises_pending_operation(clean: str, language: Language, today: date, command: dict) -> bool:
+    """Detect a grounded correction or withdrawal, without authorizing a new command."""
+    if re.fullmatch(
+        r"(?:please )?(?:never mind|forget (?:it|that)|leave it|rehne do|रहने दो|வேண்டாம்)",
+        clean,
+    ):
+        return True
+    request = explicit_request(clean, "confirm", language, today)
+    if request is None or request.intent not in ACTION:
+        return False
+    action = ACTION[request.intent]
+    if action != command["kind"]:
+        return True
+    if action == "reattempt":
+        values = slot_values(clean, today)
+        return any(
+            value != "invalid" and value != command.get(field) for field, value in values.items()
+        )
+    return action == "correct_address"
 
 
 class RetryTurn(Exception):
@@ -506,7 +530,36 @@ class ConversationService:
             stopped = db.get_one(Contact, (row.source, row.contact_ref)).stopped
             consent = affirmative(text, row.draft.get("action") if stage == "confirm" else None)
             pending = row.draft.get("action") if stage == "confirm" else None
+            if (
+                pending == "correct_address"
+                and not consent
+                and not any(mark in text for mark in ("?", "？", "؟"))
+            ):
+                repeated = re.fullmatch(
+                    r"(?:yes|हाँ|हां|ஆம்|ஆமாம்)[, ]+(?:flat |unit |door )?([0-9]{1,5})[, ]+"
+                    r"(?:is (?:right|correct)(?:[.!] please (?:change|update) it)?|सही है|தான்|சரி)",
+                    normalize(text),
+                )
+                consent = repeated is not None and repeated[1] == unit_number(row.draft["line"])
+            revised_text = contextual_timing(
+                text,
+                row.draft.get("day")
+                if pending == "reattempt" and row.draft.get("expires", 0) > self.clock().timestamp()
+                else None,
+                row.draft.get("rejected_day")
+                if stage == "slot" and row.draft.get("rejected_until", 0) > self.clock().timestamp()
+                else None,
+            )
+            if pending == "reattempt" and not consent:
+                # Explicit assent with a repeated slot binds only to the current summary.
+                repeated = re.fullmatch(r"(?:yes|हाँ|हां|haan|ஆம்|ஆமா)[, ]+(.+)", normalize(text))
+                consent = (
+                    not any(mark in text for mark in ("?", "？", "؟"))
+                    and repeated is not None
+                    and repeated[1] in SLOTS[row.draft["slot"]]
+                )
             expires = row.draft.get("expires", 0)
+            paused_until = row.draft.get("paused_until", 0)
             pin = row.draft.get("pin") if row.draft.get("action") == "correct_address" else None
         lookup = serviceable_lookup or self.serviceable
         serviceable = None
@@ -552,6 +605,15 @@ class ConversationService:
             )
         )
         hesitant = stage == "confirm" and clean in {"हम्म", "हूँ", "hmm", "umm"}
+        pause = pending == "reattempt" and asks_to_pause(clean)
+        resume = (
+            stage == "open"
+            and paused_until
+            and (
+                repeat_request(clean)
+                or clean in {"same slot", "same time", "wahi slot", "वही समय", "அதே நேரம்"}
+            )
+        )
         patch = {}
         conversational = information_request(clean, stage)
         if (
@@ -572,6 +634,8 @@ class ConversationService:
             or abandon
             or retain
             or hesitant
+            or pause
+            or resume
             or conversational
             or (consent or clean in NO)
         ):
@@ -587,7 +651,12 @@ class ConversationService:
                 else:
                     result = Interpretation(intent="correct_address", language=lang)
             else:
-                result = explicit_request(clean, stage, lang, self._today())
+                result = explicit_request(
+                    normalize(revised_text) if revised_text != text else clean,
+                    stage,
+                    lang,
+                    self._today(),
+                )
             if result is None and private_material(text):
                 result = Interpretation(intent="unclear", language=lang)
             ambiguous = result is not None and result.intent == "unclear"
@@ -668,6 +737,8 @@ class ConversationService:
                     at=decided_at,
                 )
             subject = result.intent if result else "message"
+            if paused_until and not resume:
+                row.draft = {k: v for k, v in row.draft.items() if k != "paused_until"}
             row.version += 1
             row.answered = True
             row.deadline = None
@@ -683,6 +754,28 @@ class ConversationService:
                         subject = "wrong_recipient"
                     row.stage = "optout_review"
                 msg = None
+            elif (
+                stage == "submitted"
+                and row.operation
+                and (
+                    escalate
+                    or revises_pending_operation(
+                        clean,
+                        row.language,
+                        self._today(),
+                        db.get_one(LedgerEntry, row.operation).command,
+                    )
+                )
+            ):
+                # Only the ledger can attest that a claimed write never went out.
+                # Preserve uncertain work for read-back and give the desk both requests.
+                if cancel_unsent(db, row.operation):
+                    row.operation = None
+                    msg = say("pending_cancelled", row.language)
+                else:
+                    msg = say("pending_conflict", row.language)
+                row.stage, row.draft = "handoff", {}
+                outcome, subject = "desk_handoff", "pending_change"
             elif stage not in ACTIVE:
                 outcome = "automation_paused"
                 msg = None
@@ -694,6 +787,25 @@ class ConversationService:
                 outcome, subject = "declined", "message"
                 row.stage, row.draft = "open", {}
                 msg = say("help", row.language)
+            elif pause:
+                row.stage = "open"
+                row.draft = {k: v for k, v in row.draft.items() if k != "expires"} | {
+                    "paused_until": expires
+                }
+                outcome, subject = "clarify", "reattempt"
+                msg = say("timing_paused", row.language)
+            elif resume and not promise:
+                outcome, subject = "clarify", "reattempt"
+                if paused_until > decided_at.timestamp() and valid_day(
+                    row.draft["day"], self._today()
+                ):
+                    row.stage = "confirm"
+                    row.draft = {k: v for k, v in row.draft.items() if k != "paused_until"}
+                    row.draft = {**row.draft, "expires": paused_until}
+                    msg = self._summary(row)
+                else:
+                    row.draft = {}
+                    msg = say("slot", row.language)
             elif hesitant:
                 # Keep the draft but revoke authority after a hesitant acknowledgement.
                 outcome, subject = "clarify", row.draft["action"]
@@ -793,7 +905,7 @@ class ConversationService:
                     else "clarify"
                 )
             else:
-                msg, outcome, subject = self._collect(row, policy, result, text)
+                msg, outcome, subject = self._collect(row, policy, result, revised_text)
             self.record(db, row, outcome, subject, origin=origin, at=decided_at)
             logging.getLogger("uvicorn.error.recovery").info("turn_decision origin=%s", provenance)
             db.add(ChatTurn(chat_id=chat_id, delivery_id=delivery_id, inbound=text, outbound=msg))
@@ -860,7 +972,9 @@ class ConversationService:
         lang = row.language
         address = bundled_address(text) if intent == "correct_address" else {}
         action = ACTION.get(intent)
-        draft = {k: v for k, v in row.draft.items() if k not in {"clarified", "expires"}}
+        draft = {
+            k: v for k, v in row.draft.items() if k not in {"clarified", "expires", "paused_until"}
+        }
         if action:
             if draft.get("action") != action:
                 draft = {"action": action}
@@ -901,6 +1015,8 @@ class ConversationService:
             return say(row.stage, lang)
         if row.stage == "slot":
             draft.update(slot_values(text, self._today()))
+            draft.pop("rejected_day", None)
+            draft.pop("rejected_until", None)
             if draft.get("slot") == "invalid":
                 draft.pop("slot")
             if not valid_day(draft.get("day", ""), self._today()):
@@ -908,14 +1024,13 @@ class ConversationService:
                 if rejected and rejected != "invalid":
                     requested = date.fromisoformat(rejected)
                     alternative = requested + timedelta(days=1)
-                    if (
-                        requested.weekday() == 6
-                        and requested >= self._today()
-                        and valid_day(alternative.isoformat(), self._today())
-                    ):
+                    if requested.weekday() == 6 and requested >= self._today():
+                        draft["rejected_day"] = rejected
+                        draft["rejected_until"] = (self.clock() + timedelta(minutes=30)).timestamp()
                         row.draft = dict(draft)
-                        offer = say("alternative", lang)
-                        return f"{offer} {alternative.isoformat()}. {say('slot', lang)}"
+                        if valid_day(alternative.isoformat(), self._today()):
+                            offer = say("alternative", lang)
+                            return f"{offer} {alternative.isoformat()}. {say('slot', lang)}"
             row.draft = dict(draft)
             return self._confirm(row) if {"day", "slot"} <= draft.keys() else say("slot", lang)
         if row.stage in ("line", "landmark", "pin"):

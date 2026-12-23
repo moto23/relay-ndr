@@ -24,11 +24,11 @@ from relay_ndr.domain.recovery import (
 from relay_ndr.integrations.dellivery import Dellivery
 from relay_ndr.integrations.tms import TmsReadError
 from relay_ndr.persistence.chat import Conversation, EvaluationChat
-from relay_ndr.persistence.ledger import LedgerEntry
+from relay_ndr.persistence.ledger import AuditEvent, LedgerEntry
 from relay_ndr.persistence.ndr import NdrEvent
 from relay_ndr.services.conversations import REASONS, ConversationService
 from relay_ndr.services.dellivery import BrandSettings, ShipmentWriter, ingest_open
-from relay_ndr.services.writeback import MAX_ATTEMPTS, advance
+from relay_ndr.services.writeback import MAX_ATTEMPTS, MAX_STOP_CHECKS, advance
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +110,16 @@ def maintain(
                     and_(
                         Conversation.stage.in_(("optout_pending", "stopped")),
                         LedgerEntry.state == State.ESCALATED,
-                        LedgerEntry.checks < MAX_ATTEMPTS,
+                        LedgerEntry.checks < MAX_STOP_CHECKS,
+                        or_(
+                            LedgerEntry.checks < MAX_ATTEMPTS,
+                            select(AuditEvent.reason)
+                            .where(AuditEvent.operation_key == LedgerEntry.key)
+                            .order_by(AuditEvent.id.desc())
+                            .limit(1)
+                            .scalar_subquery()
+                            == Evidence.UNAVAILABLE.value,
+                        ),
                         LedgerEntry.eligible_at <= func.clock_timestamp(),
                     ),
                     and_(

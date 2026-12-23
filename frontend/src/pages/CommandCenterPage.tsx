@@ -300,8 +300,12 @@ export function CommandCenterPage() {
                   <tr><td>Fixture classifier</td><td>300</td><td>285</td></tr>
                 </tbody>
               </table>
-              <p>The evaluator now matches 43 more actions. All 15 remaining exact differences
-                come from staying silent after STOP.</p>
+              <p>The Monday evaluator replay matched 43 more actions than the earlier run.
+                Its 15 exact differences come from staying silent after STOP.</p>
+              <p>Frozen multilingual holdout, 48 conversations. First exposure matched 7/48.
+                The safety remediation matched 18/48 and the release replay matched 34/48.
+                The latter two scores measure regression on the same cases. The release replay
+                observed zero critical conversational violations.</p>
               <p>20 of 20 adversarial checks passed with the fixture classifier.</p>
               <p>Earlier hybrid sample · ₹0.00328 estimated inference per verified recovery at ₹85/USD.
                 Seven simulated recoveries. Hosting and operations excluded.</p>

@@ -2116,6 +2116,233 @@ def test_request_scope(text, stop, human):
 
 
 @pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("Updates band nahi karo, mujhe chahiye", "continue"),
+        ("Please don't stop texting me", "continue"),
+        ("In future, no calls to this number", "opt_out"),
+        ("मेरा नंबर अपनी लिस्ट से हटा दो", "opt_out"),
+        ("अब से इस नंबर पर कोई कॉल नहीं आना चाहिए", "opt_out"),
+        ("இந்த எண்ணிற்கு இனி அழைக்க வேண்டாம்", "opt_out"),
+        ("Please remove my phone number", "opt_out"),
+        ("You called the wrong lady, when will it arrive?", "wrong_recipient"),
+        ("ये ऑर्डर मेरा नहीं है। कल भेजो।", "wrong_recipient"),
+        ("Ye unka number nahi hai. Kal subah bhejo", "wrong_recipient"),
+        ("Thappana nabarukku call panreenga", "wrong_recipient"),
+        ("I never ordered a parcel", "unclear"),
+        ("I didn't say that you got the wrong lady", "unclear"),
+        ("My neighbour said you called the wrong lady", "unclear"),
+    ],
+)
+def test_contact_scope_uses_local_suppression(scenario, text, kind):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    response = s.send(text, "unavailable")
+    if kind in {"opt_out", "wrong_recipient"}:
+        assert response == []
+        assert s.send("what is my shipment status?") == []
+        s.now += timedelta(hours=1)
+        assert s.service.tick(s.chat) == []
+        assert s.start(event="other-shipment") == []
+    else:
+        assert response
+    assert s.ops() == ([{"kind": "opt_out"}] if kind == "opt_out" else [])
+
+
+@pytest.mark.parametrize(
+    "send_result,notice,expected_state",
+    [
+        (WriteOutcome.RETRYABLE_NOT_APPLIED, "pending_cancelled", "rejected"),
+        (WriteOutcome.UNKNOWN, "pending_conflict", "verified"),
+    ],
+)
+def test_conflicting_request_while_carrier_unresolved(
+    scenario, send_result, notice, expected_state
+):
+    from relay_ndr.api.frontend import cases
+    from relay_ndr.services.operator import takeover
+    from relay_ndr.services.writeback import advance
+
+    class Writer:
+        writes = 0
+
+        def apply(self, op):
+            self.writes += 1
+            return send_result
+
+        def verify(self, op):
+            return Evidence.VERIFIED
+
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    s.send("tomorrow afternoon")
+    s.send("yes")
+    with Session(s.engine) as db:
+        key = db.get_one(Conversation, s.chat).operation
+    writer = Writer()
+    advance(s.engine, key, writer)
+    assert s.send("actually make it morning") == [say(notice, "en")]
+    assert s.send("yes") == []
+    if send_result == WriteOutcome.UNKNOWN:
+        with pytest.raises(ValueError, match="cannot be taken over"):
+            takeover(s.service, s.chat)
+    assert advance(s.engine, key, writer) == expected_state
+    assert s.service.verified_update(s.chat) == []
+    with Session(s.engine) as db:
+        assert db.execute(cases(s.source)).one().status == "handoff"
+    takeover(s.service, s.chat)
+    with Session(s.engine) as db:
+        assert db.get_one(Conversation, s.chat).stage == "human"
+        assert db.get_one(LedgerEntry, key).state == expected_state
+    assert writer.writes == 1
+    assert len(s.ops()) == 1
+
+
+def test_stop_can_recheck_after_readback_outage_exhausts_normal_budget(scenario):
+    from relay_ndr.domain.recovery import State
+    from relay_ndr.services.automation import maintain
+    from relay_ndr.services.writeback import MAX_ATTEMPTS, advance
+
+    class Writer:
+        available = False
+        writes = []
+
+        def apply(self, op):
+            self.writes.append(op.command.kind)
+            return WriteOutcome.UNKNOWN
+
+        def verify(self, op):
+            return Evidence.VERIFIED if self.available else Evidence.UNAVAILABLE
+
+    s = scenario
+    writer = Writer()
+    runtime = audit_runtime(s, writer)
+    sid, _ = runtime.open("synthetic", SecretStr("fixture-only"))
+    cid = runtime.sessions[sid].chat_id
+    s.service.receive(cid, uuid4(), "pay online")
+    s.service.receive(cid, uuid4(), "yes")
+    with Session(s.engine) as db:
+        key = db.get_one(Conversation, cid).operation
+
+    def make_due():
+        with Session(s.engine) as db, db.begin():
+            db.get_one(LedgerEntry, key).eligible_at = datetime.now(UTC) - timedelta(seconds=1)
+
+    assert advance(s.engine, key, writer) == State.CHECK
+    for _ in range(MAX_ATTEMPTS):
+        make_due()
+        state = advance(s.engine, key, writer)
+    assert state == State.ESCALATED
+    assert s.service.receive(cid, uuid4(), "STOP") == []
+    writer.available = True
+    make_due()
+    for _ in range(5):
+        maintain(s.service, bindings=runtime.active_bindings())
+    with Session(s.engine) as db:
+        row = db.get_one(Conversation, cid)
+        assert row.stage == "stopped" and row.operation != key
+        assert db.get_one(LedgerEntry, key).checks == MAX_ATTEMPTS + 1
+        assert db.get_one(LedgerEntry, row.operation).state == State.VERIFIED
+    assert writer.writes == ["prepaid", "opt_out"]
+
+
+def test_repeated_slot_consent_is_bound_to_current_proposal(scenario):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    s.send("tomorrow morning")
+    s.send("yes, afternoon")
+    assert not s.ops()
+    s.send("tomorrow afternoon")
+    s.send("yes, afternoon？")
+    assert not s.ops()
+    s.send("tomorrow afternoon")
+    assert s.send("yes, afternoon") == [say("queued", "en")]
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-06", "slot": "afternoon"}]
+
+
+def test_relative_delivery_edit_requires_a_fresh_summary(scenario):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    assert "2026-01-06" in s.send("tomorrow evening", "unavailable")[0]
+    assert "2026-01-07" in s.send("the following day, same slot", "unavailable")[0]
+    assert not s.ops()
+    s.send("yes", "unavailable")
+    assert s.ops() == [{"kind": "reattempt", "day": "2026-01-07", "slot": "evening"}]
+
+
+def test_unit_replacement_checks_carrier_snapshot_and_repeated_number(scenario):
+    s = scenario
+    s.start("ADDRESS_ISSUE")
+    base = {"line": "Unit 4 Cypress House", "landmark": "Cedar Park", "pin": "411001"}
+
+    def send(text):
+        s.agent.intent = "unavailable"
+        return s.service.receive(s.chat, uuid4(), text, existing_address=base)
+
+    assert "Unit 8 Cypress House" not in send("Unit 8 not 9")[0]
+    assert "Unit 8 Cypress House" in send("Unit 8 not 4")[0]
+    assert send("yes unit 6 is correct") != [say("queued", "en")]
+    assert s.ops() == []
+    # Use a separate shipment to test a successful confirmation against the
+    # unchanged carrier unit. The first chat already holds a corrected draft.
+    s.start("ADDRESS_ISSUE", event="correct-unit")
+    assert "Unit 8 Cypress House" in send("Unit 8 not 4")[0]
+    assert send("yes unit 8 is correct") == [say("queued", "en")]
+    assert s.ops()[0]["kind"] == "correct_address"
+
+
+@pytest.mark.parametrize(
+    "language,payment_request,conditional,confirmation",
+    [
+        ("hinglish", "onlin pay karu", "if the link works", "haan payment link bhej do"),
+        ("hi", "मोबाइल से चुका दूँ", "अगर भुगतान हो तो", "हाँ पेमेंट लिंक भेज दो"),
+        ("ta", "mobile la pay panna mudiyuma", "perhaps later", "aama link anuppunga"),
+    ],
+)
+def test_phone_payment_requires_action_specific_confirmation(
+    scenario, language, payment_request, conditional, confirmation
+):
+    s = scenario
+    s.start("COD_NOT_READY", lang=language)
+    assert say("confirm", language) in s.send(payment_request, "unavailable")[0]
+    assert s.ops() == []
+    s.send(conditional, "unavailable")
+    s.send(confirmation, "unavailable")
+    assert s.ops() == []
+    # The failed confirmation above may already have reached the handoff limit.
+    s.start("COD_NOT_READY", lang=language, event="confirm-payment")
+    assert say("confirm", language) in s.send(payment_request, "unavailable")[0]
+    s.send(confirmation, "unavailable")
+    assert s.ops() == [{"kind": "prepaid"}]
+
+
+def test_labelled_bundle_excludes_unrelated_postscript():
+    from relay_ndr.domain.address import bundled_address
+
+    address = "New address: Door 2 Cypress House, landmark Cedar Park, 411001"
+    assert bundled_address(address + ". I am in class until five.") == {
+        "line": "Door 2 Cypress House",
+        "landmark": "Cedar Park",
+        "pin": "411001",
+    }
+
+
+@pytest.mark.parametrize("elapsed", [10, 31])
+def test_resume_after_pause_preserves_remaining_lease(scenario, elapsed):
+    s = scenario
+    s.start("CUSTOMER_NOT_REACHABLE")
+    s.send("tomorrow afternoon", "unavailable")
+    assert s.send("one moment please") == [say("timing_paused", "en")]
+    s.now += timedelta(minutes=elapsed)
+    response = s.send("repeat")
+    assert not s.ops()
+    assert (say("confirm", "en") in response[0]) == (elapsed < 30)
+    s.now += timedelta(minutes=21)
+    s.send("yes")
+    assert not s.ops()
+
+
+@pytest.mark.parametrize(
     "line,expected",
     [
         ("Flat 10, New Market Road", "Flat 10, New Market Road"),

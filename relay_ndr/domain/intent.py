@@ -51,26 +51,34 @@ _DENIAL = _terms(
 )
 _UNWANTED = _terms(
     r"i (?:do not|don't|dont) want (?:it|this|the (?:parcel|package|order))|"
-    r"nahin? chahiye|नहीं चाहिए|வேண்டாம்"
+    r"nahin? chahiye|नहीं चाहिए|வேண்டாம்|"
+    r"(?:எனக்கு )?(?:இந்தப் )?(?:பொருள்|பார்சல்|ஆர்டர்) (?:எனக்கு )?"
+    r"(?:வேண்டவே வேண்டாம்|வேண்டாம்|தேவையில்லை)|"
+    r"(?:yeh? |is |iss )?(?:order|parcel|package|wala) mat (?:lao|lana|bhejo)"
 )
 _RETURN = _terms(
     r"(?:return|cancel) (?:it|this|that|(?:(?:my|the) )?(?:order|shipment|parcel|package))|"
     r"return to (?:the )?sender|send (?:it|this|the parcel) back|"
     r"(?:i )?refuse (?:this |the )?(?:delivery|parcel|package|order)|"
-    r"(?:cancel|wapas) (?:kar (?:dijiye|dijie|dena)|kar ?do|karo|kijiye|bhej ?do|bhejo)|"
+    r"(?:cancel|wa?pa[sz]|vapi[sz]) "
+    r"(?:kar (?:dijiye|dijie|dena)|kar ?do|karo|kijiye|bhej ?do|bhejo)|"
     r"(?:रद्द|वापस) (?:कर दीजिए|कर दीजिये|करें|करो|कर दो|कीजिए|कीजिये|भेजें|भेज दो|भेजिए)|"
     r"ரத்து (?:செய்யவும்|செய்யுங்கள்)|திருப்பி (?:அனுப்பவும்|அனுப்புங்கள்)"
 )
 _PAYMENT = _terms(
     r"pay (?:online|onlne|onlin|(?:by |via |using |with )?(?:upi|gpay|google pay|phonepe|paytm))|"
     r"(?:upi|gpay|phonepe|paytm) (?:se |la )?(?:pay|kar sak(?:ta|ti)|karo)|"
-    r"online pay|online payment|"
-    r"(?:payment|upi) link|(?:switch|convert)(?: it)? to prepaid|"
+    r"(?:online|onlne|onlin|onlyn) pay|online payment|"
+    r"(?:payment|upi) link|link (?:to pay|to settle (?:it|this|the amount))|"
+    r"(?:switch|convert)(?: it)? to prepaid|"
     r"ऑनलाइन भुगतान|ऑनलाइन पेमेंट|यूपीआई से भुगतान|"
+    r"(?:फ़ोन|फोन|मोबाइल) से (?:ही )?(?:चुका|भुगतान कर|पैसे दे) (?:दूँ|दूं|सकता हूँ|सकती हूँ)|"
+    r"(?:phone|mobile) (?:la|le) (?:pay|panam katta) (?:panna|pannalaama|mudiyuma)|"
     r"ஆன்லைனில் (?:பணம் )?(?:செலுத்தலாமா|செலுத்துகிறேன்|செலுத்த|கட்டலாமா|கட்டுகிறேன்)|ஆன்லைனில் பணம்"
 )
 _CIRCUMSTANCE = _terms(
-    r"cash nahin?|नकद नहीं|பணம் இல்லை|காசு இல்லை|ரொக்கம் இல்லை|கேஷ் இல்லை|no cash|not have (?:any )?cash|"
+    r"cash (?:nahin?|ni|nhi)(?: hai| h)?|cash illa|नकद नहीं|பணம் இல்லை|காசு இல்லை|"
+    r"ரொக்கம் இல்லை|கேஷ் இல்லை|no cash|not have (?:any )?cash|"
     r"ghar (?:pe |par )?nahin? (?:tha|thi|the)|was not (?:at )?home|wasn't (?:at )?home"
 )
 
@@ -81,6 +89,7 @@ _DECLINE = re.compile(
     r"(?:it|this|(?:the |this |my )?(?:parcel|order|package|delivery))|"
     r"(?:mujhe )?(?:yeh? |mera )?(?:parcel|order|package) nahin? chahiye|"
     r"(?:मुझे )?(?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) नहीं चाहिए|"
+    r"मुझे (?:यह |ये )?(?:पार्सल|ऑर्डर|सामान) रखना (?:ही )?नहीं है|"
     r"(?:எனக்கு )?(?:இது|பார்சல்|ஆர்டர்) (?:தேவையில்லை|வேண்டாம்)|"
     r"(?:enakku )?(?:ithu|idhu|parcel|order) (?:venam|vendaam|vendam))(?: please)?"
 )
@@ -221,6 +230,18 @@ def repeat_request(clean: str) -> bool:
             r"what (?:did you say|do you mean)|(?:phir se |dobara )(?:bolo|batao)|"
             r"(?:आप |तुम )?क्या (?:बोल|कह) रहे (?:हो|हैं)(?: जी)?|"
             r"(?:फिर से|दोबारा) (?:बताओ|बताइए|बोलिए)|மீண்டும் சொல்லுங்கள்|thirumba sollunga",
+            clean,
+        )
+    )
+
+
+def asks_to_pause(clean: str) -> bool:
+    return bool(
+        re.fullmatch(
+            r"(?:please )?(?:hold on|hang on|one (?:moment|second|minute)|"
+            r"give me (?:a|one) (?:moment|second|minute)|"
+            r"ek (?:min|minute)(?: ruko)?|एक मिनट(?: रुकिए)?|"
+            r"ஒரு நிமிடம்(?: பொறுங்கள்)?)(?: please)?",
             clean,
         )
     )

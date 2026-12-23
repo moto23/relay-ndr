@@ -1,5 +1,13 @@
 # AI assistance and verification
 
+## Local release candidate
+
+Codex reviewed the frozen traces and used observed error classes to improve scoped timing, address and consent rules. The same frozen runner measured regression after changes, and the six established replay sets were run against both candidates with local fixtures. No external model, live carrier or telephone request was used. Human transcript adjudication and native Tamil review remain outstanding.
+
+## Targeted local remediation after the frozen holdout
+
+Codex reviewed the original transcripts, fixture effects, audit ledger, scoring manifest and the supplied carrier and client materials. Synthetic paraphrase and ledger regressions were added locally. The post-change holdout reuses the frozen runner and scoring criteria and provides regression evidence. Human transcript adjudication and native Tamil review remain outstanding. External inference was disabled for the replay.
+
 ## Phase 9A.4 · hosted verification
 
 Codex checked the [deployed release](PROGRESS.md#phase-9a4-hosted-acceptance) with synthetic reviewer sessions, automated browser interactions and an isolated evaluator fixture. Browser speech used simulated events. No model request, telephone call or live carrier operation was part of this release check. The earlier human playback confirmation applies only to the private Infobip trial.

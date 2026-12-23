@@ -1,5 +1,29 @@
 # Implementation progress
 
+## Submission release preparation
+
+The 677-test candidate was reconciled with GitHub main at `641cf1a`, preserving the requirements and independent-challenge README additions. Backend and test files were verified against the local candidate fingerprints. The dashboard retains the unchanged official Monday table and adds the separate 7/48 → 18/48 → 34/48 holdout progression. Frontend lint, typecheck and build passed for this presentation change. First exposure and both regression runs remain separately recorded.
+
+## Local release candidate
+
+23 December 2026 IST. The verified candidate recognizes more multilingual timing, address, payment and return requests using the shared local workflow. Confirmed carrier operations rose from 7/35 to 23/35 fully matched cases. Action and exact moved from 18/48 to 34/48, with 28/38 for the unflagged subset. First exposure remains 7/48. All four indirect opt-outs and four wrong-recipient cases stayed suppressed. The replay observed no critical conversational violations or unauthorized carrier effects.
+
+The full suite passed **677 PostgreSQL 17 tests in 246.16 seconds**. The initial run passed all 669 prior tests and failed three new test setups that assumed a revoked draft could be reused. Fresh positive fixtures corrected those assumptions. The application evaluated in the replay remained unchanged. Ruff lint and format, Alembic upgrade and drift, frontend lint, typecheck and build passed. Playwright reviewer acceptance, simulated voice, continuity and the loopback probe passed with the candidate source and fresh frontend assets. Disposable containers and the browser stack were removed.
+
+The six established fixture replays matched their previous-candidate results. The eleven system scenarios retained their previous classifications. SY-02 verified after an additional read-back and retained pending HTTP 503. SY-11 verified twenty opt-outs without a booking POST. SY-09 remains unrun as intended because its fixture crosses midnight. The original data and scored runs were preserved.
+
+The local checkpoint is suitable for a synthetic submission with documented limitations and awaits owner review. See the [candidate evaluation](EVALUATION.md#local-release-candidate) and [publication plan](DEPLOYMENT.md#local-release-candidate--pending-owner-approval).
+
+## Targeted local remediation
+
+23 December 2026 IST. The local checkpoint addresses the frozen holdout's contact suppression and write reconciliation findings. Negated contact instructions preserve the customer's preferences. Direct opt-outs are silent and use the existing carrier endpoint. Wrong-recipient reports suppress outreach without a carrier mutation. A customer revision during a pending write is handed to the desk, with cancellation limited to queued or definitively unapplied work. Possibly applied changes reconcile through the existing ledger. The console keeps the newer handoff visible.
+
+Ruff lint and format passed for the repository. The initial suite caught two regressions from one mixed-script Tamil timing token. After correction, all 669 tests passed on disposable PostgreSQL 17 in 199.35 seconds. The local launcher ran `alembic upgrade head`, `alembic check` and `pytest -q`. Migration and drift checks also passed on the separate holdout database. The frozen runner was replayed once with inference disabled. Both final disposable containers were removed.
+
+First-exposure action and exact accuracy were 7/48. The post-change regression results were 18/48, or 13/38 with the flagged conversations excluded. Critical conversational violations fell from five to zero. The known outage audit recovered carrier opt-out after service returned and retained the documented pending 503 response. A separate deterministic test verified the additional read-back after ordinary budget exhaustion. All 20 replayed races verified the opt-out without a booking POST. That sample leaves the dispatch ordering question open for a booking that reaches the carrier. The original evidence, test package and scores were preserved.
+
+Owner review is required before publication. Recovery remains weak for unfamiliar address, payment and return requests. The Sunday-after-reminder scenario remains a fixture mismatch and Tamil language quality awaits native review. The verified checkpoint is local. No deployments, production access or provider evaluation were part of this phase.
+
 ## Phase 9A.4 hosted acceptance
 
 23 December 2026 IST. Started from published `5a2f3d0` with owner approval. Both APIs and migration jobs now use [`ee0b422`](https://github.com/moto23/relay-ndr/commit/ee0b42295f91743db6c2b66e109b43f46d67e186), which contains implementation `6673eb1` and the local verification notes. The publication update changes documentation only. The [main workflow](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) tests backend and frontend separately and has no deployment step.

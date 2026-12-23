@@ -105,7 +105,7 @@ In a fresh session, completing this recovery increases the rescued count from tw
 | Bonus — Hindi and Tamil | Native-script customer conversations | Hosted verified |
 | Bonus — Outbound voice | Infobip trial delivery and simulated scheduler workflows | Partially verified |
 
-**651 passing backend tests · 2,000 validated NDR events ·
+**677 passing backend tests locally · 2,000 validated NDR events ·
 300/300 Monday action matches · 183 fixture-verified recoveries**
 
 [Full requirements traceability](docs/REQUIREMENTS.md) ·
@@ -387,7 +387,7 @@ At ten concurrent local starts, p95 initialization latency improved from 5,671 m
 | Adversarial scenarios | 20 | Safety and restricted behaviour |
 | Synthetic workflow scenarios | 12 | End-to-end recovery checks |
 | Reviewer workspace | 20 | Interactive product demonstration |
-| Backend regression tests | [651](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) | Engineering correctness and reliability |
+| Backend regression tests | 677 locally on PostgreSQL 17 | Engineering correctness and reliability |
 
 The offline evaluator uses a controlled carrier, fixed India-time reference dates and disabled external inference.
 
@@ -408,6 +408,8 @@ The offline evaluator uses a controlled carrier, fixed India-time reference date
 | Adversarial | 20/20 | 20/20 |
 
 Both official replays recorded zero unguarded writes and zero post-STOP replies.
+
+The frozen multilingual holdout matched **7/48** on first exposure. On the same cases, the safety remediation matched **18/48** and the release-candidate replay matched **34/48**. Fully matched cases requiring carrier operations progressed from **1/35** to **7/35** to **23/35**. The candidate replay observed zero critical conversational violations and zero unauthorized carrier effects. The two later runs are regression evidence on previously examined synthetic inputs. See the [local candidate evaluation](docs/EVALUATION.md#local-release-candidate).
 
 The [Phase 9A.4 conversation audit](docs/EVALUATION.md#phase-9a4-local-http-challenge) improved from 9/24 to 24/24 on each HTTP path. These regression cases cover direct requests to stop contact, human handoff, contextual consent and address correction.
 

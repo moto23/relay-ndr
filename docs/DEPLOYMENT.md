@@ -1,5 +1,13 @@
 # Single-host release runbook
 
+## Local release candidate · pending owner approval
+
+The candidate uses the existing reviewer and evaluator split, schema 0009 and Compose configuration. Build the reviewed release from its exact Git tree. The web build adds the frozen holdout results to the existing dashboard summary. Record the release identities before cutover. After hosted acceptance and push approval, fast-forward GitHub main and verify CI for the exact published commit.
+
+For a cutover, record the currently running backend, migration and web digests. Verify encrypted backups and isolated restores of both databases. Drain active work, including unresolved carrier operations. Replace the web image, two APIs and migration jobs using the existing publication procedure and keep both database volumes. Verify readiness, HTTPS, route separation and monitoring using synthetic traffic. Evaluator sessions are process-local and may need reopening.
+
+For rollback, keep the previous release directory and tags for web, both APIs and both migration jobs. Confirm schema compatibility, then restore those tags and the release symlink using the existing wrapper. Preserve both current databases and reconcile uncertain carrier effects by read-back. Review pending opt-outs after rollback because older code has a smaller read-back allowance.
+
 ## Phase 9A.4 · production release
 
 Both APIs and migration jobs use `ee0b422` on the existing Mumbai host. See the [release receipt](PROGRESS.md#phase-9a4-hosted-acceptance) for digests and the restore drill. The web image, two PostgreSQL volumes, isolated networks and schema `0009_workflow_decision` remain unchanged. Keep the calling and inference gates off. The private voice restrictions below still apply.

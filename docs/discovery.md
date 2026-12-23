@@ -1,5 +1,9 @@
 # Dellivery NDR pilot discovery
 
+## Open questions from the frozen holdout
+
+Confirm whether a single failed delivery can accept more than one recovery, when a verified booking can be amended, and how results should be communicated after an uncertain write. The carrier contract supplies individual operations and read-back. It does not establish those customer policies. Review Tamil wording with a native speaker. The late Saturday reminder fixture crosses midnight, so its next reply refers to Monday. A separate fixture is needed to measure a Sunday-relative reply after a reminder.
+
 ## Phase 8B policy questions
 
 The supplied brief and kickoff control current behavior. The [organizer rules](https://acciojob.com/aiopen/rules) do not resolve the two scoring conflicts. Confirm whether STOP requires an empty messages array or a single acknowledgement, and which reference date, timezone and fresh-consent rule to use when a relative day lands on Sunday. No response has been verified. Preserve the original [gold results and policy tests](EVALUATION.md#phase-8b-acceptance).
