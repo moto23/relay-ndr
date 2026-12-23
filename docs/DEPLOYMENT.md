@@ -1,16 +1,16 @@
 # Single-host release runbook
 
-## Local release candidate · pending owner approval
+## Final hosted release
 
-The candidate uses the existing reviewer and evaluator split, schema 0009 and Compose configuration. Build the reviewed release from its exact Git tree. The web build adds the frozen holdout results to the existing dashboard summary. Record the release identities before cutover. After hosted acceptance and push approval, fast-forward GitHub main and verify CI for the exact published commit.
+Mumbai serves application commit `b88228a8c1f887a056518b93b807be334075b5c1` with the existing reviewer and evaluator split, schema 0009 and Compose configuration. The [hosted receipt](PROGRESS.md#final-hosted-release) identifies the archive, image digests, exact running manifests, health and synthetic acceptance. The web image includes the separately labelled frozen holdout progression. Retain encrypted pair `20261223T113943Z`, the immediately previous release `ee0b422` and its matching images.
 
 For a cutover, record the currently running backend, migration and web digests. Verify encrypted backups and isolated restores of both databases. Drain active work, including unresolved carrier operations. Replace the web image, two APIs and migration jobs using the existing publication procedure and keep both database volumes. Verify readiness, HTTPS, route separation and monitoring using synthetic traffic. Evaluator sessions are process-local and may need reopening.
 
-For rollback, keep the previous release directory and tags for web, both APIs and both migration jobs. Confirm schema compatibility, then restore those tags and the release symlink using the existing wrapper. Preserve both current databases and reconcile uncertain carrier effects by read-back. Review pending opt-outs after rollback because older code has a smaller read-back allowance.
+For compatible rollback, verify schema 0009 and check active work. Drain web and both APIs. Verify and restore the five `pre-b88228a` tags as the corresponding latest tags. Point `/srv/relay/current` at the retained `/srv/relay/ee0b42295f91743db6c2b66e109b43f46d67e186` directory. Use the existing wrapper to run both migration jobs, verify zero exits, then restart both APIs and web with readiness checks. Preserve both current databases and reconcile uncertain carrier effects by read-back. Review pending opt-outs after rollback because older code has a smaller read-back allowance.
 
-## Phase 9A.4 · production release
+## Phase 9A.4 · previous production release
 
-Both APIs and migration jobs use `ee0b422` on the existing Mumbai host. See the [release receipt](PROGRESS.md#phase-9a4-hosted-acceptance) for digests and the restore drill. The web image, two PostgreSQL volumes, isolated networks and schema `0009_workflow_decision` remain unchanged. Keep the calling and inference gates off. The private voice restrictions below still apply.
+Both APIs and migration jobs used `ee0b422` on the existing Mumbai host. See the [historical release receipt](PROGRESS.md#phase-9a4-hosted-acceptance) for digests and the restore drill. That cutover retained the web image, two PostgreSQL volumes, isolated networks and schema `0009_workflow_decision`. Keep the calling and inference gates off. The private voice restrictions below still apply.
 
 **Compatible rollback.** Check active work, drain web and both APIs, and preserve new records. Compare the four `pre-9a4` backend tags with the [9A.3B receipt](PROGRESS.md#phase-9a3b--hosted-release--23-december-2026-ist) (image prefix `dd1c30d2db30`). Confirm both schemas are 0009. Restore those four latest tags and atomically switch `/srv/relay/current` to `/srv/relay/8740809cb6a72045c817bdc2728b76872a121fb4`. Use the existing wrapper with `up -d --no-deps --no-build --pull never --force-recreate migrate evaluator-migrate`. Require both exit codes zero, then run the same command for `api evaluator-api` with `--wait`. Check digests and schema drift, start the unchanged web container and verify HTTPS, isolation and monitoring. Reopen evaluator bindings as needed. Review unresolved opt-outs manually on the older backend. Never downgrade or restore over live volumes for this switch.
 

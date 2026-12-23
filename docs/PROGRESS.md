@@ -1,5 +1,22 @@
 # Implementation progress
 
+## Final hosted release
+
+23 December 2026 IST. Mumbai now runs application commit `b88228a8c1f887a056518b93b807be334075b5c1`. The application commit is based on `641cf1a` and preserves both manual README updates. The backend and tests match the 677-test local candidate. The reviewed dashboard update adds the separate **7/48 first exposure → 18/48 safety regression → 34/48 release regression**. Its official Monday metrics are unchanged.
+
+| Release check | Verified result |
+| --- | --- |
+| Source archive SHA-256 | `196b88010e135854dc3bab9c4c8a720ab1f6e7b0f1597901f52a409593d8e0a4` |
+| Canonical Python, migration and lock manifest SHA-256 | `775c61b15759c145a4a9cbfba6673283d54172af81314e40fc188a00a271546a`. All 54 files matched in both running APIs. |
+| Both APIs and migration jobs | Image `sha256:518457b14c9ec507894cfd531b2e049a45d413aa875fbb7d274a872efc4e5f99` |
+| Web | Image `sha256:a3d11d5e29f55c205040045b400d6a911d5dbbdcb6b2efcc2a6482fa8401899e`. All eight assets matched over HTTPS. |
+| Backup and schema | Encrypted pair `20261223T113943Z` transferred off-host and restored into isolated PostgreSQL. All 36 table counts and both `0009_workflow_decision` revisions matched. Both migrations exited zero and both drift checks passed. |
+| Health | Five long-running services healthy. Cutover including backup and restore checks reached HTTPS readiness in 38.1 seconds. TLS 1.3 with certificate expiry 22 March 2027. Host monitor passed and backup, monitoring and renewal timers are active. |
+| Synthetic hosted acceptance | Reviewer isolation, evaluator route rejection, four-language prompts, replay and conflict handling, takeover, silent STOP and three simulated voice reminders passed. Revised unit and payment-link requests independently verified through the reviewer fixture. The same session's rescued count rose from 2 to 4. |
+| Rollback | Previous release `ee0b422`, five `pre-b88228a` image tags and both existing live data volumes verified. See the [compatible rollback](DEPLOYMENT.md#final-hosted-release). |
+
+The local 677-test report, frozen datasets and first-exposure evidence remain intact. Ruff and dashboard lint, typecheck, build and loopback browser checks passed during publication preparation. This documentation records hosted acceptance. Exact-head CI is checked separately on [GitHub Actions](https://github.com/moto23/relay-ndr/actions/workflows/ci.yml?query=branch%3Amain) after the documentation commit is published.
+
 ## Submission release preparation
 
 The 677-test candidate was reconciled with GitHub main at `641cf1a`, preserving the requirements and independent-challenge README additions. Backend and test files were verified against the local candidate fingerprints. The dashboard retains the unchanged official Monday table and adds the separate 7/48 → 18/48 → 34/48 holdout progression. Frontend lint, typecheck and build passed for this presentation change. First exposure and both regression runs remain separately recorded.
